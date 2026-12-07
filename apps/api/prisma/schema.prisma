@@ -216,10 +216,122 @@ model GeneratedClip {
   project          Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
   scene            ProjectScene @relation(fields: [sceneId], references: [id], onDelete: Cascade)
   source           ProjectSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  editRevisions EditRevision[]
+  renderJobs    RenderJob[]
 
   @@index([projectId])
   @@index([sceneId])
   @@index([status])
+}
+
+// v1 edit-document tables (M1-05, EDIT-DOCUMENT.md section 7.1). Additive only:
+// no legacy column change; GeneratedClip gains inverse relations only.
+// EditRevision.clipId and RenderJob.clipId/editRevisionId are Restrict
+// (retention backstop, PROP-09); RenderJob.artifactId is SetNull;
+// MediaAsset.projectId and Artifact.projectId are index-only scoping, never
+// the authorization source (TECH-13: every read joins clip -> project -> user).
+
+model MediaAsset {
+  id          String   @id @default(uuid())
+  projectId   String?  // index-only scoping (no FK); orphans preserved
+  kind        String   // "source" | "render" | ... (validated at app boundary)
+  bucket      String
+  storageKey  String
+  sha256      String
+  bytes       BigInt
+  contentType String
+  probeJson   Json?
+  createdBy   String?
+  createdAt   DateTime @default(now())
+  artifacts   Artifact[]
+
+  @@index([projectId])
+  @@index([sha256])
+  @@index([kind])
+}
+
+model Artifact {
+  id               String    @id @default(uuid())
+  projectId        String?   // added: scoping convenience; not the clip join
+  type             String    // "render" in M1 (closed union enforced at app boundary)
+  version          Int
+  hash             String    // artifactHash (canonical manifest)
+  payload          Json?     // null for render (D5)
+  mediaAssetId     String?
+  stageExecutionId String?   // added in M3A
+  createdAt        DateTime  @default(now())
+  mediaAsset       MediaAsset? @relation(fields: [mediaAssetId], references: [id], onDelete: Restrict)
+  renderJobs       RenderJob[]
+
+  @@index([projectId])
+  @@index([type])
+  @@index([hash])
+}
+
+model EditRevision {
+  id             String        @id @default(uuid())
+  clipId         String
+  revision       Int
+  hash           String        // revisionHash (non-unique)
+  document       Json          // validated content-only EditDocumentV1
+  idempotencyKey String?       // unique per clip when non-null
+  createdBy      String?       // nullable for legacy/system revisions
+  createdAt      DateTime      @default(now())
+  clip           GeneratedClip @relation(fields: [clipId], references: [id], onDelete: Restrict)
+  renderJobs     RenderJob[]
+
+  @@unique([clipId, revision])
+  @@unique([clipId, idempotencyKey])
+  @@index([hash])
+}
+
+model RenderJob {
+  id                String        @id @default(uuid())
+  clipId            String
+  editRevisionId    String
+  artifactId        String?
+  dedupeKey         String        @unique
+  rendererVersion   String
+  profileId         String
+  profileVersion    Int
+  profileHash       String
+  status            String        @default("queued")
+  progress          Int?          // null = indeterminate
+  attempt           Int           @default(1)
+  maxAttempts       Int           @default(3)
+  lockedBy          String?
+  leaseExpiresAt    DateTime?
+  heartbeatAt       DateTime?
+  cancelRequestedAt DateTime?
+  qaOutcome         String?
+  qaReport          Json?
+  qaCheckedAt       DateTime?
+  errorCode         String?
+  errorMessage      String?       // sanitized, capped
+  bullJobId         String?
+  createdAt         DateTime      @default(now())
+  startedAt         DateTime?
+  completedAt       DateTime?
+  clip              GeneratedClip @relation(fields: [clipId], references: [id], onDelete: Restrict)
+  editRevision      EditRevision  @relation(fields: [editRevisionId], references: [id], onDelete: Restrict)
+  artifact          Artifact?     @relation(fields: [artifactId], references: [id], onDelete: SetNull)
+
+  @@index([clipId])
+  @@index([status])
+  @@index([leaseExpiresAt])
+}
+
+model UsageEvent {
+  id          String    @id @default(uuid())
+  clipId      String?
+  renderJobId String?
+  kind        String
+  bytes       BigInt?
+  durationMs  Int?
+  createdAt   DateTime  @default(now())
+
+  @@index([renderJobId])
+  @@index([createdAt])
 }
 
 model PatternPreset {
