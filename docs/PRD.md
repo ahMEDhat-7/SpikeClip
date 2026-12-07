@@ -1,538 +1,514 @@
-# Product Requirements Document: SpikeClip
+# SpikeClip — Product Requirements Document
 
-> Find what viewers actually rewatch — then make it beautiful.
-
----
-
-## 1. Executive Summary
-
-SpikeClip is a YouTube clip extraction tool that uses **actual viewer heatmap data** (audience replay behavior) to identify the most-replayed moments in a video — not AI-guessed predictions. It then reformats those moments into vertical short-form clips ready for TikTok, YouTube Shorts, and Instagram Reels.
-
-**Target market:** The MENA clipping industry — independent clippers, Arabic content creators, and clipping agencies who need better tooling to find high-performing moments in long-form content. No existing AI clipping tool (OpusClip, Klap, Vizard) is built Arabic-first, and none use heatmap data.
-
-**Two-stage product vision:**
-- **Stage 1 (SpikeClip):** Heatmap-driven clip extraction and vertical reformatting
-- **Stage 2 (Prompt Editing Layer):** Captions, cleanup, and styling (built only after Stage 1 has demand)
-
-> **Editing engine direction — OpenReel integration.** Stage 2's Studio is being re-architected on the open-source [OpenReel](https://openreel.video) architecture ([MIT](https://github.com/Augani/openreel-video)): a non-destructive multi-track timeline as the single source of truth, a typed editing-tool registry shared by manual and AI edits, a model-agnostic AI agent (OpenAI / Anthropic / local, dry-run planning, undo-a-turn), and hybrid rendering (server-side `yt-dlp` ingest/transcode + in-browser WebCodecs/WebGPU compositing/export). `StudioAction` remains a legacy/translation layer during the transition.
+**Document status:** Baseline PRD for engineering specification  
+**Product:** SpikeClip  
+**Category:** AI-assisted video repurposing and short-form production  
+**Primary input:** Authorized existing YouTube videos  
+**Initial output:** Downloadable short-form video assets and publishing packages  
+**Initial languages:** Arabic and English
 
 ---
 
-## 2. Problem Statement
-
-Clippers — the freelance editors who cut long-form content into short-form clips for TikTok, YouTube Shorts, and Instagram Reels — currently pick which moments to clip based on:
-- **Instinct** — guessing what viewers found engaging
-- **AI predictions** — tools like OpusClip that use AI to guess viral moments (English-first, Arabic support trails)
-- **Manual review** — scrubbing through hours of video to find highlights
-
-None of these use the **actual data** YouTube already collects: the audience heatmap showing exactly where viewers rewatch, skip, or drop off.
-
-In MENA specifically, 50,000+ clippers work through agencies like Arabic Clipping, but no self-serve tool exists that uses real viewer data to find the best moments. Every AI clipping tool treats Arabic as an afterthought.
-
-**Result:** Clippers waste 30–60 minutes per clip finding the right moment, produce clips that underperform, and earn less per view than they could with better data.
-
----
-
-## 3. Target Users & Segments
-
-| Segment | Use Case | Willingness to Pay |
-|---------|----------|-------------------|
-| Independent clippers (MENA + global) | Find better moments to clip, earn more per clip | $15–25/mo |
-| Arabic content creators | Clip own long-form Arabic content into shorts | $15–25/mo |
-| Clipping agencies (as team accounts) | Give clipper network better tooling | $40–60/mo |
-
----
-
-## 4. Value Proposition
-
-**One-sentence value prop:**
-> Heatmap data beats AI guessing — find the moments viewers actually rewatch, so you clip better and earn more.
-
-**Competitive advantage:**
-Unlike AI-guessing products (OpusClip, Klap) that rely on transcript analysis and facial recognition, SpikeClip uses actual viewer behavior data (the YouTube heatmap) to find genuinely replayed moments. In MENA, where CPMs are lower ($0.34–$1.93), every clip needs to perform — heatmap data helps clippers pick winners, not guesses.
-
----
-
-## 5. Revenue Model
-
-| Tier | Price | Credits | Features |
-|------|-------|---------|----------|
-| Free | $0 | 3 analyses/mo | View heatmap only, no downloads |
-| Pro | $19/mo | Unlimited | Full pipeline, captions, vertical reformat |
-| Team | $49/mo | Unlimited | 5 seats, priority, API access |
-
-**Note:** Team tier (batch/agency) is future upside — build only after Pro-tier demand is proven.
-
----
-
-## 6. Functional Requirements
-
-### FR-1: URL Input & Validation
-
-| ID | Requirement | Priority |
-|----|-------------|----------|
-| FR-1.1 | Accepts standard YouTube URL formats (`watch?v=`, `youtu.be/`, `shorts/`, `embed/`) | P0 |
-| FR-1.2 | Validates URL format before processing | P0 |
-| FR-1.3 | Rejects non-YouTube URLs with a clear error | P0 |
-| FR-1.4 | Supports YouTube Shorts URLs | P1 |
-| FR-1.5 | Supports playlist URLs (process each video) | P2 — backlog |
-
-### FR-2: Heatmap Extraction
-
-| ID | Requirement | Priority |
-|----|-------------|----------|
-| FR-2.1 | Extracts heatmap data via `yt-dlp -j` metadata | P0 |
-| FR-2.2 | Returns array of `{start_time, end_time, value}` spikes | P0 |
-| FR-2.3 | Handles videos with no heatmap data gracefully | P0 |
-| FR-2.4 | Caches extracted heatmap for 24 hours | P1 |
-
-### FR-3: Spike Merging Algorithm (Canonical v2)
-
-| ID | Requirement | Priority |
-|----|-------------|----------|
-| FR-3.1 | Sorts spikes chronologically by `start_time` | P0 |
-| FR-3.2 | Merges adjacent spikes within gap tolerance (default: 5s) | P0 |
-| FR-3.3 | Merges spikes with intensity delta within tolerance (default: 0.25) | P0 |
-| FR-3.4 | Safety-floor override: merges anyway if **both** segments are ≥ 0.40 | P0 |
-| FR-3.5 | Each merged block records merge confidence: `high` or `floor_override` | P1 |
-| FR-3.6 | Blocks longer than `max_clip_duration` (default: 60s) reduced to best sub-window via sliding-window | P0 |
-| FR-3.7 | Blocks shorter than `min_clip_duration` (default: 3s) dropped | P0 |
-| FR-3.8 | Scenes ranked by composite score: peak intensity + average intensity + duration fit | P0 |
-| FR-3.9 | Final top-N enforces non-overlap and minimum spacing (default: 5s) | P0 |
-| FR-3.10 | User can adjust algorithm parameters via UI | P1 |
-
-### FR-4: Heatmap Visualization
-
-| ID | Requirement | Priority |
-|----|-------------|----------|
-| FR-4.1 | Interactive engagement chart | P0 |
-| FR-4.2 | Time on X-axis, intensity (0–1) on Y-axis | P0 |
-| FR-4.3 | Merged scene blocks highlighted distinctly | P0 |
-| FR-4.4 | Click a spike to see timestamp/intensity | P0 |
-| FR-4.5 | Responsive on mobile | P1 |
-
-### FR-5: Scene Selection
-
-| ID | Requirement | Priority |
-|----|-------------|----------|
-| FR-5.1 | List of merged scenes with timestamps | P0 |
-| FR-5.2 | Each shows start/end, duration, peak intensity | P0 |
-| FR-5.3 | User can select/deselect scenes to process | P0 |
-| FR-5.4 | Shows total estimated clip count/duration | P1 |
-
-### FR-6: Clip Processing
-
-| ID | Requirement | Priority |
-|----|-------------|----------|
-| FR-6.1 | Downloads selected time ranges via `yt-dlp` | P0 |
-| FR-6.2 | Trims to exact start/end (`--force-keyframes-at-cuts`) | P0 |
-| FR-6.3 | Reformats to vertical 9:16 (1080×1920) | P0 |
-| FR-6.4 | Centers subject during vertical crop | P1 |
-| FR-6.5 | Configurable pre/post padding (seconds) | P1 |
-
-### FR-7: Caption Generation (Stage 2 — Deferred)
-
-| ID | Requirement | Priority |
-|----|-------------|----------|
-| FR-7.1 | Generates captions from audio via Whisper API | P1 |
-| FR-7.2 | Burns captions with customizable style | P1 |
-| FR-7.3 | User selects caption style (font, color, position) with curated elegant presets | P2 |
-
-### FR-8: Export & Download
-
-| ID | Requirement | Priority |
-|----|-------------|----------|
-| FR-8.1 | Download link per processed clip | P0 |
-| FR-8.2 | "Download all" as ZIP | P1 |
-| FR-8.3 | Shareable link for processed clips | P2 |
-
-### FR-9: User Accounts
-
-| ID | Requirement | Priority |
-|----|-------------|----------|
-| FR-9.1 | Account via email/OAuth | P1 |
-| FR-9.2 | Tracks analysis count per user/month | P1 |
-| FR-9.3 | Enforces free-tier limits | P1 |
-| FR-9.4 | User can view job history | P2 |
-
-### FR-10: Payments
-
-| ID | Requirement | Priority |
-|----|-------------|----------|
-| FR-10.1 | Stripe subscriptions | P1 |
-| FR-10.2 | Upgrade/downgrade plan | P1 |
-| FR-10.3 | Payment receipts via email | P2 |
-
----
-
-## 7. Non-Functional Requirements
-
-### NFR-1: Performance
-
-| Metric | Target |
-|--------|--------|
-| Heatmap extraction | < 10s |
-| Spike merging | < 100ms |
-| Single clip processing | < 60s |
-| Batch (5 clips) | < 5 min |
-| Page load (LCP) | < 2s |
-| API response (p95) | < 500ms |
-
-### NFR-2: Scalability
-
-| Dimension | Target | Strategy |
-|-----------|--------|----------|
-| Concurrent users | 100+ | Stateless API, horizontal scaling |
-| Concurrent jobs | 20+ | BullMQ worker pool, rate limiting |
-| Storage | 10GB+ clips | R2, auto-cleanup after 7 days |
-| Database | 10K+ users | Connection pooling, indexed queries |
-
-### NFR-3: Reliability
-
-| Requirement | Target | Implementation |
-|-------------|--------|----------------|
-| Job completion rate | 99%+ | Retry logic (3x), dead-letter queue |
-| Data durability | 99.99% | Postgres backups, R2 versioning |
-| Uptime | 99.5% | Health checks, auto-restart |
-| Error recovery | Graceful | Per-clip try/catch, partial results |
-
-### NFR-4: Security
-
-| Requirement | Implementation |
-|-------------|----------------|
-| Authentication | Google OAuth 2.0 (cookie-based JWT) |
-| Authorization | Role-based (Free, Pro, Team) |
-| API rate limiting | 100 req/min (metadata), 10 req/min (processing) |
-| Input validation | Zod schemas on all endpoints |
-| File upload security | Size limits, type checking, path traversal prevention |
-| Secrets | Environment variables, never in code |
-| Downloads | Signed, expiring URLs; no public bucket listing |
-
-### NFR-5: Observability
-
-| Layer | Tool | When |
-|-------|------|------|
-| Logging | Pino (structured JSON) | Day one |
-| Error tracking | Sentry | Day one |
-| Metrics | Prometheus | Once real traffic exists |
-| Tracing | OpenTelemetry | Once multiple worker types |
-
-### NFR-6: Maintainability
-
-| Requirement | Approach |
-|-------------|----------|
-| Code style | ESLint + Prettier, pre-commit hooks |
-| Type safety | Strict TypeScript, no `any` |
-| Testing | Unit tests for algorithm (real heatmap data), integration tests for API |
-| Documentation | OpenAPI spec auto-generated from NestJS decorators |
-| CI/CD | GitHub Actions: lint → test → build → deploy |
-
-### NFR-7: Deployment
-
-| Component | Platform | Cost |
-|-----------|----------|------|
-| Frontend | Vercel | Free tier |
-| Backend | Railway or Hetzner VPS | $5–20/mo |
-| Database | Neon (PostgreSQL) | Free tier |
-| Cache/Queue | Upstash (Redis) | $10/mo |
-| Storage | Cloudflare R2 | $5/mo |
-| Domain | Cloudflare | ~$10/year |
-
-**Total estimated monthly cost:** $21–36/mo
-
-### NFR-8: Design & Brand Quality
-
-| Requirement | Implementation |
-|-------------|----------------|
-| Typography | One considered serif/sans pairing used consistently |
-| Color | Restrained palette (2–3 core colors + neutrals), no rainbow badges |
-| Motion | Subtle and purposeful — no bouncing/gamified UI elements |
-| Copy voice | Direct and quiet ("extracts your most-replayed moment," not "GO VIRAL 🔥") |
-| Output quality | No black bars, no upscaling artifacts, keyframe-accurate cuts |
-| Caption presets (Stage 2) | Every preset reviewed against elegant-brand bar |
-
----
-
-## 8. System Architecture
-
-### High-Level Architecture
-
-```
-┌──────────────────────────────────────────────────────────────────┐
-│                        CLIENT LAYER                              │
-│   ┌─────────────────┐          ┌───────────────────┐             │
-│   │   Next.js 16    │          │  Chrome Extension │             │
-│   │   (Web App)     │          │  (Backlog)        │             │
-│   └────────┬────────┘          └────────┬──────────┘             │
-└────────────┼────────────────────────────┼────────────────────────┘
-             │  HTTPS / REST              │
-┌────────────▼────────────────────────────▼────────────────────────┐
-│                        API GATEWAY (Nginx / Caddy)               │
-│                   Rate limiting, SSL termination                 │
-└────────────────────────┬─────────────────────────────────────────┘
-┌────────────────────────▼─────────────────────────────────────────┐
-│                      BACKEND LAYER (NestJS API)                  │
-│   ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐            │
-│   │   Auth   │ │   Jobs   │ │   Clips  │ │  Users   │            │
-│   └────┬─────┘ └────┬─────┘ └────┬─────┘ └────┬─────┘            │
-│   ┌────▼────────────▼───────────▼─────────────▼────────┐         │
-│   │ Service Layer: HeatmapExtractor (yt-dlp) ·         │         │
-│   │ SpikeMerger (algorithm) · ClipProcessor (FFmpeg) · │         │
-│   │ CaptionGenerator (Whisper API, Stage 2 only)       │         │
-│   └──────────────────────┬─────────────────────────────┘         │
-│   ┌──────────────────────▼─────────────────────────────┐         │
-│   │ Queue Layer (BullMQ + Redis): HeatmapJob ·         │         │
-│   │ ClipJob · CaptionJob                               │         │
-│   └────────────────────────────────────────────────────┘         │
-└────────────────────────┬─────────────────────────────────────────┘
-┌────────────────────────▼─────────────────────────────────────────┐
-│                      DATA LAYER                                  │
-│   PostgreSQL 18 · Redis 8 · MinIO (object storage)             │
-└──────────────────────────────────────────────────────────────────┘
-```
-
-### Monorepo Structure
-
-```
-spikeclips/
-├── apps/
-│   ├── web/                 # Next.js 16 frontend
-│   │   ├── src/app/         # App Router pages
-│   │   ├── src/presentation/# Components
-│   │   ├── src/application/ # Hooks, use cases
-│   │   ├── src/infrastructure/ # API clients
-│   │   └── src/domain/      # Ports (interfaces)
-│   └── api/                 # NestJS backend
-│       ├── src/domain/      # Entities, value objects
-│       ├── src/application/ # Use cases, DTOs
-│       ├── src/infrastructure/ # Database, storage, workers
-│       └── src/presentation/ # Controllers
-├── packages/shared/         # types, algorithm — shared by both apps
-├── docker/                  # docker-compose, nginx config
-└── turbo.json
-```
-
-### Why Separate NestJS Backend (Not Next.js API Routes)
-
-| Factor | Next.js API Routes | NestJS Separate Backend |
-|--------|-------------------|------------------------|
-| Processing heavy jobs | Blocks serverless functions | Dedicated worker processes |
-| WebSocket support | Limited (serverless) | Native WebSocket adapters |
-| Background queues | Needs external service | Built-in BullMQ integration |
-| yt-dlp/FFmpeg subprocess | Cold start issues | Persistent process, no cold starts |
-| Scaling independently | Scales with frontend | Scale processing independently |
-| Code organization | Flat route handlers | Modular architecture (DI, guards, pipes) |
-
----
-
-## 9. API Design
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/auth/register` | Create account |
-| POST | `/api/auth/login` | Login |
-| GET | `/api/auth/me` | Current user |
-| POST | `/api/jobs` | Create analysis job |
-| GET | `/api/jobs/:id` | Job status + scenes |
-| GET | `/api/jobs` | List user jobs |
-| POST | `/api/jobs/:id/process` | Start clip processing |
-| GET | `/api/jobs/:id/clips` | Get processed clips |
-| GET | `/api/clips/:id/download` | Download clip file |
-| POST | `/api/webhooks/stripe` | Stripe webhook |
-| GET | `/api/health` | Health check |
-
-### Request/Response Schemas
-
-```typescript
-// POST /api/jobs — Request
-{ url: string }
-
-// POST /api/jobs — Response
-{
-  id: string
-  status: "pending" | "processing" | "completed" | "failed"
-  videoTitle: string
-  videoThumbnail: string
-  duration: number
-  createdAt: string
-}
-
-// GET /api/jobs/:id — Response
-{
-  id: string
-  status: "completed"
-  videoTitle: string
-  scenes: [{ id: string; startTime: number; endTime: number; peakIntensity: number; duration: number }]
-  heatmapData: [{ startTime: number; endTime: number; value: number }]
-}
-
-// POST /api/jobs/:id/process — Request
-{
-  sceneIds: string[]
-  options: { vertical: boolean; captionStyle?: string; padding?: number }
-}
-
-// POST /api/jobs/:id/process — Response
-{ jobId: string; clipJobIds: string[] }
+## 1. Executive summary
+
+SpikeClip is a web-based, general-purpose video repurposing platform that converts authorized long-form YouTube videos into multiple short-form videos suitable for formats such as YouTube Shorts, Instagram Reels and TikTok.
+
+The platform combines:
+- Source ingestion and media preparation.
+- Multimodal content understanding.
+- Audience-retention and replay signals when available.
+- Semantic, audio, visual and narrative moment discovery.
+- Candidate ranking and context-aware clip boundary optimization.
+- Automatic vertical composition and smart reframing.
+- Arabic/English transcription and caption generation.
+- Deterministic editing plans.
+- Browser and server rendering paths.
+- Automated technical, visual and content quality assurance.
+- Secure downloads and export packages.
+
+SpikeClip supports two production modes:
+1. **Automatic:** the system discovers, ranks, edits, validates and exports clips with minimal user intervention.
+2. **Assisted:** the user reviews moments and edits clips before export.
+
+The product is not limited to podcasts. It must support a broad range of YouTube genres through a shared pipeline and genre-aware analysis strategies.
+
+## 2. Product vision
+
+**Turn long-form content into high-quality short-form content with minimal manual work, without losing the meaning, context or visual quality of the original.**
+
+### 2.1 Product promise
+
+A user provides an authorized YouTube source, selects a production profile, and receives multiple contextually complete, professionally edited vertical clips that can be downloaded individually or as a package.
+
+### 2.2 Product principles
+
+1. **Content quality over clip quantity.** Do not create clips merely to satisfy a count.
+2. **Context before virality.** A clip must make sense without requiring the entire source video.
+3. **Evidence-backed AI.** AI-generated claims, scores and moments must be traceable to source timestamps and evidence.
+4. **Deterministic production.** AI proposes structured edit decisions; rendering executes a versioned edit plan.
+5. **Human control.** Every automated decision that materially affects the clip should be reviewable and correctable.
+6. **Recoverability.** A failed stage should not require restarting completed work.
+7. **Provider independence.** AI, ASR, storage and rendering providers must be replaceable behind interfaces.
+8. **Rights-aware processing.** The platform must not imply that public availability equals permission to download or repurpose.
+9. **Bilingual by design.** Arabic directionality, shaping and code-switching are first-class requirements.
+10. **Incremental evolution.** Preserve existing SpikeClip capabilities when they are sound.
+
+## 3. Confirmed product decisions
+
+| Decision | Confirmed value |
+|---|---|
+| Primary users | Individuals, professional creators, agencies |
+| Automation | Both fully automatic and assisted |
+| Post-rendering in initial release | Download only |
+| Content coverage | General YouTube genres |
+| Languages | Arabic and English |
+| Source | Existing YouTube videos |
+| Rights assumption | Primarily owned videos or videos with permission |
+| Initial output | Vertical short-form clips and associated assets |
+| Authentication | Better Auth selected |
+| Engineering workflow | OpenCode CLI with interchangeable HY4 and Big Pickle models, project-specific skills and commands |
+
+## 4. Goals and non-goals
+
+### 4.1 Goals
+
+- Reduce the time and manual effort required to produce short-form clips.
+- Identify useful moments using multiple signals rather than relying on one heuristic.
+- Produce clips with complete ideas, natural boundaries and accurate captions.
+- Support both Arabic and English.
+- Provide a high-quality vertical composition for different source genres.
+- Provide a professional editing experience for corrections.
+- Make every stage observable, recoverable and independently testable.
+- Allow creators and agencies to manage projects and assets securely.
+- Produce downloadable, organized assets with source and processing provenance.
+
+### 4.2 Non-goals for initial release
+
+- Direct publishing to TikTok, Instagram or YouTube.
+- Social scheduling and account analytics.
+- AI-generated replacement footage or synthetic B-roll.
+- AI voice cloning or dubbing.
+- Full nonlinear editor parity with professional desktop editing software.
+- Automatic removal of copyright protections or DRM.
+- Downloading content where acquisition is not authorized.
+- Guaranteed virality or guaranteed engagement outcomes.
+- Native mobile applications.
+
+## 5. Target users and personas
+
+### 5.1 Individual creator
+Needs a simple way to turn their own long videos into several shorts. Values ease of use, speed, sensible defaults and predictable costs.
+
+### 5.2 Professional creator
+Publishes frequently and needs higher quality, more control, reusable styles, brand assets and reliable batch processing.
+
+### 5.3 Agency / creator team
+Manages multiple clients, channels and projects. Needs organization-level separation, member roles, invitations, shared brand kits, usage visibility and secure asset access.
+
+## 6. Core user journeys
+
+### Journey A — Automatic project
+1. Sign in.
+2. Create a project.
+3. Paste a YouTube URL.
+4. Confirm rights to process the content.
+5. Configure language, clip count, duration and output profile.
+6. Select Automatic mode.
+7. Start processing.
+8. Observe pipeline progress and stage status.
+9. Review generated clips when ready.
+10. Download a clip or complete package.
+
+### Journey B — Assisted project
+1. Complete source setup.
+2. Select Assisted mode.
+3. Wait for content analysis and candidate discovery.
+4. Review ranked candidates, transcript evidence and source timestamps.
+5. Select, reject or adjust candidates.
+6. Optimize clip boundaries.
+7. Open selected clips in the editor.
+8. Adjust crop, captions, composition, brand and audio.
+9. Render and validate.
+10. Download.
+
+### Journey C — Agency workspace
+1. Create or join an organization.
+2. Invite collaborators.
+3. Assign organization roles.
+4. Create client/project workspaces.
+5. Reuse brand kits.
+6. Manage project access.
+7. Review processing and storage usage.
+8. Export client deliverables.
+
+## 7. Functional requirements
+
+Priority definitions:
+- **P0:** required for initial usable release.
+- **P1:** professional production release.
+- **P2:** advanced studio/future release.
+
+### FR-001 — Accounts and authentication [P0]
+- Users can register and sign in using supported Better Auth methods.
+- Users can verify email and reset passwords.
+- Users can sign in with Google when configured.
+- Users can view and revoke sessions.
+- Protected pages and APIs require valid sessions.
+- User-owned resources must not be accessible by guessing IDs.
+- Organization membership and role checks must be enforced server-side.
+
+### FR-002 — Organization and team access [P1]
+- Users can create organizations.
+- Owners/admins can invite members.
+- Members can accept/reject invitations.
+- Roles and permissions govern project, brand and member administration.
+- A user can belong to multiple organizations.
+- Personal projects remain separate from organization projects.
+- Organization deletion and member removal must have explicit ownership/data-retention behavior.
+
+### FR-003 — Project creation [P0]
+- User can create a project from a supported YouTube URL.
+- Project has a name, owner, source, configuration, mode and status.
+- Project can be renamed, archived and deleted according to retention rules.
+- Duplicate sources are detected and user is offered reuse or a new run.
+- Project creation is fast and does not block on media acquisition.
+
+### FR-004 — Source validation [P0]
+- Validate URL and platform identifier.
+- Resolve metadata when accessible.
+- Check availability and media constraints.
+- Record rights confirmation, user, timestamp and policy version.
+- Distinguish metadata availability from media acquisition permission.
+- Return actionable errors for unavailable, private, region-restricted or unsupported sources.
+- Do not bypass DRM or access controls.
+
+### FR-005 — Media acquisition [P0]
+- Acquire media only through authorized, policy-compliant means.
+- Support a provider abstraction.
+- Preserve source provenance and checksums.
+- Handle interrupted acquisition, storage failure and corrupt files.
+- Never overwrite the original acquired asset with derivatives.
+
+### FR-006 — Media preparation [P0]
+- Probe streams and codecs.
+- Extract audio.
+- Generate proxy media.
+- Generate poster and timeline thumbnails.
+- Detect shot boundaries where supported.
+- Preserve original timeline mapping and synchronization.
+- Record technical metadata.
+
+### FR-007 — Content understanding [P0]
+- Generate transcript with timestamps.
+- Support word-level timestamps when provider supports it.
+- Detect Arabic/English language and code-switching.
+- Support speaker diarization when audio quality allows.
+- Detect scenes and shots.
+- Analyze visual frames for people, objects, screen content and OCR when relevant.
+- Generate topics, chapters and key points.
+- Store model/provider/version provenance.
+- Every semantic moment must link to evidence and source time ranges.
+
+### FR-008 — Moment discovery [P0]
+- Discover candidates using semantic, narrative, audio and visual evidence.
+- Use audience-retention/heatmap data when legitimately available.
+- Discovery must still work when heatmap data is absent.
+- Preserve evidence from each discovery strategy.
+- Allow overlapping candidates until candidate consolidation.
+- Support broad video genres through configurable analysis strategies.
+
+### FR-009 — Candidate ranking [P0]
+- Score hook strength, standalone value, narrative completeness, information value, emotional engagement, visual/audio engagement, context dependency and redundancy.
+- Scoring weights are configurable and versioned.
+- Ranking must provide human-readable explanations and supporting evidence.
+- Ranking can vary by content objective: educational, entertainment, storytelling, engagement, promotional or general.
+- Do not promise virality.
+
+### FR-010 — Candidate review [P0]
+- Display ranked candidate cards with thumbnails, titles, duration, source timestamps and score breakdown.
+- Preview source segment.
+- Show transcript excerpt and context.
+- Select/deselect candidate.
+- Adjust start/end boundaries.
+- Mark unsuitable candidate with a reason.
+- Sort/filter by score, duration, category and discovery type.
+
+### FR-011 — Clip boundary optimization [P0]
+- Avoid cutting words.
+- Prefer sentence boundaries.
+- Preserve question/answer or narrative setup/payoff where relevant.
+- Remove unnecessary silence only when safe.
+- Respect user duration profile.
+- Reject impossible or contextually incomplete candidates with explanation.
+- Store original and optimized boundaries.
+
+### FR-012 — Composition and reframing [P0 basic, P1 advanced]
+- Produce vertical 9:16 output.
+- Support original vertical content.
+- Support centered crop and configurable focal point.
+- P1 adds face/person tracking, active-speaker framing, split screen, screen-focused, picture-in-picture and object tracking.
+- Generate timestamped composition keyframes.
+- Smooth crop movement.
+- Preserve important objects and text.
+- Provide manual crop override.
+
+### FR-013 — Caption generation [P0]
+- Generate synchronized captions from transcript.
+- Support Arabic and English.
+- Support Arabic RTL, connected-letter shaping, mixed-direction punctuation and embedded English.
+- Provide line wrapping, positioning, font selection and basic styles.
+- Allow manual text and timing correction.
+- Caption data must be independent from rendered video.
+
+### FR-014 — Automated editing [P0]
+- Generate a versioned Edit Decision List (EDL).
+- Apply composition, captions, overlays and output profile.
+- P1 adds brand kit, logo, music, transitions and advanced animations.
+- User edits must create a new EDL version.
+- Editing must be non-destructive.
+- Manual and AI actions use the same typed command model.
+
+### FR-015 — Rendering [P0]
+- Render from a versioned EDL.
+- Support browser rendering where reliable and server FFmpeg fallback.
+- Report progress and resource usage.
+- Support cancellation and bounded retries.
+- Validate outputs before marking complete.
+- Render execution must not run inside the HTTP request lifecycle.
+
+### FR-016 — Quality assurance [P0]
+- Validate file readability, streams, duration, aspect ratio, dimensions, audio presence and synchronization.
+- Detect black/frozen frames and audio clipping where feasible.
+- Validate caption safe areas and basic legibility.
+- Report warnings separately from blocking failures.
+- Retry fixable failures with bounded attempts.
+- Require user intervention for non-automatable failures.
+
+### FR-017 — Export [P0]
+- Download individual clips.
+- Download a ZIP package.
+- Include thumbnail, captions and metadata when available.
+- Use private object storage and short-lived signed download URLs.
+- Enforce owner/organization access checks before issuing download URLs.
+- Provide clear expiry and retry behavior.
+- Include only validated clips in final package.
+
+### FR-018 — Brand kits [P1]
+- Upload logo and brand assets.
+- Configure colors, fonts and caption style.
+- Select a default kit per project.
+- Validate uploaded file types and sizes.
+- Keep assets private and scoped to the owner/organization.
+
+### FR-019 — Usage and cost visibility [P1]
+- Record AI provider/model, processing time, storage, render time and estimated cost.
+- Display per-project usage.
+- Enforce quotas only when a billing policy is defined.
+- Avoid hard-coded “unlimited” usage assumptions.
+
+### FR-020 — Direct publishing [P2]
+- Out of scope for initial release.
+- Future integrations must use official APIs and user-authorized scopes.
+- Platform-specific constraints and permissions must be modeled independently from rendering.
+
+## 8. Pipeline overview
+
+```mermaid
+flowchart TD
+    A[YouTube URL] --> B[01 Source validation]
+    B --> C[02 Authorized media acquisition]
+    C --> D[03 Media preparation]
+    D --> E[04 Content understanding]
+    E --> F[05 Moment discovery]
+    F --> G[06 Ranking and consolidation]
+    G --> H[07 Boundary optimization]
+    H --> I[08 Composition planning]
+    I --> J[09 Caption generation]
+    J --> K[10 EDL and automated editing]
+    K --> L[11 Rendering]
+    L --> M[12 Quality assurance]
+    M -->|Pass| N[13 Export and packaging]
+    M -->|Fixable| K
+    M -->|Needs user| R[Assisted review]
+    R --> K
 ```
 
----
+## 9. Pipeline stage requirements
 
-## 10. Database Schema
+The detailed contracts are in `PIPELINE-SPECIFICATION.md`. At a product level:
+1. Source validation & ingestion.
+2. Media acquisition.
+3. Media preparation.
+4. Content understanding.
+5. Moment discovery.
+6. Evaluation and ranking.
+7. Clip boundary optimization.
+8. Composition/reframing.
+9. Caption and typography generation.
+10. Automated editing and EDL.
+11. Rendering.
+12. Quality assurance.
+13. Export and packaging.
 
-```sql
-CREATE TABLE users (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  email VARCHAR(255) UNIQUE NOT NULL,
-  name VARCHAR(255),
-  plan VARCHAR(20) DEFAULT 'free',
-  stripe_customer_id VARCHAR(255),
-  analyses_used INT DEFAULT 0,
-  analyses_limit INT DEFAULT 3,
-  created_at TIMESTAMP DEFAULT NOW(),
-  updated_at TIMESTAMP DEFAULT NOW()
-);
+Every stage must be independently executable, independently testable, recoverable and replaceable.
 
-CREATE TABLE jobs (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID REFERENCES users(id),
-  url VARCHAR(500) NOT NULL,
-  video_title VARCHAR(500),
-  video_thumbnail VARCHAR(500),
-  video_duration FLOAT,
-  status VARCHAR(20) DEFAULT 'pending',
-  scenes JSONB,
-  heatmap_data JSONB,
-  error_message TEXT,
-  created_at TIMESTAMP DEFAULT NOW(),
-  completed_at TIMESTAMP
-);
+## 10. User-configurable production settings
 
-CREATE TABLE clips (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  job_id UUID REFERENCES jobs(id),
-  scene_index INT NOT NULL,
-  start_time FLOAT NOT NULL,
-  end_time FLOAT NOT NULL,
-  peak_intensity FLOAT,
-  status VARCHAR(20) DEFAULT 'pending',
-  file_url VARCHAR(500),
-  file_size INT,
-  duration FLOAT,
-  error_message TEXT,
-  created_at TIMESTAMP DEFAULT NOW(),
-  completed_at TIMESTAMP
-);
-```
+### Initial project settings
+- Automation mode: Automatic / Assisted.
+- Language: Auto-detect / Arabic / English.
+- Number of clips: proposed default 5; configurable.
+- Duration profile: 15–30, 30–45, 45–60, 60–90 seconds, Flexible.
+- Content objective: General, Educational, Entertainment, Storytelling, Engagement, Promotional.
+- Output profile: Vertical 9:16 / source-compatible (P0 vertical default).
+- Editing style: Auto-selected / user-selected.
+- Minimum candidate quality: configurable threshold.
+- Include heatmap signal when available: enabled by default.
+- Rights confirmation: required.
 
----
+### Proposed defaults requiring validation
+- Maximum source duration: 3 hours initially.
+- Default clip count: 5.
+- Default target duration: 30–60 seconds.
+- Output: MP4, H.264, AAC, 1080×1920.
+- Language: auto-detect.
+- Human review: optional.
+- Retry: stage-specific bounded retry.
+- Original source retention: configurable policy.
 
-## 11. Tech Stack
+## 11. Supported content genres
 
-**Frontend (Next.js 16):**
-- Next.js 16, React 19, TypeScript 7
-- Tailwind CSS 4, shadcn/ui
-- Recharts (heatmap chart)
+The pipeline must not fork into separate products for each genre. Use one general pipeline with optional genre-specific analysis strategies.
 
-**Backend (NestJS):**
-- NestJS 11, TypeScript 7
-- Prisma 6 (ORM), BullMQ 5
-- Zod 3 (validation), Pino 9 (logging)
+| Genre | Additional signals |
+|---|---|
+| Podcast | Dialogue flow, speaker turns, stories |
+| Interview | Question/answer completeness |
+| Educational | Concepts, explanations, examples |
+| Tutorial | Screen actions, demonstrations, on-screen text |
+| Gaming | Gameplay events, reactions, commentary |
+| Documentary | Narrative arcs, scenes, evidence |
+| Commentary | Arguments, claims, opinions |
+| Vlog | Activities, stories, reactions |
+| News | Reports, claims, statements and context |
 
-**Infrastructure:**
-- PostgreSQL 18, Redis 8, MinIO (Docker Compose)
-- Self-hosted VPS (Hetzner)
-- Stripe (payments)
+Genre classification is probabilistic and multi-label.
 
----
+## 12. Non-functional requirements
 
-## 12. Data Flow
+### Reliability
+- Stage execution persisted in database.
+- Idempotency keys for externally triggered operations.
+- Retry with exponential backoff and jitter for transient errors.
+- Dead-letter handling for exhausted retries.
+- Resume from last valid artifact.
+- Cancellation is cooperative and cleans temporary resources.
+- Duplicate queue delivery must not duplicate final artifacts.
 
-### Heatmap Extraction
-1. User submits URL → frontend `POST /api/jobs`
-2. NestJS validates URL, creates job (`status: pending`)
-3. Enqueues `HeatmapJob`
-4. Worker runs `yt-dlp -j <url>` → parses `heatmap[]`
-5. Runs canonical merge algorithm → saves scenes to job (`status: completed`)
-6. Frontend polls `GET /api/jobs/:id` and renders heatmap
+### Performance
+Initial targets are **proposed**, to be validated on a defined hardware baseline:
+- Project creation API p95 under 500 ms excluding external provider calls.
+- Progress updates visible within 5 seconds of stage changes.
+- UI remains responsive during processing.
+- A 60-minute source should be processed asynchronously; no fixed end-to-end SLA until benchmark data exists.
+- Render throughput and concurrency must be measured per worker hardware.
 
-### Clip Processing
-1. User selects scenes → `POST /api/jobs/:id/process`
-2. Validate user credits → enqueue `ClipJob(s)`
-3. Worker runs `yt-dlp --download-sections` once per source video (not per clip)
-4. FFmpeg trims + crops to 9:16 → upload to R2
-5. Update job status + signed download URL
-6. Frontend receives update (WebSocket or poll) → shows download button
+### Scalability
+- Stateless API instances where possible.
+- Separate queue worker pools by workload type.
+- Concurrency limits per provider and worker class.
+- Backpressure when storage, CPU, GPU or provider quotas are constrained.
+- Horizontal scaling through queue consumers.
 
-**Engineering note:** Download source once and cut locally with FFmpeg for each clip, rather than re-invoking `yt-dlp --download-sections` per clip.
+### Security
+- Better Auth sessions.
+- Server-side authorization on every resource operation.
+- Private object storage.
+- Short-lived signed downloads.
+- Rate limits and abuse controls.
+- Secrets only in secret manager/environment, never source control.
+- Input validation and safe media processing.
+- No arbitrary FFmpeg filter injection.
+- File type and size validation.
+- Audit log for sensitive operations.
 
----
+### Accessibility and usability
+- Keyboard-accessible core workflows.
+- Visible focus states.
+- Contrast-aware text.
+- Clear error recovery.
+- Loading, empty, partial and failure states.
+- Responsive desktop/tablet/mobile layouts.
+- RTL-aware Arabic interface if Arabic UI localization is introduced; Arabic video captions are mandatory even if UI localization is later.
 
-## 13. Competitive Landscape
+## 13. Core success metrics
 
-| Tool | Data Source | Approach | Weakness |
-|------|-------------|----------|----------|
-| OpusClip | AI prediction | Guesses viral moments | No actual viewer data; Arabic "trails English" |
-| Klap | AI prediction | Guesses viral moments | No actual viewer data; no MENA focus |
-| Vizard | AI prediction | Guesses viral moments | No actual viewer data; no MENA focus |
-| Arabic Clipping | Managed agency | 50K clippers, manual selection | No self-serve tooling for clippers |
-| Lumina Clippers | Managed agency | 62.9K clippers, manual selection | No self-serve tooling for clippers |
-| **SpikeClip** | **YouTube heatmap** | **Actual viewer behavior** | Requires heatmap data availability |
+Do not use “viral views” as a guaranteed product metric. Measure product quality and workflow efficiency.
 
-**Positioning:** SpikeClip is the tooling layer — the software clippers use to create better clips. Not a campaign platform, not an agency, not a marketplace. Clippers who join campaigns on Arabic Clipping, Clipping.net, or Whop can use SpikeClip to find better moments faster.
+- Percentage of projects reaching completed export.
+- Median time from source submission to first preview.
+- Percentage of clips passing QA without manual repair.
+- Human acceptance rate of top-ranked candidates.
+- Percentage of clips with manually adjusted boundaries.
+- Caption correction rate by language.
+- Render failure rate.
+- Stage retry rate.
+- Cost per source minute and per exported clip.
+- User time saved compared with manual editing.
+- Repeat project creation and retention.
+- Export/download success rate.
 
-**Moat:** Algorithm is simple; moat is product + UX + brand + the heatmap data advantage + Arabic-first caption generation.
+## 14. Acceptance criteria for initial release
 
----
+A release is not complete until:
+1. User can authenticate and create a project.
+2. User can submit a valid authorized YouTube source.
+3. Source metadata and rights confirmation are stored.
+4. Authorized media acquisition succeeds or fails with an actionable error.
+5. Media preparation generates traceable assets.
+6. ContentMap includes timestamped transcript and available visual/audio analysis.
+7. Discovery works without heatmap data.
+8. Candidate ranking explains scores.
+9. User can select and adjust candidates in Assisted mode.
+10. Automatic mode can progress without candidate-by-candidate user interaction.
+11. Composition and captions produce a valid vertical video.
+12. EDL is versioned and reproducible.
+13. Rendered output passes QA or is explicitly flagged for review.
+14. Individual and ZIP downloads are secure.
+15. Pipeline can recover from a failed worker without repeating successful stages.
+16. Tenant/resource access tests prevent cross-user and cross-organization access.
+17. Arabic and English caption rendering tests pass.
+18. Documentation, telemetry and operational runbooks are delivered.
 
-## 14. Risks & Mitigations
+## 15. Risks and mitigations
 
-| Risk | Impact | Mitigation |
-|------|--------|------------|
-| YouTube changes heatmap payload / blocks yt-dlp | High | Keep yt-dlp pinned and updated; visible fallback messaging |
-| FFmpeg processing slow | Medium | Optimize presets; hardware acceleration on VPS if needed |
-| Whisper API costs high | Medium | Local faster-whisper option; limit to paid caption tier |
-| Low conversion rate | Medium | Strong free tier, clear upgrade triggers |
-| Competitor copies algorithm | Low | Algorithm is simple; moat is product + UX + brand |
-| Algorithm overfit to synthetic example | Medium | Validate against real heatmap fixtures (Phase 5.2) |
-| Persona too broad | Medium | Enforce Phase 1 exclusion criteria in every decision |
-| Copyright/ToS exposure | Medium | Track as open legal question; review ToS before charging at scale |
+| Risk | Mitigation |
+|---|---|
+| YouTube acquisition restrictions | Authorized provider abstraction, rights confirmation, upload fallback |
+| Heatmap unavailable | Multi-signal discovery |
+| ASR errors | Provider abstraction, confidence thresholds, user correction |
+| Arabic RTL rendering defects | Dedicated shaping and mixed-direction test corpus |
+| False speaker tracking | Confidence thresholds and manual override |
+| Contextless clips | Narrative completeness and boundary optimization |
+| Expensive analysis | Sampling, caching, model routing, usage tracking |
+| Render resource exhaustion | Worker isolation, quotas, concurrency limits |
+| Duplicate jobs | Idempotency and artifact uniqueness |
+| AI hallucination | Timestamped evidence and schema validation |
+| Model/provider drift | Store model versions and benchmark fixtures |
+| Figma-to-code mismatch | Design tokens, component contracts and visual regression tests |
 
----
+## 16. Open decisions
 
-## 15. Success Criteria
-
-### Validation (Phase 4 Go/No-Go)
-- [ ] 5-10 clippers have used concierge MVP
-- [ ] At least some clips posted and tracked
-- [ ] Positive willingness-to-pay signals
-- [ ] Heatmap-selected clips outperform or match self-selected clips
-- [ ] Arabic caption generation working on test videos
-
-### Stage 1 Launch (Phase 5)
-- [ ] End-to-end pipeline works: URL → heatmap → scenes → clips
-- [ ] Free tier functional with 3 analyses/month limit
-- [ ] Pro tier with Stripe payments working
-- [ ] LCP < 2s, API p95 < 500ms
-- [ ] Job completion rate > 99%
-- [ ] Design meets NFR-8 elegant-brand bar
-
----
-
-## Appendix A: Algorithm Reference
-
-The canonical merge algorithm (v2) includes:
-1. **Gap tolerance** (5s) and **intensity delta tolerance** (0.25)
-2. **Safety-floor override** (both segments ≥ 0.40)
-3. **Composite scoring** (peak + average intensity + duration fit)
-4. **Max-duration capping** via best-scoring sliding sub-window
-5. **Min-duration filtering** (sub-3s slivers dropped)
-6. **Non-overlap + minimum spacing** on final top-N
-
-Reference implementation: `packages/shared/src/algorithm/merge.ts` (TypeScript port of `CreateYTShorts.py`)
-
----
-
-## Appendix B: Design & Brand Standard
-
-Applies to every UI surface and every caption preset — the differentiator is real data, but the product still has to *look* like something the "elegant creative" audience would choose voluntarily.
+The following must be resolved before implementation of the affected area:
+- Exact authorized YouTube acquisition mechanism and policy review.
+- Whether direct upload is included in P0 or P1.
+- Email delivery provider for verification and password reset.
+- Whether Google OAuth is P0.
+- Whether organizations are P0 or P1.
+- Maximum upload/source size and duration based on hosting capacity.
+- Retention and deletion policy for original media and generated clips.
+- Initial AI/ASR/diarization/vision providers and budgets.
+- Whether browser rendering or server FFmpeg is the primary path for each operation.
+- UI language localization scope beyond Arabic/English video captions.
+- Brand kit and advanced composition priorities.
+- Whether generated titles/hashtags are included in P0 export package.
