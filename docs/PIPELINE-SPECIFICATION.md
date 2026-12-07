@@ -1,0 +1,361 @@
+# Pipeline Specification — 13 Stages
+
+## 1. Contract conventions
+
+Each stage:
+- Accepts versioned, validated input.
+- Produces immutable/versioned artifacts.
+- Records execution metadata and provenance.
+- Is idempotent for the same input artifact version and configuration.
+- Emits progress events.
+- Classifies errors as transient, permanent, policy-blocked, or user-action-required.
+- Can be retried independently.
+- Does not mutate upstream artifacts.
+
+A stage is a logical domain operation. A job is an execution unit. A worker executes jobs. A pipeline run coordinates stage dependencies.
+
+## 2. Pipeline execution graph
+
+```mermaid
+flowchart TD
+  A[Source] --> B[Validation]
+  B --> C[Acquisition]
+  C --> D[Preparation]
+  D --> E1[Audio analysis]
+  D --> E2[Visual analysis]
+  E1 --> E3[Semantic analysis]
+  E2 --> E3
+  E3 --> F[Discovery]
+  F --> G[Ranking and dedupe]
+  G --> H[Boundary optimization]
+  H --> I[Composition planning]
+  H --> J[Caption generation]
+  I --> K[EDL assembly]
+  J --> K
+  K --> L[Render]
+  L --> M[QA]
+  M -->|Pass| N[Export]
+  M -->|Repair| K
+  M -->|Manual| O[Review]
+  O --> K
+```
+
+Audio and visual analysis may run in parallel. Stage dependency is artifact-driven, not tied to a single sequential worker.
+
+## 3. Stage 01 — Source validation and ingestion
+
+### Responsibilities
+- Parse supported YouTube URL variants.
+- Canonicalize platform video ID.
+- Retrieve accessible metadata.
+- Check source availability and restrictions.
+- Record rights assertion.
+- Create SourceVideo, Project and PipelineRun.
+- Snapshot project settings.
+
+### Input
+`CreateProjectCommand`: source URL, project name, mode, production settings, rights assertion.
+
+### Output
+`SourceVideo`, `ProcessingProject`, `PipelineRun`, metadata snapshot.
+
+### Validation
+- URL host must be allowlisted.
+- ID must match platform identifier rules.
+- No arbitrary URL fetching.
+- SSRF protection for any provider callback or metadata resolver.
+- Rights assertion required before acquisition.
+
+### Failure classes
+Invalid URL (permanent), unavailable source (permanent until source changes), metadata provider timeout (transient), rights not confirmed (policy blocked).
+
+## 4. Stage 02 — Media acquisition
+
+### Responsibilities
+- Resolve authorized acquisition method.
+- Select quality profile.
+- Acquire video/audio streams.
+- Merge streams if required.
+- Verify file integrity/checksum.
+- Store private original asset.
+- Record acquisition provider and method.
+
+### Quality profiles
+- Analysis: cost/latency optimized.
+- Standard: normal production.
+- High quality: maximum supported source fidelity.
+
+### Output
+`AcquiredMedia` with storage key, stream metadata, duration, byte size, checksum and provenance.
+
+### Invariants
+- Never bypass DRM or access controls.
+- Never infer rights from public visibility.
+- Preserve original acquired asset.
+- Use allowlisted providers and constrained network egress.
+
+## 5. Stage 03 — Media preparation
+
+### Responsibilities
+- FFprobe inspection.
+- Audio extraction.
+- Proxy generation.
+- Poster and timeline thumbnail generation.
+- Contact sheet generation.
+- Scene/shot boundary preprocessing.
+- Timestamp mapping and stream synchronization.
+
+### Output
+`PreparedMediaPackage` with source, audio, proxy, thumbnails, technical metadata and timebase mapping.
+
+### Acceptance
+- Derivatives map back to source timeline.
+- A/V sync remains within configured tolerance.
+- Unsupported streams are reported, not silently dropped.
+- Preparation is resumable.
+
+## 6. Stage 04 — Content understanding
+
+### Audio track
+- ASR transcript.
+- Word/sentence timestamps.
+- Language and code-switch detection.
+- Speaker diarization.
+- Voice activity and silence intervals.
+- Optional emotion/delivery signals.
+- Music and sound-event labels.
+
+### Visual track
+- Scene/shot segmentation.
+- Face/person/object detection.
+- Tracking.
+- Screen and text detection.
+- OCR.
+- Visual activity and composition features.
+- Speaker-to-face association when confidence supports it.
+
+### Semantic track
+- Topic and chapter extraction.
+- Key points.
+- Explanations, anecdotes, claims, questions and answers.
+- Story setup/development/payoff.
+- Humor, surprise and emotional moments.
+- Genre classification as multi-label probability.
+
+### Arabic/English requirements
+- Egyptian Arabic and Modern Standard Arabic must be represented.
+- English and mixed Arabic-English utterances are valid.
+- Language may change within a sentence.
+- Keep original transcript and any normalized transcript separate.
+- Do not silently translate source speech.
+- Store text direction and language metadata for captioning.
+
+### Output
+`ContentMap` referencing all evidence with source time ranges.
+
+## 7. Stage 05 — Moment discovery
+
+Independent strategies:
+1. Retention/replay signal, when available and authorized.
+2. Semantic statement discovery.
+3. Narrative arc discovery.
+4. Audio event/delivery discovery.
+5. Visual event/demo/reaction discovery.
+
+Each strategy emits `CandidateMoment` with:
+- start/end.
+- discovery method.
+- category.
+- title and description.
+- confidence.
+- transcript segment references.
+- visual/audio/retention evidence.
+- strategy version.
+
+Overlapping candidates are retained until consolidation.
+
+## 8. Stage 06 — Ranking and consolidation
+
+### Initial weighted model (proposed)
+| Criterion | Initial weight |
+|---|---:|
+| Hook strength | 20% |
+| Standalone value | 20% |
+| Narrative completeness | 15% |
+| Information value | 15% |
+| Emotional engagement | 10% |
+| Visual engagement | 10% |
+| Audio engagement | 5% |
+| Context independence | 5% |
+
+Weights are hypotheses; validate using a human-labelled benchmark set. Context dependency should reduce score. Use separate calibrated score dimensions rather than treating all signals as interchangeable.
+
+### Consolidation
+- Merge candidates that describe the same contiguous idea.
+- Preserve all discovery evidence.
+- Penalize near-duplicate candidates.
+- Avoid selecting many clips from the same repetitive segment.
+- Enforce clip-count preference as a target, not a reason to include low-quality clips.
+
+### Output
+`RankedMoment` with normalized scores, explanation, ranking version and evidence.
+
+## 9. Stage 07 — Boundary optimization
+
+- Expand to complete words and sentences.
+- Include relevant question/context.
+- Include narrative setup and payoff.
+- Trim silence only when it does not damage meaning.
+- Respect configured duration profile.
+- Avoid unnatural starts/ends.
+- Keep original discovered bounds and optimized bounds.
+- Reject candidate if coherence cannot be achieved within allowed duration.
+
+Output `ApprovedClipSegment`.
+
+## 10. Stage 08 — Composition and reframing
+
+P0:
+- 9:16 output.
+- Original vertical handling.
+- Center/focal crop.
+- Safe-area awareness.
+- Manual crop override.
+
+P1:
+- Face/person tracking.
+- Active speaker framing.
+- Split-screen.
+- Screen-focused tutorial composition.
+- Picture-in-picture.
+- Object tracking.
+- Multi-person layout.
+
+Output timestamped `CompositionPlan` keyframes. Smooth motion and avoid crop jitter. When tracking confidence is low, fall back to stable crop and mark a warning.
+
+## 11. Stage 09 — Caption generation
+
+- Build captions from timestamped transcript.
+- Keep transcript data separate from caption presentation.
+- Word/sentence synchronization.
+- Punctuation and line breaks.
+- Arabic shaping and bidi.
+- RTL and mixed-direction text.
+- Safe-area placement.
+- Style templates.
+- Manual correction.
+- SRT/VTT export.
+
+Output `CaptionTrack` with segments, text, timing, language, direction and style.
+
+## 12. Stage 10 — EDL assembly and automated editing
+
+The EDL is the canonical non-destructive editing representation. It includes:
+- Source range.
+- Output profile.
+- Composition track.
+- Caption track.
+- Overlay tracks.
+- Audio track and normalization.
+- Transitions and effects.
+- Asset references.
+- Version and provenance.
+
+AI and user edits must become typed, validated, undoable operations. Do not allow free-form model-generated filter strings to execute directly.
+
+## 13. Stage 11 — Rendering
+
+- Browser WebCodecs/WebGPU for compatible preview/export workflows where stable.
+- Server FFmpeg for heavy processing, unsupported browser features, fallback and deterministic server jobs.
+- Render from immutable EDL version.
+- Record renderer version and settings.
+- Progress, cancellation, bounded retries.
+- Temporary asset cleanup.
+- Output checksum.
+
+P0 output proposal: MP4, H.264, AAC, 1080×1920, 9:16. Preserve source-compatible frame rate where practical; normalize only when necessary.
+
+## 14. Stage 12 — Quality assurance
+
+Technical checks:
+- File exists and decodes.
+- Duration and dimensions.
+- Expected streams.
+- A/V synchronization.
+- Black/frozen frame detection.
+- Audio clipping and loudness checks.
+
+Visual checks:
+- Crop stability.
+- Main subject/object visibility.
+- Caption safe area and legibility.
+- No unintended blank regions or overlay collisions.
+
+Content checks:
+- Clip begins/ends naturally.
+- Captions align with speech.
+- Meaning/context preserved.
+- No major transcription omissions.
+
+Status: passed, warning, failed, review-required. Warnings are not automatically fatal.
+
+## 15. Stage 13 — Export and packaging
+
+- Individual MP4 downloads.
+- ZIP package.
+- Thumbnail.
+- SRT/VTT.
+- Metadata JSON.
+- Project report.
+- Signed, expiring download access.
+- Only validated outputs included by default.
+
+## 16. Job lifecycle and recovery
+
+```mermaid
+stateDiagram-v2
+  [*] --> queued
+  queued --> running
+  running --> succeeded
+  running --> retry_wait: transient error
+  retry_wait --> queued
+  running --> failed: permanent/exhausted
+  running --> needs_user_action
+  needs_user_action --> queued: user resolves
+  queued --> cancelled
+  running --> cancelling
+  cancelling --> cancelled
+```
+
+- A pipeline run aggregates stage executions.
+- A stage execution may create one or more jobs.
+- Jobs are at-least-once; handlers must be idempotent.
+- Persist state transitions before emitting events.
+- Use transactional outbox or equivalent reliable event publication where needed.
+- Retry only transient errors.
+- Do not retry policy-blocked or invalid input errors.
+- Cancellation must stop child jobs cooperatively and release temporary resources.
+
+## 17. Pipeline events
+
+Suggested domain events:
+- `project.created`
+- `source.validated`
+- `media.acquisition.started`
+- `media.acquisition.completed`
+- `media.preparation.completed`
+- `content.analysis.completed`
+- `moments.discovered`
+- `moments.ranked`
+- `clips.optimized`
+- `composition.planned`
+- `captions.generated`
+- `edl.created`
+- `render.started`
+- `render.completed`
+- `quality.completed`
+- `export.ready`
+- `pipeline.failed`
+- `pipeline.cancelled`
+
+Events must include project/run/stage IDs, timestamp, correlation ID and schema version. Avoid embedding secrets or large payloads.
