@@ -31,13 +31,6 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   // output: "standalone",
-  transpilePackages: [
-    "@openreel/core",
-    "mediabunny",
-    "three",
-    "@paper-design/shaders",
-    "gsap",
-  ],
   experimental: {
     optimizePackageImports: ["lucide-react"],
   },
@@ -52,18 +45,6 @@ const nextConfig: NextConfig = {
         hostname: "img.youtube.com",
       },
     ],
-  },
-  async rewrites() {
-    return [
-      {
-        source: "/openreel-editor",
-        destination: "/openreel-editor/index.html",
-      },
-      {
-        source: "/openreel-editor/:path*",
-        destination: "/openreel-editor/:path*",
-      },
-    ];
   },
   async headers() {
     return [
@@ -90,12 +71,6 @@ const nextConfig: NextConfig = {
       {
         source: "/login",
         headers: securityHeaders,
-      },
-      {
-        source: "/openreel-editor/:path*",
-        headers: [
-          { key: "Cache-Control", value: "public, max-age=3600" },
-        ],
       },
     ];
   },
