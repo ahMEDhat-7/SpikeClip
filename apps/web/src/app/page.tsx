@@ -117,7 +117,7 @@ export default function HomePage() {
                 { num: "02", icon: BarChart3, title: "Extract heatmap", desc: "Per-second viewer engagement scores are pulled directly from YouTube's heatmap API." },
                 { num: "03", icon: Scan, title: "Detect scenes", desc: "The spike merging algorithm clusters high-engagement moments into scored, naturally-bounded clips." },
                 { num: "04", icon: MousePointer, title: "Pick your scenes", desc: "Review detected scenes ranked by engagement score. Select the moments that fit your content." },
-                { num: "05", icon: Sparkles, title: "Edit with AI", desc: "OpenReel-powered editor with AI video generation — captions, effects, transitions, and more via natural language." },
+                { num: "05", icon: Sparkles, title: "Edit with AI", desc: "Refine captions, effects, and transitions with AI-assisted natural-language edits." },
                 { num: "06", icon: Download, title: "Export vertical clips", desc: "Download 9:16 clips ready for TikTok, YouTube Shorts, and Instagram Reels." },
               ].map((step, i) => (
                 <Card key={step.num} className="relative rounded-none border-0 border-hairline bg-transparent group transition-colors hover:bg-surface/50">

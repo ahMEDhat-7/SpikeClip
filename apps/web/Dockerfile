@@ -8,7 +8,6 @@ WORKDIR /app
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY packages/shared/package.json ./packages/shared/
 COPY apps/web/package.json ./apps/web/
-COPY vendor/openreel-video ./vendor/openreel-video
 
 # ─── Builder (dev deps + build) ───
 FROM base AS builder
