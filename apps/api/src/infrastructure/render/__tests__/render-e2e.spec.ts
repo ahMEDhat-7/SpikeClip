@@ -80,8 +80,17 @@ interface RenderedJob {
   readonly key: string;
 }
 
-/** Run one job to `completed` and assert the terminal row shape. */
-async function renderToCompletion(doc: EditDocumentV1, label: string): Promise<RenderedJob> {
+/**
+ * Run one job to a terminal `completed*` status and assert the terminal
+ * row shape. `expectedStatus` defaults to `completed`; the M1-09 QA gate
+ * maps a `pass_with_warnings` report to `completed_with_warnings` (§12.3),
+ * which oversized captions deliberately exercise.
+ */
+async function renderToCompletion(
+  doc: EditDocumentV1,
+  label: string,
+  expectedStatus: "completed" | "completed_with_warnings" = "completed",
+): Promise<RenderedJob> {
   const { document, hash } = await prepareDocumentAsync(doc, assetId);
   const setup = await createRenderJob(ctx, {
     tenantUserId: userId,
@@ -94,7 +103,7 @@ async function renderToCompletion(doc: EditDocumentV1, label: string): Promise<R
   expect(result).toBe("completed");
 
   const row = await readJob(setup.jobId);
-  expect(row.status).toBe("completed");
+  expect(row.status).toBe(expectedStatus);
   expect(row.progress).toBe(100); // X-03: only the complete CAS writes 100
   expect(row.attempt).toBe(1);
   expect(row.errorCode).toBeNull();
@@ -190,7 +199,13 @@ describe("TEST-RENDER-E2E: real FFmpeg render of the actual worker path", () => 
         ),
       },
     };
-    const { key } = await renderToCompletion(doc, "metachar");
+    // M1-09 QA gate: the metachar text deliberately overflows the caption
+    // safe area (10 wrapped lines at 60 px ≈ 780 px > 538 px safe height) →
+    // `CAPTION_SAFE_AREA` is `warn` → outcome `pass_with_warnings` → the
+    // terminal status is `completed_with_warnings` (§12.3), NOT a failure.
+    const { key, jobId } = await renderToCompletion(doc, "metachar", "completed_with_warnings");
+    const row = await readJob(jobId);
+    expect(row.qaOutcome).toBe("pass_with_warnings");
     // The argv is an argument array executed with shell:false — none of
     // the metacharacters may have been interpreted by a shell.
     for (const marker of [markerA, markerB, markerC]) {

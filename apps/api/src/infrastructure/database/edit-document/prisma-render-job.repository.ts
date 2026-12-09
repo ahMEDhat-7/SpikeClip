@@ -424,6 +424,28 @@ export class PrismaRenderJobRepository implements RenderJobRepository {
     }
   }
 
+  async recordQa(
+    jobId: string,
+    workerId: string,
+    qaOutcome: "pass" | "pass_with_warnings" | "fail",
+    qaReport: unknown,
+    now: Date,
+  ): Promise<boolean> {
+    try {
+      const won = await this.prisma.renderJob.updateMany({
+        where: { id: jobId, status: "running", lockedBy: workerId },
+        data: {
+          qaOutcome,
+          qaReport: qaReport as Prisma.InputJsonValue,
+          qaCheckedAt: now,
+        },
+      });
+      return won.count === 1;
+    } catch (e) {
+      throw this.mapError(e);
+    }
+  }
+
   private mapError(e: unknown): PersistenceError {
     if (e instanceof PersistenceError) return e;
     if (e instanceof Prisma.PrismaClientKnownRequestError) {

@@ -23,9 +23,13 @@
  *      `executeRender` under the §11.3 lease control loop
  *      (heartbeat 15 s / TTL 60 s, cooperative cancel,
  *      SIGTERM → grace → SIGKILL);
- *   9. output hash → `stageAndCommit` (§7.3 staged write; §9.3 immutable
- *      storage key; artifact link via CAS on `artifactId IS NULL`) →
- *      terminal `complete` CAS (progress 100 only here — X-03).
+ *   9. output hash → M1-09 QA gate (§12: `runQa` over the rendered file,
+ *      inline `recordQa`; QA `fail` ⇒ terminal `failed`, never
+ *      `completed` — I-24) → `stageAndCommit` (§7.3 staged write;
+ *      §9.3 immutable storage key; artifact link via CAS `artifactId IS
+ *      NULL`) → terminal `complete` CAS (progress 100 only here — X-03;
+ *      `completed_with_warnings` when QA outcome is `pass_with_warnings`
+ *      — §12.3).
  *
  * Failure handling (D-R02): validation/compile/font/profile/missing
  * asset → terminal, never retried; clean non-zero FFmpeg exit → terminal
@@ -54,6 +58,7 @@ import {
   writeAss,
   type DigestPort,
   type EditDocumentV1,
+  type RenderProfile,
 } from "@spikeclip/shared";
 import type {
   EditRevisionRepository,
@@ -65,6 +70,12 @@ import type { StagedMediaAssetService } from "../database/edit-document/staged-m
 import type { StorageService } from "../storage/storage.interface";
 import { PersistenceError } from "../../domain/errors/persistence-error";
 import { RenderLeaseService } from "./render-lease.service";
+import {
+  computeCueGeometry,
+  mapQaOutcome,
+  runQa,
+  type QaReport,
+} from "./qa/qa";
 import { executeRender, type ExecuteOutcome } from "./render-executor.service";
 import { RenderGlobalSlot, SLOT_BUSY } from "./global-render-slot.service";
 import { FontAssetError, getRendererVersion, verifyBundledFonts } from "./renderer-fingerprint";
@@ -441,8 +452,8 @@ async function processClaimedRender(
           transient: false,
         });
       case "ok":
-        // 9. Success path: persist the artifact, then the terminal CAS.
-        return await completeRender(deps, jobId, claimed, workDir, revision.hash, logger);
+        // 9. Success path: QA gate, persist the artifact, terminal CAS.
+        return await completeRender(deps, jobId, claimed, workDir, revision.hash, doc, profile, logger);
       default:
         // Exhaustive over ExecuteOutcome — unreachable; fail closed.
         return await finishTerminal(deps, jobId, {
@@ -514,7 +525,9 @@ function mapCompileCode(code: string): RenderJobErrorCode {
 }
 
 /**
- * Success path (§11.2 / §7.3 / §9.3 / D5): hash the output, stage it
+ * Success path (§11.2 / §7.3 / §9.3 / D5 / §12 M1-09): hash the output,
+ * run the M1 QA gate (C-13/C-14 — QA `fail` ⇒ terminal `failed`, never
+ * `completed`; `pass_with_warnings` ⇒ `completed_with_warnings`), stage it
  * under the immutable §9.3 key (the artifact link CAS lives inside
  * `stageAndCommit`), then the terminal `complete` CAS. `progress = 100`
  * is written ONLY by the `complete` CAS (X-03 — never invented).
@@ -528,9 +541,12 @@ async function completeRender(
     profileId: string;
     profileVersion: number;
     rendererVersion: string;
+    profileHash: string;
   },
   tempDir: string,
   revisionHash: string,
+  doc: EditDocumentV1,
+  profile: RenderProfile,
   logger: Logger,
 ): Promise<RenderProcessorResult> {
   const outputPath = join(tempDir, "render.mp4");
@@ -595,6 +611,69 @@ async function completeRender(
     });
   }
 
+  // M1-09 QA gate (§12, C-13/C-14): probe the rendered file with the
+  // deployment ffprobe; the compiled-plan cue geometry comes from the
+  // parsed document (same wrap/geometry the ASS used). QA `fail` is a
+  // TERMINAL failure — never retried, never `completed` (I-24). The
+  // report is written inline BEFORE staging so a `fail` leaves no
+  // artifact behind and a success carries its proof.
+  let qaReport: QaReport;
+  try {
+    const cueGeometry = computeCueGeometry(
+      doc.captions.cues,
+      doc.captions.styles.map((s) => ({
+        id: s.id,
+        fontSizePx: s.fontSizePx,
+        maxLineChars: s.maxLineChars,
+        alignment: s.alignment,
+      })),
+      { width: profile.width, height: profile.height },
+    );
+    qaReport = await runQa({
+      outputPath,
+      ffprobePath: deps.policy.ffprobePath,
+      artifactHash,
+      profileHash: claimed.profileHash,
+      profile: {
+        width: profile.width,
+        height: profile.height,
+        fps: profile.fps,
+        totalDurationMs: totalDurationMs(doc),
+        captionSafeArea: profile.safeArea.caption,
+      },
+      captionPlan: {
+        expectedCueCount: doc.captions.cues.length,
+        cueGeometry,
+      },
+      timeoutMs: 120_000,
+    });
+  } catch {
+    // A probe crash is not a media defect (the file already exists);
+    // retry once the tooling recovers. Terminal-on-third-attempt via the
+    // normal §11.3 budget.
+    return await finishTerminal(deps, jobId, {
+      code: "INTERNAL",
+      message: "QA ffprobe execution failed.",
+      transient: true,
+    });
+  }
+
+  const qaRecorded = await deps.jobs.recordQa(claimed.id, deps.workerId, qaReport.outcome, qaReport, new Date());
+  if (!qaRecorded) {
+    // The lease was lost (reclaimer owns the row): this worker writes
+    // nothing further.
+    return "no_claim";
+  }
+  if (qaReport.outcome === "fail") {
+    const firstFail = qaReport.checks.find((c) => c.status === "fail");
+    logger.warn(`QA fail on job ${claimed.id}: ${firstFail?.checkId ?? "unknown"} — ${firstFail?.message ?? "see qaReport"}`);
+    return await finishTerminal(deps, jobId, {
+      code: "EXEC_FAILED",
+      message: `QA blocking check failed: ${firstFail?.checkId ?? "unknown"}.`,
+      transient: false,
+    });
+  }
+
   try {
     await deps.staged.stageAndCommit({
       content,
@@ -619,9 +698,21 @@ async function completeRender(
       transient: !dedupe,
     });
   }
-  void logger;
-
-  const done = await deps.jobs.complete(claimed.id, deps.workerId, "completed", new Date());
+  // C-14: the QA outcome deterministically selects the terminal status.
+  // Only `pass` / `pass_with_warnings` reach here (a `fail` returned
+  // terminal above) — mapQaOutcome is null only for the rejected fail
+  // branch, which cannot arrive.
+  const status = mapQaOutcome(qaReport);
+  if (status === null) {
+    // Unreachable fail-closed guard (a QA fail already terminated the
+    // job above); treat as an infra anomaly if it is ever observed.
+    return await finishTerminal(deps, jobId, {
+      code: "INTERNAL",
+      message: "QA outcome did not map to a terminal render status.",
+      transient: false,
+    });
+  }
+  const done = await deps.jobs.complete(claimed.id, deps.workerId, status, new Date());
   if (!done) {
     // The other attempt's `complete` CAS already terminated the row.
     // The row's artifact link is settled by whichever `stageAndCommit`

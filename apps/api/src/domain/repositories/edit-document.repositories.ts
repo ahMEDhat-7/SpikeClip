@@ -253,6 +253,22 @@ export interface RenderJobRepository {
     status: "completed" | "completed_with_warnings",
     now: Date,
   ): Promise<boolean>;
+
+  /**
+   * §12 QA report inline write (D9: no QualityReport table in M1). Only
+   * from `running` while this worker holds the lease — same guard as
+   * `complete`, so a stale writer never overwrites the report. Written
+   * BEFORE the terminal CAS: a QA `fail` is then transitioned through
+   * `fail` to terminal `failed` (I-24: never `completed`).
+   * False when the lease is no longer ours (caller aborts).
+   */
+  recordQa(
+    jobId: string,
+    workerId: string,
+    qaOutcome: "pass" | "pass_with_warnings" | "fail",
+    qaReport: unknown,
+    now: Date,
+  ): Promise<boolean>;
 }
 
 // ──────────────────────────────────────────────────────────────────────────
