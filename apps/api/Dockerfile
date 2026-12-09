@@ -34,6 +34,15 @@ RUN pnpm install --frozen-lockfile --prod
 COPY --from=builder /app/apps/api/dist ./apps/api/dist
 COPY --from=builder /app/packages/shared ./packages/shared
 
+# M1-08 (D-R10 / BLK-012 residual): bundled OFL caption fonts (O10).
+# The base image ships NO fonts; `compile()`/`writeAss` resolve the
+# `fontsdir` by EXACT libass family name (Inter Variable / Noto Sans
+# Arabic), so these are required for any caption render. No `fc-cache`
+# and no fontconfig fuzzy match — resolution is `fontsdir`-only. The
+# worker re-verifies per-file + licence hashes against this set at
+# render time (D-R09) and fails closed (ASSET_MISSING) on any drift.
+COPY --from=builder /app/apps/api/assets/fonts ./apps/api/assets/fonts
+
 RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nestjs && chown -R nestjs:nodejs /app
 
 COPY apps/api/entrypoint.sh ./apps/api/entrypoint.sh

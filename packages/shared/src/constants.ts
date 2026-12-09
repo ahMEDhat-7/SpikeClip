@@ -104,6 +104,8 @@ export const QueueName = {
   SOURCE: "source",
   SCENE_GENERATION: "scene-generation",
   PROJECT_EXPORT: "project-export",
+  /** M1-08 render worker queue (EDIT-DOCUMENT.md §11; one job = one RenderJob id). */
+  RENDER: "render",
 } as const;
 export type QueueNameValue = (typeof QueueName)[keyof typeof QueueName];
 

@@ -21,6 +21,7 @@ import type {
   EditRevisionRecord,
   RenderJobDto,
   RenderJobRecord,
+  RenderJobErrorCode,
   UsageEventKind,
   UsageEventRecord,
 } from "./edit-document-records";
@@ -54,6 +55,14 @@ export interface MediaAssetRepository {
   findDedupe(sha256: string, bytes: string, kind: MediaAssetKind): Promise<MediaAssetRecord | null>;
 
   deleteById(assetId: string): Promise<void>;
+
+  /**
+   * Unscoped internal read for the render worker (M1-08): the document's
+   * `source.assetId` names a media asset the render job is allowed to
+   * consume (the job was created tenant-scoped against the same clip).
+   * Internal-only — NEVER reachable from a controller.
+   */
+  findInternalById(assetId: string): Promise<MediaAssetRecord | null>;
 }
 
 // ──────────────────────────────────────────────────────────────────────────
@@ -119,6 +128,15 @@ export interface EditRevisionRepository {
   assertNoEditHistory(clipId: string, tenantUserId: string): Promise<void>;
 
   deleteById(revisionId: string, tenantUserId: string): Promise<void>;
+
+  /**
+   * Unscoped read for the render worker (M1-08): the queue payload is an
+   * already-authorized `RenderJob`, whose `clipId`/`editRevisionId`
+   * survived tenant-scoped checks at job creation. Internal-only — NEVER
+   * reachable from a controller (same pattern as
+   * `RenderJobRepository.findForWorker`).
+   */
+  findForWorker(revisionId: string): Promise<EditRevisionRecord | null>;
 }
 
 // ──────────────────────────────────────────────────────────────────────────
@@ -150,6 +168,91 @@ export interface RenderJobRepository {
   findRecordById(jobId: string, tenantUserId: string): Promise<RenderJobRecord | null>;
 
   findByClip(clipId: string, tenantUserId: string): Promise<RenderJobRecord[]>;
+
+  // ── Worker lifecycle (M1-08, EDIT-DOCUMENT.md §11.1–§11.3) ──────────────
+  // Internal-only methods: the render worker is a trusted server component
+  // and has no tenant context. They are NEVER reachable from a controller.
+
+  /** Unscoped read for the worker (queue payload is already a job id). Null = unknown id. */
+  findForWorker(jobId: string): Promise<RenderJobRecord | null>;
+
+  /**
+   * Unscoped §9.3 key lookup for the worker: the owning clip's project id
+   * (job → clip → project join). Null = clip/project gone (restricted
+   * FK makes this unreachable for a live job, but fail closed anyway).
+   */
+  findProjectIdForWorker(clipId: string): Promise<string | null>;
+
+  /**
+   * C-10 `claimRenderJob` — CAS on `(id, leaseExpiresAt, attempt)` (§11.3).
+   * - `queued` → `running` (progress reset to null, lease = now + ttl).
+   * - `running` with an EXPIRED lease → reclaimed: with attempts remaining
+   *   the row first returns to `queued` with `attempt + 1` (exactly one
+   *   winner; D8), then that winner claims it; with no attempt remaining
+   *   the row becomes terminal `interrupted`
+   *   (`errorCode = INTERRUPTED_LEASE_EXPIRED`).
+   * Returns the claimed record, or null when the job is not claimable
+   * (terminal, or a live lease held by another worker).
+   */
+  claim(jobId: string, workerId: string, now: Date, leaseTtlMs: number): Promise<RenderJobRecord | null>;
+
+  /**
+   * Extend the lease of a job this worker holds. False when the lease was
+   * lost (different `lockedBy`, terminal row or expired-lease reclaim by
+   * another worker) — the caller must abort without further writes.
+   */
+  heartbeat(jobId: string, workerId: string, now: Date, leaseTtlMs: number): Promise<boolean>;
+
+  /**
+   * Monotonic progress within the attempt (X-03): accepted only while this
+   * worker holds a live `running` lease and `progress` strictly increases.
+   * False when the lease is no longer ours (caller aborts).
+   */
+  updateProgress(jobId: string, workerId: string, progress: number): Promise<boolean>;
+
+  /**
+   * §11.3 cancellation request. `queued` → terminal `cancelled`
+   * immediately; `running` → sets `cancelRequestedAt` (derived
+   * `cancelling`) for the worker to honour; terminal → no-op. Returns the
+   * post-state record.
+   */
+  requestCancel(jobId: string, now: Date): Promise<RenderJobRecord | null>;
+
+  /**
+   * Running → terminal `cancelled` for the worker that holds the lease —
+   * only after the child is stopped and temp files are cleaned (§11.3).
+   * False when the lease is no longer ours (stale worker writes nothing).
+   */
+  markCancelled(jobId: string, workerId: string, now: Date): Promise<boolean>;
+
+  /**
+   * §11.3 failure transition for the worker holding the lease:
+   * - transient && attempts remain → `queued`, `attempt + 1`, lease cleared,
+   *   progress reset (BullMQ redelivers with the §11.3 backoff);
+   * - otherwise → terminal `failed` with the §14.1 `errorCode` and a
+   *   sanitized message.
+   * Returns `"requeued" | "failed"`; false when the lease is no longer ours.
+   */
+  fail(
+    jobId: string,
+    workerId: string,
+    outcome: { code: RenderJobErrorCode; message: string; transient: boolean },
+    now: Date,
+  ): Promise<"requeued" | "failed" | null>;
+
+  /**
+   * Terminal success CAS (§11.2): only from `running` while this worker
+   * holds the lease; sets `progress = 100`, `completedAt`, and
+   * `status = completed | completed_with_warnings`. The job's artifact
+   * link is a separate CAS (`stageAndCommit` → `artifactId IS NULL`), so a
+   * second completion attempt can never attach a second artifact.
+   */
+  complete(
+    jobId: string,
+    workerId: string,
+    status: "completed" | "completed_with_warnings",
+    now: Date,
+  ): Promise<boolean>;
 }
 
 // ──────────────────────────────────────────────────────────────────────────

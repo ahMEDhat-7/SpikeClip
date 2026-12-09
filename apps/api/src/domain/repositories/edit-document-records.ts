@@ -92,16 +92,39 @@ export interface EditRevisionRecord {
 // RENDER JOB
 // ──────────────────────────────────────────────────────────────────────────
 
+/**
+ * EDIT-DOCUMENT.md §11.1 state machine (authoritative). `cancelling` is
+ * NOT a status — it is derived from `cancelRequestedAt != null` while
+ * `running` (X-02).
+ */
 export const RENDER_JOB_STATUSES = [
   "queued",
-  "leased",
   "running",
-  "cancelling",
-  "succeeded",
+  "completed",
+  "completed_with_warnings",
   "failed",
   "cancelled",
+  "interrupted",
 ] as const;
 export type RenderJobStatus = (typeof RENDER_JOB_STATUSES)[number];
+
+/**
+ * §14.1 persisted worker error enum — a CLOSED set, separate from the
+ * public API `code` set (mapped per §9.4 at the edge, never returned
+ * verbatim). `INTERRUPTED_LEASE_EXPIRED` is set only by the lease-loss
+ * path (§11.3).
+ */
+export const RENDER_JOB_ERROR_CODES = [
+  "ASSET_MISSING",
+  "PROFILE_MISMATCH",
+  "CROP_ASPECT_MISMATCH",
+  "UNSUPPORTED_FEATURE",
+  "EXEC_FAILED",
+  "TIMEOUT",
+  "INTERRUPTED_LEASE_EXPIRED",
+  "INTERNAL",
+] as const;
+export type RenderJobErrorCode = (typeof RENDER_JOB_ERROR_CODES)[number];
 
 /** Internal full row. Contains lockedBy/error — never returned to clients. */
 export interface RenderJobRecord {
