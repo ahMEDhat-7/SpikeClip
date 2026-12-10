@@ -157,7 +157,7 @@ jobs:
       - name: Verify containers reach each other by service name (not localhost)
         run: |
           docker compose -f docker/docker-compose.ci.yml exec -T api sh -c \
-            "curl -sf http://minio:80/minio/health/live" \
+            "curl -sf http://minio:9000/minio/health/live" \
             && echo "api -> minio (by name): OK"
           docker compose -f docker/docker-compose.ci.yml exec -T api sh -c \
             "curl -sf http://web:${{ env.WEB_PORT }}" \

@@ -33,16 +33,16 @@ services:
       start_period: 5s
 
   minio:
-    # Lightweight stub: responds 200 to the MinIO health endpoint so the API
-    # storage health check passes. The connectivity job uses STORAGE_DRIVER=local,
-    # so no real MinIO S3 calls are made — this only satisfies the health probe.
-    image: nginx:alpine
+    # Lightweight stub: busybox httpd serves a static 200 at /minio/health/live
+    # on port 9000. The API uses STORAGE_DRIVER=local so no real S3 calls are
+    # made — this only satisfies the MinIO health probe used by the api healthcheck.
+    image: busybox:latest
     command: >
-      sh -c "mkdir -p /usr/share/nginx/html/minio/health &&
-             echo 'ok' > /usr/share/nginx/html/minio/health/live &&
-             nginx -g 'daemon off;'"
+      sh -c "mkdir -p /www/minio/health &&
+             echo 'ok' > /www/minio/health/live &&
+             httpd -f -p 9000 -h /www"
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:80/minio/health/live"]
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9000/minio/health/live || exit 1"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -74,7 +74,7 @@ services:
                                # the minio service stub satisfies the health
                                # check. Switch to minio if S3 paths need testing.
       MINIO_ENDPOINT: minio
-      MINIO_PORT: "80"
+      MINIO_PORT: "9000"
       MINIO_ACCESS_KEY: minioadmin
       MINIO_SECRET_KEY: minioadmin
       MINIO_BUCKET: spikeclips-clips
