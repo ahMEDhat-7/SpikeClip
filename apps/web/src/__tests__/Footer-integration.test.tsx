@@ -14,17 +14,20 @@ describe("Footer", () => {
 
   it("renders feature link", () => {
     render(<Footer />);
-    expect(screen.getByText("Features")).toBeTruthy();
+    // The footer renders each nav link in both a mobile accordion and a
+    // desktop grid, so "Features" matches more than one node — assert at
+    // least one is present.
+    expect(screen.getAllByText("Features").length).toBeGreaterThanOrEqual(1);
   });
 
   it("renders pricing link", () => {
     render(<Footer />);
-    expect(screen.getByText("Pricing")).toBeTruthy();
+    expect(screen.getAllByText("Pricing").length).toBeGreaterThanOrEqual(1);
   });
 
   it("renders about link", () => {
     render(<Footer />);
-    expect(screen.getByText("About")).toBeTruthy();
+    expect(screen.getAllByText("About").length).toBeGreaterThanOrEqual(1);
   });
 
   it("renders terms link", () => {
