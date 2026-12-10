@@ -144,6 +144,8 @@ jobs:
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Pre-pull minio image
+        run: docker pull minio/minio:latest
       - name: Start full stack
         run: docker compose -f docker/docker-compose.ci.yml up -d --wait
       - name: Show container status
