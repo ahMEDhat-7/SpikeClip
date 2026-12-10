@@ -16,6 +16,7 @@ import { StudioModule } from "./presentation/studio/studio.module";
 import { RedisModule } from "./infrastructure/redis/redis.module";
 import { YoutubePresentationModule } from "./presentation/youtube/youtube.module";
 import { ProjectsModule } from "./presentation/projects/projects.module";
+import { V1Module } from "./presentation/v1/v1.module";
 import { JwtAuthGuard } from "./infrastructure/auth/jwt-auth.guard";
 import { RolesGuard } from "./infrastructure/auth/roles.guard";
 import { ThrottlerGuard } from "@nestjs/throttler";
@@ -35,6 +36,7 @@ import { ThrottlerGuard } from "@nestjs/throttler";
     StudioModule,
     YoutubePresentationModule,
     ProjectsModule,
+    V1Module,
     RedisModule,
     SentryModule.forRoot({
       dsn: process.env.SENTRY_DSN || "",

@@ -18,7 +18,9 @@ describe("UndoRedoManager grouping", () => {
     m.push([1, 2, 3]);
 
     const afterUndo = m.undo();
-    expect(afterUndo).toEqual([]);
+    // Undoing the only commit returns `undefined` (the manager's `T | undefined`
+    // "no prior state" sentinel), not `[]`.
+    expect(afterUndo).toBeUndefined();
     const afterRedo = m.redo();
     expect(afterRedo).toEqual([1, 2, 3]);
   });
@@ -31,6 +33,7 @@ describe("UndoRedoManager grouping", () => {
 
     m.push([2]);
     expect(m.canRedo()).toBe(false);
-    expect(m.undo()).toEqual([]);
+    // Undoing back past the initial state yields the `undefined` sentinel.
+    expect(m.undo()).toBeUndefined();
   });
 });

@@ -20,7 +20,10 @@ jest.mock("@/application/hooks/use-auth", () => ({
 describe("Header", () => {
   it("renders logo", () => {
     render(<Header />);
-    expect(screen.getByText("SpikeClip")).toBeTruthy();
+    // The brand wordmark is split across two <span>s ("Spike" + "Clip"), so
+    // `getByText("SpikeClip")` cannot match a single text node. Assert the
+    // logo <img> (alt="SpikeClip") instead.
+    expect(screen.getByAltText("SpikeClip")).toBeTruthy();
   });
 
   it("renders Sign In and Sign Up when not authenticated", () => {

@@ -142,6 +142,25 @@ export class PrismaEditRevisionRepository implements EditRevisionRepository {
   }
 
   /**
+   * Worker-context read (M1-08, EDIT-DOCUMENT.md §6.3 read-time
+   * verification): the render processor reads the canonical document for
+   * the job's `editRevisionId` and re-verifies `hash` before rendering.
+   * No tenant parameter on purpose — this is the trusted-worker path
+   * (the queue payload is a `RenderJob` id, already tenant-authorized at
+   * job creation) and mirrors `RenderJobRepository.findForWorker`.
+   */
+  async findForWorker(revisionId: string): Promise<EditRevisionRecord | null> {
+    try {
+      const row = await this.prisma.editRevision.findUnique({ where: { id: revisionId } });
+      return row === null ? null : this.toRecord(row);
+    } catch (e) {
+      throw new PersistenceError("PERSISTENCE_INTERNAL", "Failed to read edit revision", {
+        cause: e instanceof Error ? e.name : "unknown",
+      });
+    }
+  }
+
+  /**
    * Recompute the canonical hash for a document and compare it to the claimed
    * value. On mismatch we MUST NOT persist (D4 / DOCUMENT_HASH_COLLISION).
    * This is the write-time half of "read-time verification" (M1-05 row 11).

@@ -10,6 +10,7 @@ import { createClipWorker } from "./clip.worker";
 import { createSourceWorker } from "./source.worker";
 import { createSceneGenerationWorker } from "./scene-generation.worker";
 import { createProjectExportWorker } from "./project-export.worker";
+import { createRenderWorker, type StartedRenderWorker } from "../render/render.worker";
 import { closeProgressPublisher } from "../redis/progress-publisher";
 
 const logger = new Logger("Workers");
@@ -19,6 +20,10 @@ let clipWorker: Worker | null = null;
 let sourceWorker: Worker | null = null;
 let sceneGenerationWorker: Worker | null = null;
 let projectExportWorker: Worker | null = null;
+// M1-08 render worker (D-R06): additive. May be null when the DB-backed
+// global slot cannot be configured (fail-closed) — that must NOT block
+// the legacy workers, which is why it is started in its own try/catch.
+let renderWorker: StartedRenderWorker | null = null;
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let isShuttingDown = false;
 
@@ -43,6 +48,26 @@ function tryStartWorkers(
   }
 }
 
+/**
+ * Start the M1-08 render worker independently (D-R06): a render-worker
+ * startup failure is logged but never prevents the legacy workers that
+ * already started. A null policy (slotDatabaseUrl unset) is a normal,
+ * fail-closed condition, not an error.
+ */
+function tryStartRenderWorker(prisma: PrismaService, storage: StorageService): void {
+  try {
+    const started = createRenderWorker(prisma, storage);
+    if (started === null) {
+      logger.warn("Render worker not started (slot not configured) — legacy workers continue.");
+      return;
+    }
+    renderWorker = started;
+    logger.log("Render worker started");
+  } catch (error) {
+    logger.error("Failed to start render worker (legacy workers unaffected):", error);
+  }
+}
+
 export function startWorkers(
   prisma: PrismaService,
   authService: AuthService,
@@ -56,6 +81,9 @@ export function startWorkers(
     // Retry every 10 seconds until Redis is available
     scheduleReconnect(prisma, authService, storage, ffmpeg, ytdlp);
   }
+  // Render worker is additive and non-fatal: start it regardless of the
+  // legacy outcome, in its own isolation.
+  tryStartRenderWorker(prisma, storage);
 }
 
 function scheduleReconnect(
@@ -72,6 +100,7 @@ function scheduleReconnect(
     logger.warn("Attempting worker reconnect...");
     if (tryStartWorkers(prisma, authService, storage, ffmpeg, ytdlp)) {
       logger.log("Workers reconnected successfully");
+      tryStartRenderWorker(prisma, storage);
     } else {
       scheduleReconnect(prisma, authService, storage, ffmpeg, ytdlp);
     }
@@ -105,6 +134,17 @@ export async function stopWorkers(): Promise<void> {
   if (projectExportWorker) {
     await projectExportWorker.close();
     projectExportWorker = null;
+  }
+  if (renderWorker) {
+    // Close the BullMQ worker + queue, then the slot client's dedicated
+    // DB pool (D-R03). Best-effort per handle so one failure cannot
+    // block the rest of the shutdown.
+    try {
+      await renderWorker.close();
+    } catch (error) {
+      logger.warn("Render worker close error (continuing shutdown):", error);
+    }
+    renderWorker = null;
   }
   await closeProgressPublisher();
   logger.log("All workers stopped");

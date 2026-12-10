@@ -34,10 +34,9 @@ describe("useAnalyzeVideo", () => {
     expect(result.current.error).toBeNull();
   });
 
-  it("creates and processes a job", async () => {
+  it("creates a job (server enqueues analysis)", async () => {
     const mockJob = { id: "job-123", status: "completed", url: "https://youtube.com/watch?v=test" };
     mockJobApi.createJob.mockResolvedValue(mockJob as any);
-    mockJobApi.processJob.mockResolvedValue(mockJob as any);
 
     const { result } = renderHook(() => useAnalyzeVideo(), { wrapper });
 
@@ -46,7 +45,6 @@ describe("useAnalyzeVideo", () => {
     });
 
     expect(mockJobApi.createJob).toHaveBeenCalledWith("https://youtube.com/watch?v=test");
-    expect(mockJobApi.processJob).toHaveBeenCalledWith("job-123");
     expect(result.current.job).toEqual(mockJob);
   });
 

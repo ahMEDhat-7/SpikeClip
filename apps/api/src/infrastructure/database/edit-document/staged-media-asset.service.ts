@@ -54,8 +54,20 @@ export interface StageAndCommitArgs {
     hash: string;
     payload?: unknown;
   };
-  /** Optional render job to link `RenderJob.artifactId`. */
+  /**
+   * Optional render job to link `RenderJob.artifactId`. The link is a
+   * compare-and-set on `artifactId IS NULL` (§11.2): a second completion
+   * attempt can never attach a second artifact to one job — the whole
+   * transaction rolls back and the staged object is compensated.
+   */
   linkJobId?: string;
+  /**
+   * Optional server-resolved object key (M1-08, §9.3 immutable output key
+   * from `buildOutputKey`). When absent a `staged/{kind}/{uuid}` key is
+   * generated (§7.3 temporary key). Callers must only pass keys built
+   * from validated segments (CP-35).
+   */
+  storageKey?: string;
 }
 
 @Injectable()
@@ -91,11 +103,14 @@ export class StagedMediaAssetService {
       }
     }
 
-    // 0b. Dedupe first: same content already persisted → return the existing
+    // 0b. Dedupe first: same content already persisted → reuse the existing
     //    record without uploading again (D4: trusts sha256 + byte length +
-    //    recorded probe metadata).
+    //    recorded probe metadata). When an artifact/link was requested the
+    //    rows are still created — against the EXISTING asset — so a
+    //    dedupe-hit job also ends up with exactly one artifact and one
+    //    CAS-protected job link (no new object, so no compensation risk).
     const existing = await this.mediaAssets.findDedupe(args.sha256, args.bytes, args.kind);
-    if (existing !== null) {
+    if (existing !== null && (args.artifact === undefined && args.linkJobId === undefined)) {
       return {
         mediaAssetId: existing.id,
         storageKey: existing.storageKey,
@@ -103,9 +118,55 @@ export class StagedMediaAssetService {
         reusedExisting: true,
       };
     }
+    if (existing !== null) {
+      try {
+        const result = await this.prisma.$transaction(async (tx) => {
+          let artifactId: string | null = null;
+          if (args.artifact !== undefined) {
+            const artifact = await tx.artifact.create({
+              data: {
+                projectId: args.projectId ?? null,
+                type: args.artifact.type,
+                version: args.artifact.version,
+                hash: args.artifact.hash,
+                payload:
+                  args.artifact.payload === undefined
+                    ? undefined
+                    : args.artifact.payload === null
+                      ? Prisma.JsonNull
+                      : (args.artifact.payload as Prisma.InputJsonValue),
+                mediaAssetId: existing.id,
+              },
+            });
+            artifactId = artifact.id;
+            if (args.linkJobId !== undefined) {
+              const linked = await tx.renderJob.updateMany({
+                where: { id: args.linkJobId, artifactId: null },
+                data: { artifactId: artifact.id },
+              });
+              if (linked.count !== 1) {
+                throw new PersistenceError(
+                  "RENDER_JOB_DEDUPE_CONFLICT",
+                  "Render job already has an artifact attached",
+                );
+              }
+            }
+          }
+          return { mediaAssetId: existing.id, storageKey: existing.storageKey, artifactId };
+        });
+        return { ...result, reusedExisting: true };
+      } catch (e) {
+        // No object was staged in this branch — nothing to compensate.
+        if (e instanceof PersistenceError) throw e;
+        throw new PersistenceError("PERSISTENCE_INTERNAL", "Failed to commit dedupe artifact row", {
+          cause: e instanceof Error ? e.name : "unknown",
+        });
+      }
+    }
 
-    // 1. Stage under a server-generated temporary key.
-    const stagedKey = `staged/${args.kind}/${randomUUID()}`;
+    // 1. Stage under a server-generated key: the caller's validated §9.3
+    //    output key, or a `staged/{kind}/{uuid}` temporary key (§7.3).
+    const stagedKey = args.storageKey ?? `staged/${args.kind}/${randomUUID()}`;
     try {
       await this.storage.upload(args.content, stagedKey, args.contentType);
     } catch (e) {
@@ -149,10 +210,20 @@ export class StagedMediaAssetService {
           artifactId = artifact.id;
 
           if (args.linkJobId !== undefined) {
-            await tx.renderJob.update({
-              where: { id: args.linkJobId },
+            // CAS on `artifactId IS NULL` (§11.2): exactly one completion
+            // attempt may attach an artifact. A lost CAS rolls the whole
+            // transaction back (no partial rows) and the outer catch
+            // compensates the staged object.
+            const linked = await tx.renderJob.updateMany({
+              where: { id: args.linkJobId, artifactId: null },
               data: { artifactId: artifact.id },
             });
+            if (linked.count !== 1) {
+              throw new PersistenceError(
+                "RENDER_JOB_DEDUPE_CONFLICT",
+                "Render job already has an artifact attached",
+              );
+            }
           }
         }
         return { mediaAssetId: mediaAsset.id, storageKey: mediaAsset.storageKey, artifactId };

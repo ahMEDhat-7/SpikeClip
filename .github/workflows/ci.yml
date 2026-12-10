@@ -82,6 +82,35 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: spikeclips
+          POSTGRES_PASSWORD: spikeclips_dev
+          POSTGRES_DB: spikeclips
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U spikeclips"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      # D-R10: the render worker suite (TEST-RENDER-QUEUE) drives the real
+      # BullMQ producer/consumer against a real Redis, and the render
+      # specs fail closed without one.
+      redis:
+        image: redis:8-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://spikeclips:spikeclips_dev@localhost:5432/spikeclips
+      TECH13_DATABASE_URL: postgresql://spikeclips:spikeclips_dev@localhost:5432/spikeclips_tech13
+      REDIS_HOST: localhost
+      REDIS_PORT: "6379"
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -95,6 +124,22 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @spikeclip/shared build
+      # The render suites (TEST-RENDER-*) execute the real worker path:
+      # FFmpeg/ffprobe must exist on the runner (bundled O10 fonts are
+      # git-tracked; no fontconfig is used — D-009).
+      - name: Install FFmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Verify render toolchain
+        run: ffmpeg -version && ffprobe -version
+      # The API database suites (edit-document-persistence, tech13-ownership)
+      # need fully migrated Postgres databases: `spikeclips` for the persistence
+      # suite and the disposable `spikeclips_tech13` for the TECH-13 ownership
+      # spike. `prisma migrate deploy` is non-interactive and safe for CI.
+      - name: Prepare Postgres test databases
+        run: |
+          psql "postgresql://spikeclips:spikeclips_dev@localhost:5432/postgres" -c "CREATE DATABASE spikeclips_tech13"
+          pnpm --filter @spikeclip/api exec prisma migrate deploy
+          DATABASE_URL="$TECH13_DATABASE_URL" pnpm --filter @spikeclip/api exec prisma migrate deploy
       - name: Run shared tests with coverage
         run: pnpm --filter @spikeclip/shared test -- --coverage
       - name: Run API tests

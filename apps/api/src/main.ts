@@ -5,6 +5,7 @@ import cookieParser = require("cookie-parser");
 import helmet from "helmet";
 import { AppModule } from "./app.module";
 import { GlobalExceptionFilter } from "./presentation/filters/exception.filter";
+import { v1BodyCapMiddleware } from "./presentation/v1/v1-body-cap.middleware";
 import { LoggingInterceptor } from "./presentation/interceptors/logging.interceptor";
 import { SentryModule } from "./infrastructure/sentry/sentry.module";
 import { startWorkers, stopWorkers } from "./infrastructure/workers";
@@ -29,6 +30,9 @@ async function bootstrap() {
   app.setGlobalPrefix("api");
   app.use(cookieParser());
   app.use(helmet());
+  // M1-10: v1-only 1 MiB body cap, registered BEFORE Nest's JSON parser so
+  // oversized v1 bodies are rejected with 413 before parsing.
+  app.use(v1BodyCapMiddleware);
 
   app.useGlobalPipes(
     new ValidationPipe({

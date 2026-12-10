@@ -125,6 +125,21 @@ export class PrismaMediaAssetRepository implements MediaAssetRepository {
     return row === null ? null : this.toRecord(row);
   }
 
+  /**
+   * Worker-context read (M1-08): the render worker materializes the
+   * document's `source.assetId` before compilation. No tenant parameter
+   * on purpose — the render job was created tenant-scoped against the
+   * same clip, and this path is unreachable from any controller.
+   */
+  async findInternalById(assetId: string): Promise<MediaAssetRecord | null> {
+    try {
+      const row = await this.prisma.mediaAsset.findUnique({ where: { id: assetId } });
+      return row === null ? null : this.toRecord(row);
+    } catch (e) {
+      throw mapError(e, () => new PersistenceError("PERSISTENCE_INTERNAL", "Failed to read media asset"));
+    }
+  }
+
   async deleteById(assetId: string): Promise<void> {
     try {
       await this.prisma.mediaAsset.delete({ where: { id: assetId } });
