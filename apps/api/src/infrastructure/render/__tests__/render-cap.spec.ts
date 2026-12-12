@@ -184,6 +184,7 @@ describe("TEST-RENDER-CAP: DB-backed global slot (D-R03, TECH-09)", () => {
       RENDER_SLOT_MAX_WAIT_MS: "60000",
       RENDER_SLOT_BUSY_DELAY_MS: "500",
       RENDER_CANCEL_POLL_MS: "100",
+      RENDER_HARNESS_SAMPLE_MS: "250",
     };
 
     const runHarness = (

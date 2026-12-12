@@ -17,8 +17,10 @@
  * Evidence (JSON lines appended to `RENDER_HARNESS_EVIDENCE_FILE`):
  *  - `started` / `done` lifecycle markers;
  *  - one `job` line per delivery `{jobId, result, workerId, startedAt, endedAt}`;
- *  - one `pg_locks` line per second with the granted-count of the slot's
- *    advisory key family — the parent asserts it never exceeds 1.
+ *  - `pg_locks` lines (every 250 ms by default, overridable with
+ *    `RENDER_HARNESS_SAMPLE_MS`) with the granted-count of the slot's
+ *    advisory key family — the parent asserts it never exceeds 1. A short
+ *    interval is needed so a fast render still yields a HELD sample.
  *
  * Storage is the SHARED DISK directory (`CLIPS_DIR`, set by the parent),
  * so both replicas materialize the same source assets independently.
@@ -84,9 +86,10 @@ async function main(): Promise<void> {
   };
   emit({ event: "started", jobIds });
 
-  // pg_locks sample every second: granted advisory locks on the slot key
-  // family. The parent asserts this never exceeds globalCap (1) across
-  // BOTH processes' samples (each process samples the same DB).
+  // pg_locks sampling: granted advisory locks on the slot key family. The
+  // parent asserts this never exceeds globalCap (1) across BOTH processes'
+  // samples (each process samples the same DB). 250 ms makes a HELD sample
+  // observable even when both short renders finish quickly.
   const stopSampler = setInterval(() => {
     void (async () => {
       try {
@@ -105,7 +108,7 @@ async function main(): Promise<void> {
         // evidence-only: never disturb the render path
       }
     })();
-  }, 1_000);
+  }, Number(process.env.RENDER_HARNESS_SAMPLE_MS ?? "250"));
   stopSampler.unref?.();
 
   const deps: RenderWorkerDeps = {
