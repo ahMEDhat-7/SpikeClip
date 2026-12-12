@@ -15,9 +15,11 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-spikeclips_dev_redis}
       PORT: 3001
       NODE_ENV: development
-      FRONTEND_URL: http://localhost
-      BACKEND_URL: http://localhost
-      ALLOWED_ORIGINS: http://localhost,http://localhost:3000
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost}
+      BACKEND_URL: ${BACKEND_URL:-http://localhost}
+      GOOGLE_CALLBACK_URL: ${GOOGLE_CALLBACK_URL:-http://localhost/api/auth/google/callback}
+      CONTAINER_IMAGE_DIGEST: ${CONTAINER_IMAGE_DIGEST:-}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost,http://localhost:3000}
       JWT_SECRET: ${JWT_SECRET:-spikeclips-dev-jwt-secret-change-in-production}
       CLIPS_DIR: /tmp/spikeclips-clips
       CLIPS_BASE_URL: http://localhost/api

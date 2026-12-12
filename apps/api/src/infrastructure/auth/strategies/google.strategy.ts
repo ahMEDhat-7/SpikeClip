@@ -15,10 +15,21 @@ export class GoogleStrategy extends PassportStrategy(Strategy, "google") {
       "https://www.googleapis.com/auth/yt-analytics.readonly",
     ];
 
+    // The redirect URI sent to Google must be the *public* callback URL that
+    // is registered in the Google Cloud OAuth client. In containerised
+    // deployments BACKEND_URL is often an internal service URL (or the
+    // bare `http://localhost` default), neither of which matches the
+    // registered URI. GOOGLE_CALLBACK_URL exists so the public origin can be
+    // configured independently; BACKEND_URL remains the fallback for local
+    // development.
+    const callbackURL =
+      process.env.GOOGLE_CALLBACK_URL ||
+      `${process.env.BACKEND_URL || "http://localhost:3001"}/api/auth/google/callback`;
+
     super({
       clientID: process.env.GOOGLE_CLIENT_ID!,
       clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
-      callbackURL: `${process.env.BACKEND_URL || "http://localhost:3001"}/api/auth/google/callback`,
+      callbackURL,
       scope: youtubeScopes,
       state: false,
     } as any);

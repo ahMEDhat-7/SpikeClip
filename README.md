@@ -11,6 +11,17 @@ This package is the working product specification and OpenCode project setup for
 5. Merge `AGENTS.md` guidance into the repository's existing `AGENTS.md`; do not blindly overwrite it.
 6. Use `.opencode/` agents, commands, and skills after confirming the current OpenCode CLI version and model catalog.
 
+## Deployment configuration (Google login)
+
+The running API uses Google OAuth (Passport), not a password login. Login fails with `redirect_uri_mismatch` when the callback URL sent to Google is not **exactly** the URI registered in the Google Cloud OAuth client.
+
+- Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the API environment.
+- Set `GOOGLE_CALLBACK_URL` to the **public** callback origin, e.g. `https://spikeclips.example.com/api/auth/google/callback`. Register that exact URI in Google Cloud Console → Credentials → Authorized redirect URIs.
+- `BACKEND_URL` is only the fallback when `GOOGLE_CALLBACK_URL` is unset. In Docker it defaults to `http://localhost`, which is **not** a valid production redirect URI.
+- The web app proxies `/api/*` to the API (`apps/web/src/app/api/[...path]/route.ts`), so keep `INTERNAL_API_URL` pointing at the API service and set `FRONTEND_URL`/`ALLOWED_ORIGINS` to the public web origin.
+- `STRIPE_WEBHOOK_SECRET` must be set for the payments webhook to return anything other than 503. It is empty in the local dev env by design.
+- `CONTAINER_IMAGE_DIGEST` must be a real `sha256:<64 hex>` digest of the renderer image; render creation is fail-closed without it. Never substitute a made-up value in production.
+
 ## Important status labels
 
 - **Confirmed**: explicitly decided by the product owner.
