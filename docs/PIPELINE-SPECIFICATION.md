@@ -66,6 +66,15 @@ Audio and visual analysis may run in parallel. Stage dependency is artifact-driv
 - SSRF protection for any provider callback or metadata resolver.
 - Rights assertion required before acquisition.
 
+### Implementation note (current)
+Rights assertions are persisted on `ProjectSource` (`rightsConfirmed`,
+`rightsConfirmedAt`, `rightsConfirmedBy`) through
+`POST /api/projects/:projectId/sources/:sourceId/confirm-rights`. The body
+must be an explicit boolean (`{ "confirmed": true }`); cross-tenant
+confirmation returns 404 and unauthenticated requests return 401.
+Media acquisition endpoints (`POST /api/projects/:projectId/clips/editor-source`)
+refuse to download an unconfirmed source with 403.
+
 ### Failure classes
 Invalid URL (permanent), unavailable source (permanent until source changes), metadata provider timeout (transient), rights not confirmed (policy blocked).
 

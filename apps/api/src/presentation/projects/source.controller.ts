@@ -1,7 +1,28 @@
-import { Controller, Get, Post, Delete, Param, Req, Body } from "@nestjs/common";
+import {
+  Controller,
+  Get,
+  Post,
+  Delete,
+  Param,
+  Req,
+  Body,
+  HttpCode,
+  HttpStatus,
+  BadRequestException,
+} from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiBearerAuth } from "@nestjs/swagger";
+import { IsBoolean } from "class-validator";
 import { Request } from "express";
 import { SourceService } from "./source.service";
+
+/**
+ * Rights assertion body (FR-004). `confirmed` must be a real boolean: a
+ * string like `"false"` must never be coerced to a truthy assertion.
+ */
+class ConfirmRightsDto {
+  @IsBoolean()
+  confirmed!: boolean;
+}
 
 @ApiTags("Sources")
 @ApiBearerAuth()
@@ -36,6 +57,21 @@ export class SourceController {
     @Param("videoId") videoId: string,
   ) {
     return this.sourceService.add(req.user.userId, projectId, videoId);
+  }
+
+  @Post(":sourceId/confirm-rights")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Confirm rights for a source" })
+  async confirmRights(
+    @Req() req: Request & { user: { userId: string } },
+    @Param("projectId") projectId: string,
+    @Param("sourceId") sourceId: string,
+    @Body() body: ConfirmRightsDto,
+  ) {
+    if (!body.confirmed) {
+      throw new BadRequestException("Rights confirmation not given");
+    }
+    return this.sourceService.confirmRights(req.user.userId, projectId, sourceId);
   }
 
   @Delete(":sourceId")

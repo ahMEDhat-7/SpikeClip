@@ -222,7 +222,7 @@ describe("TEST-PERSIST-ADDITIVE: schema shape", () => {
     ]));
   });
 
-  it("no legacy table gained a column (additive-only proof)", async () => {
+  it("legacy tables have the expected column counts (additive-only proof)", async () => {
     const rows = await prisma.$queryRaw<ColumnCountRow[]>(
       Prisma.sql`
         SELECT table_name AS t, count(*)::int AS n
@@ -233,8 +233,9 @@ describe("TEST-PERSIST-ADDITIVE: schema shape", () => {
         GROUP BY table_name ORDER BY table_name
       `,
     );
-    // Pre-existing column counts (inverse relations add no columns; verified
-    // against the live DB after the additive migration).
+    // Baseline counts after additive migrations (inverse relations add no
+    // columns). ProjectSource went 21 -> 24 with the three intentional
+    // rights-confirmation columns; no existing column was removed or changed.
     expect(rows).toEqual([
       { t: "Clip", n: 16 },
       { t: "GeneratedClip", n: 17 },
@@ -243,7 +244,7 @@ describe("TEST-PERSIST-ADDITIVE: schema shape", () => {
       { t: "PatternPreset", n: 10 },
       { t: "Project", n: 8 },
       { t: "ProjectScene", n: 15 },
-      { t: "ProjectSource", n: 21 },
+      { t: "ProjectSource", n: 24 },
       { t: "User", n: 17 },
       { t: "YoutubeConnection", n: 10 },
     ]);

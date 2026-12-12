@@ -1,4 +1,4 @@
-import { Injectable, Inject, Logger, NotFoundException, BadRequestException } from "@nestjs/common";
+import { Injectable, Inject, Logger, NotFoundException, BadRequestException, ForbiddenException } from "@nestjs/common";
 import { readFile, unlink, mkdtemp } from "fs/promises";
 import { join } from "path";
 import { tmpdir } from "os";
@@ -74,6 +74,12 @@ export class ClipService {
     const source = await this.sourceRepo.findById(body.sourceId);
     if (!source || source.projectId !== projectId) {
       throw new NotFoundException("Source not found");
+    }
+
+    if (!source.rightsConfirmed) {
+      throw new ForbiddenException(
+        "Processing rights must be confirmed for this source before downloading media",
+      );
     }
 
     if (Number.isNaN(body.startTime) || Number.isNaN(body.endTime) || body.endTime <= body.startTime) {

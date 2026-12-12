@@ -14,6 +14,9 @@ export interface ProjectSourceData {
   privacyStatus: string | null;
   metadataJson: unknown;
   analyticsJson: unknown;
+  rightsConfirmed: boolean;
+  rightsConfirmedAt: Date | null;
+  rightsConfirmedBy: string | null;
   sourceStatus: string;
   mediaStatus: string;
   storageKey: string | null;
@@ -40,6 +43,9 @@ export class ProjectSource {
   get privacyStatus(): string | null { return this.data.privacyStatus; }
   get metadataJson(): unknown { return this.data.metadataJson; }
   get analyticsJson(): unknown { return this.data.analyticsJson; }
+  get rightsConfirmed(): boolean { return this.data.rightsConfirmed; }
+  get rightsConfirmedAt(): Date | null { return this.data.rightsConfirmedAt; }
+  get rightsConfirmedBy(): string | null { return this.data.rightsConfirmedBy; }
   get sourceStatus(): string { return this.data.sourceStatus; }
   get mediaStatus(): string { return this.data.mediaStatus; }
   get storageKey(): string | null { return this.data.storageKey; }

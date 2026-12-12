@@ -74,6 +74,14 @@ export class ProjectApiClient implements ProjectApiPort {
     await fetchJson(`/api/projects/${projectId}/sources/${sourceId}`, { method: "DELETE" });
   }
 
+  async confirmSourceRights(projectId: string, sourceId: string): Promise<ProjectSource> {
+    return fetchJson(`/api/projects/${projectId}/sources/${sourceId}/confirm-rights`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ confirmed: true }),
+    });
+  }
+
   async listScenes(projectId: string): Promise<ProjectScene[]> {
     return fetchJson(`/api/projects/${projectId}/scenes`);
   }

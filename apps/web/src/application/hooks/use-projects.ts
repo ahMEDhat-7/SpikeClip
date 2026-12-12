@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useProjectApi } from "@/application/providers/api-provider";
-import type { Project, ProjectWithDetails } from "@/domain/ports/project-api.port";
+import type { Project, ProjectSource, ProjectWithDetails } from "@/domain/ports/project-api.port";
 
 interface UseProjectsReturn {
   projects: Project[];
@@ -59,8 +59,9 @@ interface UseProjectDetailsReturn {
   data: ProjectWithDetails | null;
   loading: boolean;
   error: string | null;
-  addSource: (videoId: string) => Promise<void>;
-  addSourceByUrl: (url: string) => Promise<void>;
+  addSource: (videoId: string) => Promise<ProjectSource>;
+  addSourceByUrl: (url: string) => Promise<ProjectSource>;
+  confirmSourceRights: (sourceId: string) => Promise<void>;
   removeSource: (sourceId: string) => Promise<void>;
   generateScenes: (sourceId: string) => Promise<{ status: string; message?: string; sceneCount?: number }>;
   updateScene: (sceneId: string, data: { startTime?: number; endTime?: number; status?: string }) => Promise<void>;
@@ -90,12 +91,19 @@ export function useProjectDetails(projectId: string): UseProjectDetailsReturn {
   }, [loadDetails, projectId]);
 
   const addSource = useCallback(async (videoId: string) => {
-    await projectApi.addSource(projectId, videoId);
+    const source = await projectApi.addSource(projectId, videoId);
     await loadDetails();
+    return source;
   }, [projectApi, projectId, loadDetails]);
 
   const addSourceByUrl = useCallback(async (url: string) => {
-    await projectApi.addSourceByUrl(projectId, url);
+    const source = await projectApi.addSourceByUrl(projectId, url);
+    await loadDetails();
+    return source;
+  }, [projectApi, projectId, loadDetails]);
+
+  const confirmSourceRights = useCallback(async (sourceId: string) => {
+    await projectApi.confirmSourceRights(projectId, sourceId);
     await loadDetails();
   }, [projectApi, projectId, loadDetails]);
 
@@ -152,5 +160,5 @@ export function useProjectDetails(projectId: string): UseProjectDetailsReturn {
     return projectApi.exportClips(projectId, sceneIds, config);
   }, [projectApi, projectId]);
 
-  return { data, loading, error, addSource, addSourceByUrl, removeSource, generateScenes, updateScene, exportClips, refresh };
+  return { data, loading, error, addSource, addSourceByUrl, confirmSourceRights, removeSource, generateScenes, updateScene, exportClips, refresh };
 }

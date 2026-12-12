@@ -25,6 +25,9 @@ export interface ProjectSource {
   privacyStatus: string | null;
   metadataJson: unknown;
   analyticsJson: unknown;
+  rightsConfirmed: boolean;
+  rightsConfirmedAt: string | null;
+  rightsConfirmedBy: string | null;
   sourceStatus: string;
   mediaStatus: string;
   storageKey: string | null;
@@ -85,6 +88,7 @@ export interface ProjectApiPort {
   listSources(projectId: string): Promise<ProjectSource[]>;
   addSource(projectId: string, videoId: string): Promise<ProjectSource>;
   addSourceByUrl(projectId: string, url: string): Promise<ProjectSource>;
+  confirmSourceRights(projectId: string, sourceId: string): Promise<ProjectSource>;
   removeSource(projectId: string, sourceId: string): Promise<void>;
   listScenes(projectId: string): Promise<ProjectScene[]>;
   generateScenes(projectId: string, sourceId: string): Promise<{ status: string; bullJobId?: string; sourceId?: string; message?: string }>;

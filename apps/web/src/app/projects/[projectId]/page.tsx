@@ -7,6 +7,7 @@ import { Loader2, ArrowLeft, Plus, Link, Youtube, Download, CheckCircle2, XCircl
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { VideoBrowser } from "@/presentation/components/youtube/VideoBrowser";
 import { UrlSourceInput } from "@/presentation/components/projects/UrlSourceInput";
 import { SourceList } from "@/presentation/components/projects/SourceList";
@@ -28,13 +29,16 @@ function ProjectDetailContent() {
     error,
     addSource,
     addSourceByUrl,
+    confirmSourceRights,
     removeSource,
     generateScenes,
     exportClips,
     refresh,
   } = useProjectDetails(projectId);
   const [addMode, setAddMode] = useState<"url" | "browse">("url");
+  const [rightsAcknowledged, setRightsAcknowledged] = useState(false);
   const [generatingSourceId, setGeneratingSourceId] = useState<string | null>(null);
+  const [confirmingRightsSourceId, setConfirmingRightsSourceId] = useState<string | null>(null);
   const [selectedSceneIds, setSelectedSceneIds] = useState<Set<string>>(new Set());
   const [exporting, setExporting] = useState(false);
   const [selectedPlatform, setSelectedPlatform] = useState<Platform | null>(PLATFORMS[0]);
@@ -48,7 +52,7 @@ function ProjectDetailContent() {
       } else if (result.status === "completed" && result.sceneCount && result.sceneCount > 0) {
         toastSuccess(`Generated ${result.sceneCount} scenes`);
       } else if (result.status === "error") {
-        toastError(result.message ?? "No heatmap data available for this video");
+        toastError(result.message ?? "Scene generation failed");
       } else if (result.status === "timeout") {
         toastError(result.message ?? "Generation is taking longer than expected");
       }
@@ -56,6 +60,44 @@ function ProjectDetailContent() {
       toastError(err instanceof Error ? err.message : "Failed to generate scenes");
     } finally {
       setGeneratingSourceId(null);
+    }
+  };
+
+  const requireRightsAcknowledgement = (): boolean => {
+    if (rightsAcknowledged) return true;
+    toastError("Confirm that you own this content or have permission to repurpose it first");
+    return false;
+  };
+
+  const handleAddSourceByUrl = async (url: string) => {
+    if (!requireRightsAcknowledgement()) {
+      throw new Error("Rights confirmation is required before adding a source");
+    }
+    const source = await addSourceByUrl(url);
+    await confirmSourceRights(source.id);
+    toastSuccess("Source added and processing rights recorded");
+  };
+
+  const handleAddSource = async (videoId: string) => {
+    if (!requireRightsAcknowledgement()) return;
+    try {
+      const source = await addSource(videoId);
+      await confirmSourceRights(source.id);
+      toastSuccess("Source added and processing rights recorded");
+    } catch (err) {
+      toastError(err instanceof Error ? err.message : "Failed to add source");
+    }
+  };
+
+  const handleConfirmRights = async (sourceId: string) => {
+    setConfirmingRightsSourceId(sourceId);
+    try {
+      await confirmSourceRights(sourceId);
+      toastSuccess("Processing rights confirmed");
+    } catch (err) {
+      toastError(err instanceof Error ? err.message : "Failed to confirm rights");
+    } finally {
+      setConfirmingRightsSourceId(null);
     }
   };
 
@@ -210,13 +252,22 @@ function ProjectDetailContent() {
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
+              <label className="flex items-start gap-2 rounded-md border bg-muted/30 p-3 text-xs text-muted-foreground">
+                <Checkbox
+                  checked={rightsAcknowledged}
+                  onChange={(e) => setRightsAcknowledged(e.target.checked)}
+                  className="mt-0.5"
+                />
+                <span>
+                  I own this content or have permission to repurpose it. Public availability does
+                  not grant download or derivative-work rights.
+                </span>
+              </label>
               {addMode === "url" ? (
-                <UrlSourceInput onAddUrl={addSourceByUrl} />
+                <UrlSourceInput onAddUrl={handleAddSourceByUrl} disabled={!rightsAcknowledged} />
               ) : (
                 <VideoBrowser
-                  onAddVideo={async (videoId) => {
-                    await addSource(videoId);
-                  }}
+                  onAddVideo={handleAddSource}
                   showAddButton
                 />
               )}
@@ -224,7 +275,9 @@ function ProjectDetailContent() {
                 sources={data.sources}
                 onRemove={(id) => removeSource(id)}
                 onGenerateScenes={handleGenerateScenes}
+                onConfirmRights={handleConfirmRights}
                 generatingSourceId={generatingSourceId}
+                confirmingRightsSourceId={confirmingRightsSourceId}
               />
             </CardContent>
           </Card>

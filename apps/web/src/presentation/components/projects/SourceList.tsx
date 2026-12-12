@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { Trash2, ExternalLink, Play, Download, Sparkles, Loader2 } from "lucide-react";
+import { Trash2, ExternalLink, Play, Download, Sparkles, Loader2, ShieldCheck } from "lucide-react";
 
 interface SourceItem {
   id: string;
@@ -15,13 +15,16 @@ interface SourceItem {
   sourceStatus: string;
   mediaStatus: string;
   viewCount: number | null;
+  rightsConfirmed?: boolean;
 }
 
 interface SourceListProps {
   sources: SourceItem[];
   onRemove?: (sourceId: string) => void;
   onGenerateScenes?: (sourceId: string) => void;
+  onConfirmRights?: (sourceId: string) => void;
   generatingSourceId?: string | null;
+  confirmingRightsSourceId?: string | null;
   compact?: boolean;
 }
 
@@ -54,7 +57,42 @@ function getStatusBadge(status: string) {
   }
 }
 
-export function SourceList({ sources, onRemove, onGenerateScenes, generatingSourceId, compact = false }: SourceListProps) {
+function RightsIndicator({
+  source,
+  onConfirmRights,
+  confirmingRightsSourceId,
+}: {
+  source: SourceItem;
+  onConfirmRights?: (sourceId: string) => void;
+  confirmingRightsSourceId?: string | null;
+}) {
+  if (source.rightsConfirmed) {
+    return (
+      <Badge variant="outline" className="gap-1">
+        <ShieldCheck className="h-3 w-3" />
+        Rights
+      </Badge>
+    );
+  }
+  if (!onConfirmRights) return null;
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      disabled={confirmingRightsSourceId === source.id}
+      onClick={() => onConfirmRights(source.id)}
+    >
+      {confirmingRightsSourceId === source.id ? (
+        <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+      ) : (
+        <ShieldCheck className="mr-1 h-3 w-3" />
+      )}
+      Confirm rights
+    </Button>
+  );
+}
+
+export function SourceList({ sources, onRemove, onGenerateScenes, onConfirmRights, generatingSourceId, confirmingRightsSourceId, compact = false }: SourceListProps) {
   if (sources.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-8">
@@ -87,6 +125,11 @@ export function SourceList({ sources, onRemove, onGenerateScenes, generatingSour
               <p className="text-xs text-muted-foreground">{formatDuration(source.duration)}</p>
             </div>
             {getStatusBadge(source.mediaStatus)}
+            <RightsIndicator
+              source={source}
+              onConfirmRights={onConfirmRights}
+              confirmingRightsSourceId={confirmingRightsSourceId}
+            />
             {onGenerateScenes && source.sourceStatus !== "analyzing" && source.sourceStatus !== "completed" && (
               <Button
                 variant="outline"
@@ -155,6 +198,11 @@ export function SourceList({ sources, onRemove, onGenerateScenes, generatingSour
                 </div>
                 <div className="mt-2 flex items-center gap-2">
                   {getStatusBadge(source.mediaStatus)}
+                  <RightsIndicator
+                    source={source}
+                    onConfirmRights={onConfirmRights}
+                    confirmingRightsSourceId={confirmingRightsSourceId}
+                  />
                   {onGenerateScenes && source.sourceStatus !== "analyzing" && source.sourceStatus !== "completed" && (
                     <Button
                       variant="outline"

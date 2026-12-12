@@ -97,6 +97,19 @@ export class SourceService {
     return this.sourceRepo.update(sourceId, { mediaStatus: status, storageKey, errorMessage });
   }
 
+  async confirmRights(userId: string, projectId: string, sourceId: string) {
+    await this.ensureOwnership(userId, projectId);
+    const source = await this.sourceRepo.findById(sourceId);
+    if (!source || source.projectId !== projectId) {
+      throw new NotFoundException("Source not found");
+    }
+    return this.sourceRepo.update(sourceId, {
+      rightsConfirmed: true,
+      rightsConfirmedAt: new Date(),
+      rightsConfirmedBy: userId,
+    });
+  }
+
   private async ensureOwnership(userId: string, projectId: string) {
     const project = await this.projectRepo.findById(projectId);
     if (!project || project.userId !== userId) {
