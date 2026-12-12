@@ -30,10 +30,14 @@ function createMockSceneRepo() {
   };
 }
 
-function createMockYtdlp(heatmap: Array<{ start_time: number; end_time: number; value: number }> = []) {
+function createMockYtdlp(
+  heatmap: Array<{ start_time: number; end_time: number; value: number }> = [],
+  duration?: number,
+) {
   return {
     extractMetadata: jest.fn().mockResolvedValue({
       heatmap,
+      duration,
       viewCount: 100000,
       uploadDate: "20260101",
       channelName: "Test Channel",
@@ -66,7 +70,7 @@ describe("SceneGenerationService", () => {
     expect(sceneRepo.create).toHaveBeenCalled();
   });
 
-  it("returns error status when no heatmap data", async () => {
+  it("returns error status when no heatmap data and no duration for fallback", async () => {
     const sourceRepo = createMockSourceRepo();
     const sceneRepo = createMockSceneRepo();
     const ytdlp = createMockYtdlp([]);
@@ -81,7 +85,41 @@ describe("SceneGenerationService", () => {
 
     expect(result.sourceStatus).toBe("error");
     expect(result.sceneCount).toBe(0);
-    expect(sourceRepo.update).toHaveBeenCalledWith("source-1", expect.objectContaining({ sourceStatus: "error" }));
+    expect(sceneRepo.create).not.toHaveBeenCalled();
+    expect(sourceRepo.update).toHaveBeenCalledWith(
+      "source-1",
+      expect.objectContaining({ sourceStatus: "error" }),
+    );
+  });
+
+  it("falls back to duration-based scene discovery when no heatmap data", async () => {
+    const sourceRepo = createMockSourceRepo();
+    const sceneRepo = createMockSceneRepo();
+    const ytdlp = createMockYtdlp([], 180);
+
+    const service = new SceneGenerationService(
+      sourceRepo as any,
+      sceneRepo as any,
+      ytdlp as any,
+    );
+
+    const result = await service.generateScenes("project-1", "source-1");
+
+    expect(result.sourceStatus).toBe("completed");
+    expect(result.sceneCount).toBe(3);
+    expect(sourceRepo.update).toHaveBeenCalledWith(
+      "source-1",
+      expect.objectContaining({ sourceStatus: "completed" }),
+    );
+    expect(sceneRepo.create).toHaveBeenCalledTimes(3);
+    expect(sceneRepo.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        projectId: "project-1",
+        sourceId: "source-1",
+        rank: 1,
+        analysisJson: expect.objectContaining({ confidence: "fallback_uniform" }),
+      }),
+    );
   });
 
   it("throws when source not found", async () => {

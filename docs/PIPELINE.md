@@ -645,6 +645,18 @@ minimum spacing = 5 seconds
 
 Keep as the initial default.
 
+Fallback when no heatmap is available
+Heatmap data is a discovery signal, not a prerequisite. When a source
+returns no heatmap, `generateFallbackScenes` (in `@spikeclip/shared`)
+derives evenly-spaced candidate windows from the source duration, capped
+at the target clip duration and scoring the opening/closing windows above
+the middle. These candidates are persisted with
+`analysisJson.confidence = "fallback_uniform"` and an explicit
+explanation so ranking can distinguish them from replay-backed scenes.
+If the duration is unknown or the source is too short to produce a valid
+window, the source is marked `error` with an actionable message instead of
+silently completing with zero scenes.
+
 Padding
 Current:
 
