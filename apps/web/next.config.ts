@@ -31,6 +31,9 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   // output: "standalone",
+  // Next 16 writes AGENTS.md/CLAUDE.md into the app on dev/build by default.
+  // Keep the repository authoritative — generated agent rules are not source.
+  agentRules: false,
   experimental: {
     optimizePackageImports: ["lucide-react"],
   },
