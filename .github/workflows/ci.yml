@@ -145,6 +145,43 @@ jobs:
       - name: Run API tests
         run: pnpm --filter @spikeclip/api test -- --coverage --passWithNoTests
 
+  # WARN-ONLY architecture gate: dependency-cruiser rules (circular imports,
+  # domain purity, layering) + repo-map regeneration check.
+  # continue-on-error so current known violations surface as a failing badge
+  # without blocking merges; promote to blocking once docs/repo-map/HOTSPOTS.md
+  # §2–§3 are cleaned up.
+  repo-map-check:
+    name: Repo Map & Architecture Rules (warn-only)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          submodules: recursive
+      - uses: pnpm/action-setup@v6.1.0
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # @spikeclip/shared resolves to dist/ for main; build so depcruise can
+      # follow cross-package imports.
+      - run: pnpm --filter @spikeclip/shared build
+      - name: Architecture rules (dependency-cruiser)
+        run: |
+          if pnpm exec depcruise apps/api/src apps/web/src packages/shared/src \
+            --config .dependency-cruiser.cjs --output-type err; then
+            echo "no dependency violations found"
+          else
+            echo "::warning::dependency-cruiser reported violations (warn-only; see docs/repo-map/HOTSPOTS.md)"
+          fi
+      - name: Regenerate repo map
+        run: pnpm repo-map
+
   security-audit:
     name: Security Audit
     runs-on: ubuntu-latest

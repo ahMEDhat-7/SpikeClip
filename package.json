@@ -20,9 +20,12 @@
     "test:e2e": "pnpm --filter @spikeclip/api test:e2e",
     "prisma:migrate": "pnpm --filter @spikeclip/api prisma:migrate",
     "prisma:seed": "pnpm --filter @spikeclip/api prisma:seed",
-    "prisma:studio": "pnpm --filter @spikeclip/api prisma:studio"
+    "prisma:studio": "pnpm --filter @spikeclip/api prisma:studio",
+    "repo-map": "tsx scripts/repo-map.ts"
   },
   "devDependencies": {
+    "dependency-cruiser": "^18.9.1",
+    "tsx": "^4.23.16",
     "turbo": "^2.10.4"
   },
   "packageManager": "pnpm@9.0.0",
