@@ -11,6 +11,10 @@ model User {
   id                     String    @id @default(uuid())
   email                  String    @unique
   name                   String?
+  // Better Auth fields (merged onto the existing user table so existing IDs,
+  // jobs, projects and youtube connections stay intact).
+  emailVerified          Boolean   @default(false)
+  image                  String?
   oauthProvider          String?
   oauthProviderId        String?
   plan                   String    @default("free")
@@ -28,9 +32,61 @@ model User {
   jobs                   Job[]
   youtubeConnections     YoutubeConnection[]
   projects               Project[]
+  sessions               Session[]
+  accounts               Account[]
 
   @@index([stripeCustomerId])
   @@index([oauthProvider, oauthProviderId])
+}
+
+// Better Auth session store. The session token lives in the
+// `better_auth.session_token` httpOnly cookie issued by the Better Auth handler.
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// Better Auth account store. Email/password credentials live in `password`
+// (providerId "credential"); OAuth tokens (e.g. Google) live in the token
+// columns (providerId "google").
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// Better Auth verification store (email verification / password reset tokens).
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @default(now()) @updatedAt
+
+  @@index([identifier])
 }
 
 model Job {

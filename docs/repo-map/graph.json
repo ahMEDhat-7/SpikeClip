@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-14T12:37:28.682Z",
-  "commit": "37a74b158959f4605e15bf38f8da0c7142a3c4f4",
+  "generatedAt": "2026-12-14T17:50:16.026Z",
+  "commit": "17713d2a34f158c05043ad39f62a1cd9adf07be9",
   "generator": "scripts/repo-map.ts",
   "notes": [
     "module-level import edges aggregated from dependency-cruiser file-level output",
@@ -395,24 +395,31 @@
       "mod": "module:api/app-shell"
     },
     {
-      "id": "file:apps/api/src/infrastructure/auth/auth.controller.ts",
-      "kind": "file",
-      "path": "apps/api/src/infrastructure/auth/auth.controller.ts",
-      "loc": 133,
-      "mod": "module:api/infra/auth"
-    },
-    {
       "id": "file:apps/api/src/infrastructure/auth/auth.module.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/auth/auth.module.ts",
-      "loc": 36,
+      "loc": 25,
       "mod": "module:api/infra/auth"
     },
     {
       "id": "file:apps/api/src/infrastructure/auth/auth.service.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/auth/auth.service.ts",
-      "loc": 241,
+      "loc": 126,
+      "mod": "module:api/infra/auth"
+    },
+    {
+      "id": "file:apps/api/src/infrastructure/auth/better-auth.config.ts",
+      "kind": "file",
+      "path": "apps/api/src/infrastructure/auth/better-auth.config.ts",
+      "loc": 91,
+      "mod": "module:api/infra/auth"
+    },
+    {
+      "id": "file:apps/api/src/infrastructure/auth/better-auth.guard.ts",
+      "kind": "file",
+      "path": "apps/api/src/infrastructure/auth/better-auth.guard.ts",
+      "loc": 60,
       "mod": "module:api/infra/auth"
     },
     {
@@ -430,24 +437,17 @@
       "mod": "module:api/infra/auth"
     },
     {
-      "id": "file:apps/api/src/infrastructure/auth/google-auth.guard.ts",
+      "id": "file:apps/api/src/infrastructure/auth/me.controller.ts",
       "kind": "file",
-      "path": "apps/api/src/infrastructure/auth/google-auth.guard.ts",
-      "loc": 22,
+      "path": "apps/api/src/infrastructure/auth/me.controller.ts",
+      "loc": 63,
       "mod": "module:api/infra/auth"
     },
     {
-      "id": "file:apps/api/src/infrastructure/auth/jwt-auth.guard.ts",
+      "id": "file:apps/api/src/infrastructure/auth/public.decorator.ts",
       "kind": "file",
-      "path": "apps/api/src/infrastructure/auth/jwt-auth.guard.ts",
-      "loc": 23,
-      "mod": "module:api/infra/auth"
-    },
-    {
-      "id": "file:apps/api/src/infrastructure/auth/jwt.strategy.ts",
-      "kind": "file",
-      "path": "apps/api/src/infrastructure/auth/jwt.strategy.ts",
-      "loc": 37,
+      "path": "apps/api/src/infrastructure/auth/public.decorator.ts",
+      "loc": 13,
       "mod": "module:api/infra/auth"
     },
     {
@@ -465,13 +465,6 @@
       "mod": "module:api/infra/auth"
     },
     {
-      "id": "file:apps/api/src/infrastructure/auth/strategies/google.strategy.ts",
-      "kind": "file",
-      "path": "apps/api/src/infrastructure/auth/strategies/google.strategy.ts",
-      "loc": 70,
-      "mod": "module:api/infra/auth"
-    },
-    {
       "id": "file:apps/api/src/infrastructure/config/config.module.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/config/config.module.ts",
@@ -482,7 +475,7 @@
       "id": "file:apps/api/src/infrastructure/database/edit-document/__tests__/edit-document-persistence.spec.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/database/edit-document/__tests__/edit-document-persistence.spec.ts",
-      "loc": 590,
+      "loc": 592,
       "mod": "module:api/infra/database"
     },
     {
@@ -1035,7 +1028,7 @@
       "id": "file:apps/api/src/main.ts",
       "kind": "file",
       "path": "apps/api/src/main.ts",
-      "loc": 121,
+      "loc": 132,
       "mod": "module:api/app-shell"
     },
     {
@@ -1350,7 +1343,7 @@
       "id": "file:apps/web/src/__tests__/auth-api.client.test.ts",
       "kind": "file",
       "path": "apps/web/src/__tests__/auth-api.client.test.ts",
-      "loc": 82,
+      "loc": 181,
       "mod": "module:web/app-shell"
     },
     {
@@ -1525,7 +1518,7 @@
       "id": "file:apps/web/src/app/api/[...path]/route.ts",
       "kind": "file",
       "path": "apps/web/src/app/api/[...path]/route.ts",
-      "loc": 121,
+      "loc": 136,
       "mod": "module:web/app"
     },
     {
@@ -1588,7 +1581,7 @@
       "id": "file:apps/web/src/app/login/page.tsx",
       "kind": "file",
       "path": "apps/web/src/app/login/page.tsx",
-      "loc": 138,
+      "loc": 290,
       "mod": "module:web/app"
     },
     {
@@ -1861,7 +1854,7 @@
       "id": "file:apps/web/src/domain/ports/auth-api.port.ts",
       "kind": "file",
       "path": "apps/web/src/domain/ports/auth-api.port.ts",
-      "loc": 21,
+      "loc": 42,
       "mod": "module:web/domain"
     },
     {
@@ -1896,7 +1889,7 @@
       "id": "file:apps/web/src/infrastructure/api/auth-api.client.ts",
       "kind": "file",
       "path": "apps/web/src/infrastructure/api/auth-api.client.ts",
-      "loc": 42,
+      "loc": 121,
       "mod": "module:web/infrastructure"
     },
     {
@@ -1967,6 +1960,13 @@
       "kind": "file",
       "path": "apps/web/src/lib/physics/spring.ts",
       "loc": 139,
+      "mod": "module:web/lib"
+    },
+    {
+      "id": "file:apps/web/src/lib/session-cookie.ts",
+      "kind": "file",
+      "path": "apps/web/src/lib/session-cookie.ts",
+      "loc": 13,
       "mod": "module:web/lib"
     },
     {
@@ -2043,7 +2043,7 @@
       "id": "file:apps/web/src/middleware.ts",
       "kind": "file",
       "path": "apps/web/src/middleware.ts",
-      "loc": 29,
+      "loc": 30,
       "mod": "module:web/app-shell"
     },
     {
@@ -2914,30 +2914,6 @@
       "path": "apps/web/src/app/api/[...path]/route.ts"
     },
     {
-      "id": "route:GET /api/auth/google",
-      "kind": "route",
-      "method": "GET",
-      "subpath": "/api/auth/google",
-      "handler": "AuthController.googleAuth",
-      "path": "apps/api/src/infrastructure/auth/auth.controller.ts"
-    },
-    {
-      "id": "route:GET /api/auth/google/callback",
-      "kind": "route",
-      "method": "GET",
-      "subpath": "/api/auth/google/callback",
-      "handler": "AuthController.googleCallback",
-      "path": "apps/api/src/infrastructure/auth/auth.controller.ts"
-    },
-    {
-      "id": "route:GET /api/auth/me",
-      "kind": "route",
-      "method": "GET",
-      "subpath": "/api/auth/me",
-      "handler": "AuthController.getProfile",
-      "path": "apps/api/src/infrastructure/auth/auth.controller.ts"
-    },
-    {
       "id": "route:GET /api/clips/:id/download",
       "kind": "route",
       "method": "GET",
@@ -3008,6 +2984,14 @@
       "subpath": "/api/jobs/:id/progress",
       "handler": "JobsController.progress",
       "path": "apps/api/src/presentation/jobs/jobs.controller.ts"
+    },
+    {
+      "id": "route:GET /api/me",
+      "kind": "route",
+      "method": "GET",
+      "subpath": "/api/me",
+      "handler": "MeController.getProfile",
+      "path": "apps/api/src/infrastructure/auth/me.controller.ts"
     },
     {
       "id": "route:GET /api/projects",
@@ -3277,12 +3261,12 @@
       "path": "apps/web/src/app/api/[...path]/route.ts"
     },
     {
-      "id": "route:PATCH /api/auth/me",
+      "id": "route:PATCH /api/me",
       "kind": "route",
       "method": "PATCH",
-      "subpath": "/api/auth/me",
-      "handler": "AuthController.updateProfile",
-      "path": "apps/api/src/infrastructure/auth/auth.controller.ts"
+      "subpath": "/api/me",
+      "handler": "MeController.updateProfile",
+      "path": "apps/api/src/infrastructure/auth/me.controller.ts"
     },
     {
       "id": "route:PATCH /api/studio/:jobId/actions",
@@ -3306,14 +3290,6 @@
       "method": "POST",
       "subpath": "/api/:...path",
       "path": "apps/web/src/app/api/[...path]/route.ts"
-    },
-    {
-      "id": "route:POST /api/auth/logout",
-      "kind": "route",
-      "method": "POST",
-      "subpath": "/api/auth/logout",
-      "handler": "AuthController.logout",
-      "path": "apps/api/src/infrastructure/auth/auth.controller.ts"
     },
     {
       "id": "route:POST /api/jobs",
@@ -3531,6 +3507,11 @@
       "path": "apps/api/src/presentation/projects/scene.controller.ts"
     },
     {
+      "id": "table:postgres.Account",
+      "kind": "table",
+      "store": "postgres"
+    },
+    {
       "id": "table:postgres.Artifact",
       "kind": "table",
       "store": "postgres"
@@ -3591,12 +3572,22 @@
       "store": "postgres"
     },
     {
+      "id": "table:postgres.Session",
+      "kind": "table",
+      "store": "postgres"
+    },
+    {
       "id": "table:postgres.UsageEvent",
       "kind": "table",
       "store": "postgres"
     },
     {
       "id": "table:postgres.User",
+      "kind": "table",
+      "store": "postgres"
+    },
+    {
+      "id": "table:postgres.Verification",
       "kind": "table",
       "store": "postgres"
     },
@@ -3888,11 +3879,6 @@
       "type": "belongs-to"
     },
     {
-      "from": "file:apps/api/src/infrastructure/auth/auth.controller.ts",
-      "to": "module:api/infra/auth",
-      "type": "belongs-to"
-    },
-    {
       "from": "file:apps/api/src/infrastructure/auth/auth.module.ts",
       "to": "module:api/infra/auth",
       "type": "belongs-to"
@@ -3903,9 +3889,14 @@
       "type": "belongs-to"
     },
     {
-      "from": "file:apps/api/src/infrastructure/auth/auth.service.ts",
-      "to": "table:postgres.YoutubeConnection",
-      "type": "reads-writes"
+      "from": "file:apps/api/src/infrastructure/auth/better-auth.config.ts",
+      "to": "module:api/infra/auth",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/auth/better-auth.guard.ts",
+      "to": "module:api/infra/auth",
+      "type": "belongs-to"
     },
     {
       "from": "file:apps/api/src/infrastructure/auth/dto/update-profile.dto.ts",
@@ -3918,17 +3909,12 @@
       "type": "belongs-to"
     },
     {
-      "from": "file:apps/api/src/infrastructure/auth/google-auth.guard.ts",
+      "from": "file:apps/api/src/infrastructure/auth/me.controller.ts",
       "to": "module:api/infra/auth",
       "type": "belongs-to"
     },
     {
-      "from": "file:apps/api/src/infrastructure/auth/jwt-auth.guard.ts",
-      "to": "module:api/infra/auth",
-      "type": "belongs-to"
-    },
-    {
-      "from": "file:apps/api/src/infrastructure/auth/jwt.strategy.ts",
+      "from": "file:apps/api/src/infrastructure/auth/public.decorator.ts",
       "to": "module:api/infra/auth",
       "type": "belongs-to"
     },
@@ -3946,11 +3932,6 @@
       "from": "file:apps/api/src/infrastructure/auth/roles.guard.ts",
       "to": "table:postgres.User",
       "type": "reads-writes"
-    },
-    {
-      "from": "file:apps/api/src/infrastructure/auth/strategies/google.strategy.ts",
-      "to": "module:api/infra/auth",
-      "type": "belongs-to"
     },
     {
       "from": "file:apps/api/src/infrastructure/config/config.module.ts",
@@ -5208,6 +5189,11 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:apps/web/src/lib/session-cookie.ts",
+      "to": "module:web/lib",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:apps/web/src/lib/toast.ts",
       "to": "module:web/lib",
       "type": "belongs-to"
@@ -5853,11 +5839,6 @@
       "type": "imports"
     },
     {
-      "from": "module:api/infra/auth",
-      "to": "module:api/infra/youtube",
-      "type": "imports"
-    },
-    {
       "from": "module:api/infra/database",
       "to": "module:api/application",
       "type": "imports"
@@ -6198,21 +6179,6 @@
       "type": "handled-by"
     },
     {
-      "from": "route:GET /api/auth/google/callback",
-      "to": "file:apps/api/src/infrastructure/auth/auth.controller.ts",
-      "type": "handled-by"
-    },
-    {
-      "from": "route:GET /api/auth/google",
-      "to": "file:apps/api/src/infrastructure/auth/auth.controller.ts",
-      "type": "handled-by"
-    },
-    {
-      "from": "route:GET /api/auth/me",
-      "to": "file:apps/api/src/infrastructure/auth/auth.controller.ts",
-      "type": "handled-by"
-    },
-    {
       "from": "route:GET /api/clips/:id/download",
       "to": "file:apps/api/src/presentation/clips/clips.controller.ts",
       "type": "handled-by"
@@ -6255,6 +6221,11 @@
     {
       "from": "route:GET /api/jobs",
       "to": "file:apps/api/src/presentation/jobs/jobs.controller.ts",
+      "type": "handled-by"
+    },
+    {
+      "from": "route:GET /api/me",
+      "to": "file:apps/api/src/infrastructure/auth/me.controller.ts",
       "type": "handled-by"
     },
     {
@@ -6433,8 +6404,8 @@
       "type": "handled-by"
     },
     {
-      "from": "route:PATCH /api/auth/me",
-      "to": "file:apps/api/src/infrastructure/auth/auth.controller.ts",
+      "from": "route:PATCH /api/me",
+      "to": "file:apps/api/src/infrastructure/auth/me.controller.ts",
       "type": "handled-by"
     },
     {
@@ -6450,11 +6421,6 @@
     {
       "from": "route:POST /api/:...path",
       "to": "file:apps/web/src/app/api/[...path]/route.ts",
-      "type": "handled-by"
-    },
-    {
-      "from": "route:POST /api/auth/logout",
-      "to": "file:apps/api/src/infrastructure/auth/auth.controller.ts",
       "type": "handled-by"
     },
     {

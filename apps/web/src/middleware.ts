@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { SESSION_COOKIE_NAME } from "@/lib/session-cookie";
 
 const protectedRoutes = ["/studio", "/dashboard", "/profile"];
 
@@ -8,9 +9,9 @@ export async function middleware(request: NextRequest) {
   const isProtected = protectedRoutes.some((route) => pathname.startsWith(route));
 
   if (isProtected) {
-    const token = request.cookies.get("access_token")?.value;
+    const sessionToken = request.cookies.get(SESSION_COOKIE_NAME)?.value;
 
-    if (!token) {
+    if (!sessionToken) {
       const loginUrl = new URL("/login", request.url);
       const redirect = pathname.startsWith("/") && !pathname.includes("://")
         ? pathname

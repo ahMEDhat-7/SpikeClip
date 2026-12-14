@@ -8,15 +8,17 @@
 import { Test, TestingModule } from "@nestjs/testing";
 import { INestApplication, ValidationPipe } from "@nestjs/common";
 import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
-import { createHmac } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import request from "supertest";
 import cookieParser = require("cookie-parser");
+import { toNodeHandler } from "better-auth/node";
 import { AppModule } from "../src/app.module";
 import { PrismaService } from "../src/infrastructure/database/prisma.service";
 import { v1BodyCapMiddleware } from "../src/presentation/v1/v1-body-cap.middleware";
 import { V1_RENDER_JOB_PUBLISHER } from "../src/presentation/v1/v1-render-publisher";
+import { auth } from "../src/infrastructure/auth/better-auth.config";
+import { createSession } from "./session.helper";
 
 const TAG = `v1${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 const SHA = "b70b7c99ad77e84719e319f71b6eab802aadeedc9c42922b985cef4ec4fc96e8";
@@ -33,17 +35,6 @@ interface UserFixture {
 interface JobFixture {
   readonly jobId: string;
   readonly clipId: string;
-}
-
-function mintJwt(sub: string, email: string): string {
-  const secret = process.env.JWT_SECRET;
-  if (secret === undefined || secret === "") throw new Error("JWT_SECRET is required for e2e");
-  const b64 = (o: object): string => Buffer.from(JSON.stringify(o)).toString("base64url");
-  const header = b64({ alg: "HS256", typ: "JWT" });
-  const now = Math.floor(Date.now() / 1000);
-  const payload = b64({ sub, email, iat: now, exp: now + 7 * 24 * 3600 });
-  const sig = createHmac("sha256", secret).update(`${header}.${payload}`).digest("base64url");
-  return `${header}.${payload}.${sig}`;
 }
 
 const addCue = (id: string, text = "مرحبا"): Record<string, unknown> => ({
@@ -89,6 +80,9 @@ describe("v1 API (e2e)", () => {
     app = moduleFixture.createNestApplication();
     app.setGlobalPrefix("api");
     app.use(cookieParser());
+    // Same auth mount as main.ts: sessions for seeded tenants are issued by the
+    // real Better Auth handler (see test/session.helper.ts).
+    app.use("/api/auth", toNodeHandler(auth));
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
     // v1 body cap must precede Nest's JSON parser (matches main.ts).
     app.use(v1BodyCapMiddleware);
@@ -194,9 +188,8 @@ describe("v1 API (e2e)", () => {
   }
 
   async function seedUserWithClip(tag: string, withSource: boolean): Promise<UserFixture> {
-    const user = await prisma.user.create({
-      data: { email: `${TAG}-${tag}@example.test`, name: `${TAG}-${tag}` },
-    });
+    const session = await createSession(app, prisma, { email: `${TAG}-${tag}@example.test`, name: `${TAG}-${tag}` });
+    const user = session.user;
     createdUserIds.push(user.id);
     const project = await prisma.project.create({ data: { userId: user.id, name: `${TAG}-${tag}` } });
     const source = await prisma.projectSource.create({
@@ -233,8 +226,7 @@ describe("v1 API (e2e)", () => {
         },
       });
     }
-    const token = mintJwt(user.id, user.email);
-    return { userId: user.id, email: user.email, projectId: project.id, clipId: clip.id, cookie: `access_token=${token}` };
+    return { userId: user.id, email: user.email, projectId: project.id, clipId: clip.id, cookie: session.cookie };
   }
 
   describe("authentication & error envelope", () => {

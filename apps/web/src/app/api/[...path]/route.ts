@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { SESSION_COOKIE_NAME } from "@/lib/session-cookie";
 
 const API_BASE = process.env.INTERNAL_API_URL || "http://localhost:3001";
 const PROXY_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes for long-running studio operations
@@ -32,8 +33,8 @@ async function proxyRequest(req: NextRequest) {
   });
 
   if (!isPublicRoute(pathname)) {
-    const accessToken = req.cookies.get("access_token")?.value;
-    if (!accessToken) {
+    const sessionToken = req.cookies.get(SESSION_COOKIE_NAME)?.value;
+    if (!sessionToken) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
   }
@@ -79,10 +80,24 @@ async function proxyRequest(req: NextRequest) {
     }
 
     const responseHeaders = new Headers();
+    // `set-cookie` must be APPENDED, never `set()`. Better Auth issues several
+    // cookies in a single response (`better-auth.session_token` first, then the
+    // `better-auth.session_data` cookie-cache), and `Headers.set()` keeps only
+    // the last one — which would silently drop the session cookie and make
+    // every sign-in appear to succeed and then immediately log the user out.
+    const setCookies =
+      typeof res.headers.getSetCookie === "function" ? res.headers.getSetCookie() : [];
     res.headers.forEach((value, key) => {
       if (key === "transfer-encoding") return;
+      if (key === "set-cookie") {
+        if (setCookies.length === 0) responseHeaders.append(key, value);
+        return;
+      }
       responseHeaders.set(key, value);
     });
+    for (const cookie of setCookies) {
+      responseHeaders.append("set-cookie", cookie);
+    }
 
     return new NextResponse(res.body, {
       status: res.status,

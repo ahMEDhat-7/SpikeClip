@@ -8,15 +8,128 @@ beforeEach(() => {
   mockFetch.mockReset();
 });
 
+const profileBody = {
+  id: "1",
+  email: "test@example.com",
+  name: "Test",
+  plan: "free",
+  analysesUsed: 0,
+  analysesLimit: 3,
+  scenesLimit: 10,
+  clipsUsed: 0,
+  clipsLimit: 3,
+  createdAt: "2026-01-01T00:00:00Z",
+};
+
 describe("authApi", () => {
+  describe("signUp", () => {
+    it("POSTs to the Better Auth sign-up endpoint then loads /api/me", async () => {
+      mockFetch
+        .mockResolvedValueOnce({ ok: true, json: async () => ({ token: "t" }) })
+        .mockResolvedValueOnce({ ok: true, json: async () => profileBody });
+
+      const result = await authApi.signUp({
+        email: "new@example.com",
+        password: "password123",
+        name: "New",
+      });
+
+      expect(mockFetch).toHaveBeenNthCalledWith(
+        1,
+        expect.stringContaining("/api/auth/sign-up/email"),
+        expect.objectContaining({
+          method: "POST",
+          credentials: "include",
+          body: JSON.stringify({
+            email: "new@example.com",
+            password: "password123",
+            name: "New",
+          }),
+        })
+      );
+      expect(mockFetch).toHaveBeenNthCalledWith(
+        2,
+        expect.stringContaining("/api/me"),
+        expect.objectContaining({ credentials: "include" })
+      );
+      expect(result.email).toBe("test@example.com");
+    });
+
+    it("surfaces the server message on failure", async () => {
+      mockFetch.mockResolvedValue({
+        ok: false,
+        json: async () => ({ message: "User already exists" }),
+      });
+
+      await expect(
+        authApi.signUp({ email: "x@example.com", password: "password123" })
+      ).rejects.toThrow("User already exists");
+    });
+  });
+
+  describe("signIn", () => {
+    it("POSTs to the Better Auth sign-in endpoint", async () => {
+      mockFetch
+        .mockResolvedValueOnce({ ok: true, json: async () => ({ token: "t" }) })
+        .mockResolvedValueOnce({ ok: true, json: async () => profileBody });
+
+      await authApi.signIn({ email: "a@example.com", password: "password123" });
+
+      expect(mockFetch).toHaveBeenNthCalledWith(
+        1,
+        expect.stringContaining("/api/auth/sign-in/email"),
+        expect.objectContaining({ method: "POST", credentials: "include" })
+      );
+    });
+
+    it("throws a readable error on bad credentials", async () => {
+      mockFetch.mockResolvedValue({
+        ok: false,
+        json: async () => ({ code: "INVALID_EMAIL_OR_PASSWORD" }),
+      });
+
+      await expect(
+        authApi.signIn({ email: "a@example.com", password: "nope" })
+      ).rejects.toThrow("Incorrect email or password.");
+    });
+  });
+
+  describe("getGoogleSignInUrl", () => {
+    it("POSTs to sign-in/social and returns the provider redirect URL", async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: async () => ({ url: "https://accounts.google.com/o/oauth2/auth?x=1" }),
+      });
+
+      const url = await authApi.getGoogleSignInUrl("/projects");
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining("/api/auth/sign-in/social"),
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({ provider: "google", callbackURL: "/projects" }),
+        })
+      );
+      expect(url).toBe("https://accounts.google.com/o/oauth2/auth?x=1");
+    });
+
+    it("throws when the provider omits the redirect URL", async () => {
+      mockFetch.mockResolvedValue({ ok: true, json: async () => ({}) });
+
+      await expect(authApi.getGoogleSignInUrl("/projects")).rejects.toThrow(
+        /redirect URL/
+      );
+    });
+  });
+
   describe("logout", () => {
-    it("sends POST request", async () => {
+    it("POSTs to the Better Auth sign-out endpoint", async () => {
       mockFetch.mockResolvedValue({ ok: true });
 
       await authApi.logout();
 
       expect(mockFetch).toHaveBeenCalledWith(
-        expect.stringContaining("/api/auth/logout"),
+        expect.stringContaining("/api/auth/sign-out"),
         expect.objectContaining({ method: "POST", credentials: "include" })
       );
     });
@@ -26,20 +139,15 @@ describe("authApi", () => {
     it("returns user data on success", async () => {
       mockFetch.mockResolvedValue({
         ok: true,
-        json: async () => ({
-          id: "1",
-          email: "test@example.com",
-          name: "Test",
-          plan: "free",
-          analysesUsed: 0,
-          analysesLimit: 3,
-          scenesLimit: 10,
-          createdAt: "2026-01-01T00:00:00Z",
-        }),
+        json: async () => profileBody,
       });
 
       const result = await authApi.getProfile();
       expect(result?.email).toBe("test@example.com");
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining("/api/me"),
+        expect.objectContaining({ credentials: "include" })
+      );
     });
 
     it("returns null on non-ok response", async () => {
@@ -54,22 +162,13 @@ describe("authApi", () => {
     it("sends PATCH request with data", async () => {
       mockFetch.mockResolvedValue({
         ok: true,
-        json: async () => ({
-          id: "1",
-          email: "updated@example.com",
-          name: "Updated",
-          plan: "free",
-          analysesUsed: 0,
-          analysesLimit: 3,
-          scenesLimit: 10,
-          createdAt: "2026-01-01T00:00:00Z",
-        }),
+        json: async () => ({ ...profileBody, name: "Updated" }),
       });
 
       const result = await authApi.updateProfile({ name: "Updated" });
 
       expect(mockFetch).toHaveBeenCalledWith(
-        expect.stringContaining("/api/auth/me"),
+        expect.stringContaining("/api/me"),
         expect.objectContaining({
           method: "PATCH",
           body: JSON.stringify({ name: "Updated" }),

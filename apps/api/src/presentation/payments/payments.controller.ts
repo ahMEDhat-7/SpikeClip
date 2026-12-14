@@ -16,7 +16,7 @@ import Stripe from "stripe";
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiResponse } from "@nestjs/swagger";
 import { PaymentsService } from "./payments.service";
 import { CreateCheckoutSessionDto, CreatePortalSessionDto } from "./dto/checkout-session.dto";
-import { Public } from "../../infrastructure/auth/jwt-auth.guard";
+import { Public } from "../../infrastructure/auth/public.decorator";
 import { SkipThrottle } from "@nestjs/throttler";
 
 @ApiTags("Payments")

@@ -17,7 +17,7 @@ import { RedisModule } from "./infrastructure/redis/redis.module";
 import { YoutubePresentationModule } from "./presentation/youtube/youtube.module";
 import { ProjectsModule } from "./presentation/projects/projects.module";
 import { V1Module } from "./presentation/v1/v1.module";
-import { JwtAuthGuard } from "./infrastructure/auth/jwt-auth.guard";
+import { BetterAuthGuard } from "./infrastructure/auth/better-auth.guard";
 import { RolesGuard } from "./infrastructure/auth/roles.guard";
 import { ThrottlerGuard } from "@nestjs/throttler";
 
@@ -63,7 +63,7 @@ import { ThrottlerGuard } from "@nestjs/throttler";
     },
     {
       provide: APP_GUARD,
-      useClass: JwtAuthGuard,
+      useClass: BetterAuthGuard,
     },
     {
       provide: APP_GUARD,

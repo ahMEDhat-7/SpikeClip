@@ -1,21 +1,100 @@
-import { AuthApiPort, UserResponse } from "../../domain/ports/auth-api.port";
+import {
+  AuthApiPort,
+  CredentialsInput,
+  SignUpInput,
+  UserResponse,
+} from "../../domain/ports/auth-api.port";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api";
+
+/** Error body Better Auth returns on a failed auth endpoint. */
+interface AuthErrorBody {
+  code?: string;
+  message?: string;
+  status?: boolean;
+}
 
 async function parseJson<T>(res: Response): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+/** Never leak Better Auth's raw code to the UI; map to a user-readable message. */
+async function throwAuthError(res: Response, fallback: string): Promise<never> {
+  const body = await parseJson<AuthErrorBody>(res).catch(() => ({} as AuthErrorBody));
+  const message = typeof body.message === "string" && body.message.length > 0
+    ? body.message
+    : fallback;
+  throw new Error(message);
+}
+
+/**
+ * After a successful sign-up/sign-in Better Auth sets the session cookie on the
+ * response; the profile endpoint is what turns that session into the plan/usage
+ * object the rest of the app consumes.
+ */
+async function requireProfile(): Promise<UserResponse> {
+  const profile = await authApi.getProfile();
+  if (!profile) {
+    throw new Error("Signed in, but the profile could not be loaded. Please try again.");
+  }
+  return profile;
+}
+
 export const authApi: AuthApiPort = {
+  async signUp(data: SignUpInput): Promise<UserResponse> {
+    const res = await fetch(`${API_BASE}/auth/sign-up/email`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({
+        email: data.email,
+        password: data.password,
+        ...(data.name ? { name: data.name } : {}),
+      }),
+    });
+
+    if (!res.ok) await throwAuthError(res, "Could not create the account.");
+    return requireProfile();
+  },
+
+  async signIn(data: CredentialsInput): Promise<UserResponse> {
+    const res = await fetch(`${API_BASE}/auth/sign-in/email`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ email: data.email, password: data.password }),
+    });
+
+    if (!res.ok) await throwAuthError(res, "Incorrect email or password.");
+    return requireProfile();
+  },
+
+  async getGoogleSignInUrl(callbackUrl: string): Promise<string> {
+    const res = await fetch(`${API_BASE}/auth/sign-in/social`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ provider: "google", callbackURL: callbackUrl }),
+    });
+
+    if (!res.ok) await throwAuthError(res, "Could not start Google sign-in.");
+
+    const body = await parseJson<{ url?: string }>(res);
+    if (!body.url) {
+      throw new Error("Google sign-in did not return a redirect URL.");
+    }
+    return body.url;
+  },
+
   async logout(): Promise<void> {
-    await fetch(`${API_BASE}/auth/logout`, {
+    await fetch(`${API_BASE}/auth/sign-out`, {
       method: "POST",
       credentials: "include",
     });
   },
 
   async getProfile(): Promise<UserResponse | null> {
-    const res = await fetch(`${API_BASE}/auth/me`, {
+    const res = await fetch(`${API_BASE}/me`, {
       credentials: "include",
     });
 
@@ -24,7 +103,7 @@ export const authApi: AuthApiPort = {
   },
 
   async updateProfile(data: { name?: string }): Promise<UserResponse> {
-    const res = await fetch(`${API_BASE}/auth/me`, {
+    const res = await fetch(`${API_BASE}/me`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       credentials: "include",

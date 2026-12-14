@@ -1,0 +1,32 @@
+# syntax=docker/dockerfile:1
+# ─── SpikeClip Web — local development image ───
+# Self-contained (does not rely on the CI-only spikeclip-base:ci image).
+# Source is bind-mounted by docker-compose.dev.yml; this image only provides
+# the runtime, dependencies and watch-mode command.
+#
+# Build: docker build -f apps/web/Dockerfile.dev -t spikeclip-web:dev .
+# Run:   docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+
+FROM node:22-alpine AS base
+
+RUN apk add --no-cache curl \
+    && corepack enable && corepack prepare pnpm@9.0.0 --activate
+
+WORKDIR /app
+
+# ─── Dependencies ───
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+COPY packages/shared/package.json ./packages/shared/
+COPY apps/web/package.json ./apps/web/
+
+RUN pnpm install --frozen-lockfile
+
+# ─── Seed shared package dist ───
+COPY packages/shared ./packages/shared
+RUN pnpm --filter @spikeclip/shared build
+
+WORKDIR /app/apps/web
+
+EXPOSE 3000
+
+CMD ["pnpm", "dev"]

@@ -3,7 +3,9 @@ import { Logger, ValidationPipe } from "@nestjs/common";
 import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
 import cookieParser = require("cookie-parser");
 import helmet from "helmet";
+import { toNodeHandler } from "better-auth/node";
 import { AppModule } from "./app.module";
+import { auth } from "./infrastructure/auth/better-auth.config";
 import { GlobalExceptionFilter } from "./presentation/filters/exception.filter";
 import { v1BodyCapMiddleware } from "./presentation/v1/v1-body-cap.middleware";
 import { LoggingInterceptor } from "./presentation/interceptors/logging.interceptor";
@@ -33,6 +35,15 @@ async function bootstrap() {
   // M1-10: v1-only 1 MiB body cap, registered BEFORE Nest's JSON parser so
   // oversized v1 bodies are rejected with 413 before parsing.
   app.use(v1BodyCapMiddleware);
+
+  // Better Auth owns /api/auth/* (sign-up, sign-in, sign-out, session, Google).
+  // It reads the RAW request body itself, so this MUST be registered before
+  // Nest's JSON/urlencoded parsers. Those are added inside app.init() (which
+  // app.listen() triggers), i.e. strictly after every app.use() below runs, so
+  // this placement is what guarantees the ordering. Mounting with app.use (not
+  // app.all) keeps Express' req.baseUrl, which better-call reconstructs back
+  // into the full "/api/auth/..." path Better Auth routes on.
+  app.use("/api/auth", toNodeHandler(auth));
 
   app.useGlobalPipes(
     new ValidationPipe({

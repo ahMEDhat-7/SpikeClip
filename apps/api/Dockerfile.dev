@@ -1,0 +1,47 @@
+# syntax=docker/dockerfile:1
+# ─── SpikeClip API — local development image ───
+# Self-contained (does not rely on the CI-only spikeclip-base:ci image).
+# Source is bind-mounted by docker-compose.dev.yml; this image only provides
+# the runtime, dependencies and watch-mode command.
+#
+# Build: docker build -f apps/api/Dockerfile.dev -t spikeclip-api:dev .
+# Run:   docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+
+FROM node:22-alpine AS base
+
+# System deps: ffmpeg + yt-dlp are required by the media workers, and
+# postgresql-client provides pg_isready for the dev entrypoint wait loop.
+RUN apk add --no-cache ffmpeg python3 py3-pip curl postgresql-client \
+    && pip3 install --break-system-packages yt-dlp \
+    && corepack enable && corepack prepare pnpm@9.0.0 --activate
+
+WORKDIR /app
+
+# ─── Dependencies ───
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+COPY packages/shared/package.json ./packages/shared/
+COPY apps/api/package.json ./apps/api/
+# The api postinstall runs `prisma generate`, which needs the schema present
+# at install time. Copy it before pnpm install (same ordering as prod Dockerfile).
+COPY apps/api/prisma ./apps/api/prisma
+
+# Install with dev dependencies (nest start --watch needs @nestjs/cli, tsx, etc.)
+RUN pnpm install --frozen-lockfile
+
+# ─── Seed shared package dist ───
+# The dev-compose mounts a named volume over /app/packages/shared/dist. Docker
+# seeds an empty named volume from the image content at that path on first use,
+# so build shared here once to populate it.
+COPY packages/shared ./packages/shared
+RUN pnpm --filter @spikeclip/shared build
+
+# ─── Generate Prisma client ───
+# (schema already copied above; postinstall ran `prisma generate`, re-run is
+# idempotent and guarantees the client matches the schema after any copy)
+RUN pnpm --filter @spikeclip/api exec prisma generate
+
+WORKDIR /app/apps/api
+
+EXPOSE 3001
+
+CMD ["./entrypoint.dev.sh"]

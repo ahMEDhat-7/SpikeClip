@@ -17,7 +17,7 @@ services:
       NODE_ENV: development
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost}
       BACKEND_URL: ${BACKEND_URL:-http://localhost}
-      GOOGLE_CALLBACK_URL: ${GOOGLE_CALLBACK_URL:-http://localhost/api/auth/google/callback}
+      # Google OAuth callback is derived from FRONTEND_URL (<FRONTEND_URL>/api/auth/callback/google)
       CONTAINER_IMAGE_DIGEST: ${CONTAINER_IMAGE_DIGEST:-}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost,http://localhost:3000}
       JWT_SECRET: ${JWT_SECRET:-spikeclips-dev-jwt-secret-change-in-production}
@@ -62,7 +62,11 @@ services:
       context: .
       dockerfile: apps/web/Dockerfile.dev
       args:
-        NEXT_PUBLIC_API_URL: http://api:3001
+        # Browser-side API calls must be SAME-ORIGIN so they reach the public
+        # edge (`/api/*` → nginx, or the Next `/api/[...path]` proxy). A
+        # container-internal URL such as http://api:3001 is not resolvable from
+        # the user's browser. Server-side proxying uses INTERNAL_API_URL below.
+        NEXT_PUBLIC_API_URL: /api
         NEXT_PUBLIC_SITE_URL: http://localhost
         NEXT_PUBLIC_DOMAIN: localhost
     environment:
@@ -83,12 +87,15 @@ services:
   # ─── Postgres ───
   postgres:
     ports:
-      - "5432:5432"
+      # Host ports follow the container topology used in this environment:
+      # the host's own PostgreSQL already occupies 5432, so the container is
+      # published on 15432 (and Redis on 16379). .env points at these.
+      - "15432:5432"
 
   # ─── Redis ───
   redis:
     ports:
-      - "6379:6379"
+      - "16379:6379"
 
   # ─── MinIO ───
   minio:

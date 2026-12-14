@@ -12,7 +12,7 @@ import { Controller, Get, Inject, Logger, Param, Query, Res, UseFilters } from "
 import { ApiOperation, ApiParam, ApiTags } from "@nestjs/swagger";
 import { HttpException, HttpStatus } from "@nestjs/common";
 import type { Response } from "express";
-import { Public } from "../../infrastructure/auth/jwt-auth.guard";
+import { Public } from "../../infrastructure/auth/public.decorator";
 import { STORAGE_SERVICE, type StorageService } from "../../infrastructure/storage/storage.interface";
 import { V1Service } from "./v1.service";
 import { V1ProblemDetailsFilter } from "./v1-problem-details.filter";

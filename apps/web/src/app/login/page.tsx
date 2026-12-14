@@ -1,13 +1,18 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useState, FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/application/hooks/use-auth";
+import { useAuthApi } from "@/application/providers/api-provider";
 import { Loader2, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { DotsBackground } from "@/presentation/components/layout/DotsBackground";
 import { GlowOrb } from "@/presentation/components/features/GlowOrb";
+
+/** Must match `emailAndPassword.minPasswordLength` in better-auth.config.ts. */
+const MIN_PASSWORD_LENGTH = 8;
 
 function GoogleIcon({ className }: { className?: string }) {
   return (
@@ -21,7 +26,7 @@ function GoogleIcon({ className }: { className?: string }) {
         fill="#34A853"
       />
       <path
-        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+        d="M5.84 14.09c-.22-.66-.34-1.36-.34-2.09s.12-1.43.34-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
         fill="#FBBC05"
       />
       <path
@@ -32,6 +37,8 @@ function GoogleIcon({ className }: { className?: string }) {
   );
 }
 
+type Mode = "signin" | "signup";
+
 function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -40,9 +47,16 @@ function LoginContent() {
     rawCallbackUrl.startsWith("/") && !rawCallbackUrl.includes("://")
       ? rawCallbackUrl
       : "/projects";
-  const { user, isLoading: authLoading } = useAuth();
+  const { user, isLoading: authLoading, refreshUser } = useAuth();
+  const authApi = useAuthApi();
+
+  const [mode, setMode] = useState<Mode>("signin");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [name, setName] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
   const [redirectError, setRedirectError] = useState(false);
-  const [signingIn, setSigningIn] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (!authLoading && user) {
@@ -50,9 +64,50 @@ function LoginContent() {
     }
   }, [user, authLoading, router, callbackUrl]);
 
-  const handleGoogleSignIn = () => {
-    setSigningIn(true);
-    window.location.href = "/api/auth/google";
+  const validate = (): string | null => {
+    if (!email.trim()) return "Email is required.";
+    if (!password) return "Password is required.";
+    if (mode === "signup" && password.length < MIN_PASSWORD_LENGTH) {
+      return `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
+    }
+    return null;
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const problem = validate();
+    if (problem) {
+      setFormError(problem);
+      return;
+    }
+
+    setFormError(null);
+    setSubmitting(true);
+    try {
+      if (mode === "signup") {
+        await authApi.signUp({ email: email.trim(), password, name: name.trim() || undefined });
+      } else {
+        await authApi.signIn({ email: email.trim(), password });
+      }
+      await refreshUser();
+      router.push(callbackUrl);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Authentication failed. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    setFormError(null);
+    setSubmitting(true);
+    try {
+      const url = await authApi.getGoogleSignInUrl(callbackUrl);
+      window.location.href = url;
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Could not start Google sign-in.");
+      setSubmitting(false);
+    }
   };
 
   if (authLoading || user) {
@@ -95,20 +150,117 @@ function LoginContent() {
             </Button>
           </div>
         ) : (
-          <Button
-            onClick={handleGoogleSignIn}
-            disabled={signingIn}
-            variant="outline"
-            size="lg"
-            className="w-full h-12 text-base font-medium cursor-pointer"
-          >
-            {signingIn ? (
-              <Loader2 className="h-5 w-5 animate-spin mr-2" />
-            ) : (
+          <div className="space-y-6">
+            <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+              {mode === "signup" && (
+                <div className="space-y-1.5">
+                  <label htmlFor="name" className="text-sm font-medium">
+                    Name
+                  </label>
+                  <Input
+                    id="name"
+                    name="name"
+                    type="text"
+                    autoComplete="name"
+                    placeholder="Your name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <label htmlFor="email" className="text-sm font-medium">
+                  Email
+                </label>
+                <Input
+                  id="email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="password" className="text-sm font-medium">
+                  Password
+                </label>
+                <Input
+                  id="password"
+                  name="password"
+                  type="password"
+                  autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                  required
+                  minLength={mode === "signup" ? MIN_PASSWORD_LENGTH : undefined}
+                  placeholder={mode === "signup" ? `At least ${MIN_PASSWORD_LENGTH} characters` : "Your password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </div>
+
+              {formError && (
+                <div
+                  role="alert"
+                  className="rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive"
+                >
+                  {formError}
+                </div>
+              )}
+
+              <Button
+                type="submit"
+                disabled={submitting}
+                size="lg"
+                className="w-full h-12 text-base font-medium cursor-pointer"
+              >
+                {submitting ? (
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                ) : mode === "signup" ? (
+                  "Create account"
+                ) : (
+                  "Sign in"
+                )}
+              </Button>
+            </form>
+
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center" aria-hidden="true">
+                <span className="w-full border-t" />
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-background px-2 text-muted-foreground">or</span>
+              </div>
+            </div>
+
+            <Button
+              onClick={handleGoogleSignIn}
+              disabled={submitting}
+              variant="outline"
+              size="lg"
+              className="w-full h-12 text-base font-medium cursor-pointer"
+            >
               <GoogleIcon className="h-5 w-5 mr-2" />
-            )}
-            {signingIn ? "Redirecting to Google..." : "Continue with Google"}
-          </Button>
+              Continue with Google
+            </Button>
+
+            <p className="text-center text-sm text-muted-foreground">
+              {mode === "signin" ? "New to SpikeClip?" : "Already have an account?"}{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  setMode(mode === "signin" ? "signup" : "signin");
+                  setFormError(null);
+                }}
+                className="text-primary hover:underline cursor-pointer"
+              >
+                {mode === "signin" ? "Create an account" : "Sign in instead"}
+              </button>
+            </p>
+          </div>
         )}
 
         <p className="text-center text-xs text-muted-foreground">

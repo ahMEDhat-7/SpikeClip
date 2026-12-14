@@ -28,7 +28,7 @@ import { ClipResponseDto } from "./dto/clip-response.dto";
 import { STORAGE_SERVICE, StorageService } from "../../infrastructure/storage/storage.interface";
 import { LocalStorageService } from "../../infrastructure/storage/local-storage.service";
 import { toClipResponse } from "../../application/mappers/clip.mapper";
-import { Public } from "../../infrastructure/auth/jwt-auth.guard";
+import { Public } from "../../infrastructure/auth/public.decorator";
 import { subscribeToJobProgress } from "../../infrastructure/redis/progress-subscriber";
 import { ClipStatus, EXTENSION_TO_MIME, AUDIO_EXTENSIONS, MimeTypes } from "@spikeclip/shared";
 

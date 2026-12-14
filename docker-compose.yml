@@ -66,7 +66,7 @@ services:
       NODE_ENV: production
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost}
       BACKEND_URL: ${BACKEND_URL:-http://localhost}
-      GOOGLE_CALLBACK_URL: ${GOOGLE_CALLBACK_URL:-http://localhost/api/auth/google/callback}
+      # Google OAuth callback is derived from FRONTEND_URL (<FRONTEND_URL>/api/auth/callback/google)
       CONTAINER_IMAGE_DIGEST: ${CONTAINER_IMAGE_DIGEST:-}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost}
       JWT_SECRET: ${JWT_SECRET:-spikeclips-dev-jwt-secret-change-in-production}
@@ -123,7 +123,9 @@ services:
       context: .
       dockerfile: apps/web/Dockerfile
       args:
-        NEXT_PUBLIC_API_URL: http://api:3001
+        # Same-origin browser API base (see docker-compose.dev.yml): /api is
+        # served by the edge, INTERNAL_API_URL is used for server-side proxying.
+        NEXT_PUBLIC_API_URL: /api
         NEXT_PUBLIC_SITE_URL: http://localhost
         NEXT_PUBLIC_DOMAIN: localhost
     container_name: spikeclips-web

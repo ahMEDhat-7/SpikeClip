@@ -1,138 +1,23 @@
-import { Injectable, UnauthorizedException, Logger } from "@nestjs/common";
-import { JwtService } from "@nestjs/jwt";
-import { randomUUID } from "crypto";
+import { Injectable, UnauthorizedException, Logger, Inject } from "@nestjs/common";
 import { UserRepository, USER_REPOSITORY } from "../../domain/repositories/user.repository";
-import { Inject } from "@nestjs/common";
-import { PlanTier, PLAN_LIMITS, UNLIMITED, PrismaErrorCode } from "@spikeclip/shared";
-import { AuthTokenVaultService } from "../youtube/auth-token-vault.service";
-import { PrismaService } from "../database/prisma.service";
+import { PlanTier } from "@spikeclip/shared";
 
-interface OAuthProfile {
-  provider: string;
-  providerId: string;
-  email: string;
-  name: string;
-  youtubeTokens?: {
-    accessToken: string;
-    refreshToken?: string;
-    expiresAt: Date;
-  };
-}
-
+/**
+ * Business/authorization-adjacent profile rules for a user: plan quotas,
+ * monthly analysis counters and clip export limits (FR-019).
+ *
+ * This service deliberately does NOT do authentication. Sign-up, sign-in,
+ * sign-out and session resolution belong to Better Auth
+ * (`better-auth.config.ts` + `BetterAuthGuard`); roles/ownership/tenant scope
+ * belong to `RolesGuard` and the services that own the resources.
+ */
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
 
   constructor(
     @Inject(USER_REPOSITORY) private readonly userRepository: UserRepository,
-    private readonly jwtService: JwtService,
-    private readonly tokenVault: AuthTokenVaultService,
-    private readonly prisma: PrismaService,
   ) {}
-
-  async findOrCreateOAuthUser(profile: OAuthProfile): Promise<{
-    accessToken: string;
-    userId: string;
-    email: string;
-    name: string;
-    plan: string;
-    analysesUsed: number;
-    analysesLimit: number;
-    scenesLimit: number;
-    clipsUsed: number;
-    clipsLimit: number;
-  }> {
-    let user = await this.userRepository.findByOAuthProvider(profile.provider, profile.providerId);
-
-    if (!user) {
-      const existingByEmail = await this.userRepository.findByEmail(profile.email);
-      if (existingByEmail) {
-        user = await this.userRepository.linkOAuthProvider(existingByEmail.id, profile.provider, profile.providerId);
-      } else {
-        try {
-          const limits = PLAN_LIMITS[PlanTier.FREE];
-          user = await this.userRepository.createOAuthUser({
-            id: randomUUID(),
-            email: profile.email,
-            name: profile.name,
-            oauthProvider: profile.provider,
-            oauthProviderId: profile.providerId,
-            plan: PlanTier.FREE,
-            analysesUsed: 0,
-            analysesLimit: limits.analysesLimit,
-            scenesLimit: limits.scenesLimit,
-            clipsLimit: limits.clipsLimit,
-          });
-        } catch (err: unknown) {
-          if (
-            err instanceof Error &&
-            "code" in err &&
-            (err as { code?: string }).code === PrismaErrorCode.UNIQUE_CONSTRAINT
-          ) {
-            user = await this.userRepository.findByOAuthProvider(profile.provider, profile.providerId);
-            if (!user) {
-              user = await this.userRepository.findByEmail(profile.email);
-            }
-          } else {
-            throw err;
-          }
-        }
-      }
-    }
-
-    if (!user) {
-      throw new UnauthorizedException("Failed to create or find user");
-    }
-
-    if (profile.youtubeTokens?.refreshToken) {
-      await this.storeYoutubeTokens(user.id, profile.youtubeTokens);
-    }
-
-    const accessToken = this.jwtService.sign({ sub: user.id, email: user.email });
-
-    this.logger.log(`OAuth login: ${profile.provider} user=${this.maskEmail(user.email)}`);
-
-    return {
-      accessToken,
-      userId: user.id,
-      email: user.email,
-      name: user.name ?? "",
-      plan: user.plan,
-      analysesUsed: user.analysesUsed,
-      analysesLimit: user.analysesLimit,
-      scenesLimit: user.scenesLimit,
-      clipsUsed: user.clipsUsed,
-      clipsLimit: user.clipsLimit,
-    };
-  }
-
-  private async storeYoutubeTokens(
-    userId: string,
-    tokens: { accessToken: string; refreshToken?: string; expiresAt: Date },
-  ): Promise<void> {
-    try {
-      const channel = await this.prisma.youtubeConnection.findFirst({
-        where: { userId, provider: "youtube-data-api" },
-      });
-
-      if (!channel) {
-        this.logger.warn(`No YoutubeConnection found for user ${userId}, skipping token storage`);
-        return;
-      }
-
-      if (tokens.refreshToken) {
-        await this.tokenVault.storeTokens(
-          channel.id,
-          tokens.accessToken,
-          tokens.refreshToken,
-          tokens.expiresAt,
-        );
-        this.logger.log(`Stored YouTube tokens for user ${userId}, connection ${channel.id}`);
-      }
-    } catch (error) {
-      this.logger.warn(`Failed to store YouTube tokens: ${error instanceof Error ? error.message : error}`);
-    }
-  }
 
   async getProfile(userId: string): Promise<{
     id: string;

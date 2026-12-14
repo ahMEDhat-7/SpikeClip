@@ -2,29 +2,44 @@
 
 ## 1. Authentication decision
 
-Better Auth is the selected authentication framework. The current README documents Google OAuth and cookie-based JWT sessions; migration must be planned from the actual implementation and existing user records.
+Better Auth (`better-auth@1.7.30`) is the authentication framework, implemented in the API workspace.
 
-Do not treat authentication as equivalent to authorization.
+**Implemented boundary** (source of truth: `apps/api/src/infrastructure/auth/`):
 
-- Authentication: who is the user?
-- Authorization: what can this user do?
-- Tenant isolation: which organization's resources can the user access?
-- Resource ownership: who owns a project, source, clip or export?
+| Concern | Implementation |
+|---|---|
+| Configuration | `better-auth.config.ts` — Prisma adapter over the existing `User` table, `basePath: "/api/auth"`, `baseURL: FRONTEND_URL` |
+| HTTP surface | Mounted once in `main.ts`: `app.use("/api/auth", toNodeHandler(auth))`, registered after the v1 body-cap middleware and before Nest's JSON parsers |
+| Session cookie | `better-auth.session_token` (prefix pinned by `advanced.cookiePrefix: "better-auth"`), httpOnly, `Path=/`, `SameSite=Lax`, 7-day expiry, 5-minute cookie cache |
+| Request authentication | `better-auth.guard.ts` — the single global `APP_GUARD`; resolves the session with `auth.api.getSession({ headers })` and sets `req.user = { userId, email }` |
+| Public routes | `public.decorator.ts` — `@Public()` sets `IS_PUBLIC_KEY`; only explicitly marked handlers bypass the guard |
+| Profile / quota | `me.controller.ts` — `GET`/`PATCH /api/me` (Better Auth has no plan, quota or usage concept) |
+| Web cookie contract | `apps/web/src/lib/session-cookie.ts` (`SESSION_COOKIE_NAME`) used by the edge `middleware.ts` and the `/api` proxy |
 
-## 2. Proposed authentication capabilities
+Guard order in `app.module.ts`: `ThrottlerGuard` → `BetterAuthGuard` → `RolesGuard`.
 
-P0:
-- Email/password registration and sign-in.
-- Email verification.
-- Password reset.
-- Session creation, refresh/expiry and sign-out.
-- Session listing/revocation.
-- Google OAuth if credentials and callback domains are available; otherwise P1.
+Authentication is not authorization:
+
+- Authentication: who is the user? — resolved by `BetterAuthGuard`.
+- Authorization: what can this user do? — `RolesGuard` and service-level checks.
+- Tenant isolation / resource ownership: enforced in repository and service queries, never inferred from the cookie.
+
+Never log the session cookie, tokens, passwords or OAuth secrets.
+
+## 2. Capabilities
+
+P0 — delivered:
+- Email/password registration and sign-in (`/api/auth/sign-up/email`, `/api/auth/sign-in/email`), minimum 8 characters.
+- Session creation, expiry and sign-out (`/api/auth/sign-out`), which revokes the session row server-side.
+- Google sign-in through Better Auth's social provider, configured only when `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` are present; started by `POST /api/auth/sign-in/social`.
+- Server-side session validation on every guarded request.
+
+P0 — not yet delivered (open decisions, PRD §16):
+- Email verification and password reset require an email delivery provider.
+- Session listing/revocation UI.
 
 P1:
-- Organization/team support.
-- Invitations.
-- Role-based access.
+- Organization/team support, invitations, role-based access.
 - Passkeys and/or MFA based on security/product priorities.
 - Admin session management.
 
@@ -35,57 +50,45 @@ Do not implement every Better Auth plugin by default. Select only capabilities w
 
 ## 3. Integration architecture
 
-Recommended initial design:
-- Put Better Auth configuration in a shared workspace package (for example `packages/auth`) so Next.js and NestJS use one configuration and one schema.
-- Mount Better Auth's official Next.js handler at `/api/auth/[...all]`, or choose a single backend host after an architecture spike.
-- NestJS authenticates incoming API requests by calling the shared Better Auth server API with the request headers/cookies.
-- Application domain data remains accessed through NestJS services. Better Auth owns its auth tables.
-- Keep the public app/API origin same-site where possible and proxy routes deliberately.
+As built:
 
-The Better Auth NestJS integration package is community-maintained. Prefer the official Better Auth server API from a NestJS guard over introducing a community adapter unless a tested spike demonstrates clear value.
+- Better Auth lives in `apps/api` (not a shared package). Next.js never talks to it directly: the browser calls same-origin `/api/*`, and `apps/web/src/app/api/[...path]/route.ts` proxies to the API.
+- The proxy forwards `set-cookie` with `append()` (never `set()`), because Better Auth issues several cookies per response and `Headers.set()` would silently drop the session cookie.
+- The proxy and the edge middleware require the session cookie before forwarding non-public routes, so a request without a session never reaches the API.
+- `NestJS` authenticates requests in `BetterAuthGuard` by calling `auth.api.getSession` with the raw request headers (converted with `fromNodeHeaders`).
+- Domain data stays behind NestJS services; Better Auth only owns its auth tables (`Session`, `Account`, `Verification`) plus the shared `User` row.
+- The community `@thallesp/nestjs-better-auth` adapter was evaluated and **not** used: it is ESM-only (the API compiles to CommonJS), forces `bodyParser: false`, and installs its own global guard. The official server API from a NestJS guard is the supported shape.
 
-### Next.js route example (illustrative; verify against installed Better Auth version)
-
-```ts
-import { auth } from "@spikeclip/auth";
-import { toNextJsHandler } from "better-auth/next-js";
-
-export const { GET, POST } = toNextJsHandler(auth);
-```
-
-### NestJS guard concept (illustrative)
+### Guard concept (as implemented)
 
 ```ts
-const session = await auth.api.getSession({
-  headers: request.headers,
-});
-
-if (!session) {
-  throw new UnauthorizedException();
-}
+const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
+if (!session?.user) throw new UnauthorizedException();
+request.user = { userId: session.user.id, email: session.user.email };
 ```
 
-Do not copy snippets blindly. Confirm the installed package version, header types, cookie behavior, deployment origin, and adapter schema.
+`req.user` keeps the exact shape the previous passport JWT strategy produced, so downstream routes and services did not change.
 
 ## 4. Database adapter
 
-Use the supported Better Auth database adapter compatible with the repository's Prisma/PostgreSQL versions. The public Better Auth Prisma docs may specify a particular Prisma major version; verify current compatibility before installing or migrating. Do not upgrade Prisma major versions solely to match an example without checking repository compatibility.
-
-Generate/apply Better Auth schema migrations using the supported CLI/adapter workflow. Review generated migrations before applying to production.
+- Adapter: `prismaAdapter(prisma, { provider: "postgresql" })` against the repository's existing Prisma/PostgreSQL stack (Prisma 6.19, PostgreSQL 18).
+- Migration: `apps/api/prisma/migrations/20261214143528_add_better_auth/migration.sql` — additive only: `emailVerified` and `image` columns on `User`, plus `Session`, `Account`, `Verification` tables and their indexes/FKs (`ON DELETE CASCADE`). Existing user IDs, and therefore `Job` / `Project` / `YoutubeConnection` foreign keys, are untouched.
+- Better Auth does **not** hash session tokens; the token is stored and looked up as issued. Tokens are therefore treated as bearer secrets: httpOnly cookie, revoked on sign-out, never logged.
+- Review generated migrations before applying to production.
 
 ## 5. Session and cookie requirements
 
-- Secure cookies in production.
-- HttpOnly cookies.
-- Appropriate SameSite policy.
-- Correct domain/path.
-- HTTPS-only production.
-- Explicit trusted origins.
-- CSRF protections according to Better Auth integration.
-- No token storage in localStorage.
-- Rotate/revoke sessions after sensitive account events.
-- Short and documented session expiry policy.
-- Avoid logging cookies, tokens or OAuth secrets.
+- HttpOnly, `SameSite=Lax`, `Path=/` cookies issued by Better Auth (secure flag follows `baseURL` scheme — HTTPS in production).
+- `baseURL` = `FRONTEND_URL`; `trustedOrigins` from `ALLOWED_ORIGINS`. Better Auth's origin check rejects cookie-bearing state-changing requests from untrusted origins (CSRF).
+- 7-day session lifetime, 24-hour update age, 5-minute cookie cache — aligned with the previous 7-day JWT.
+- No token storage in localStorage: the session exists only as a cookie.
+- Rotate/revoke sessions after sensitive account events (`sign-out` deletes the `Session` row).
+- Never log cookies, tokens or OAuth secrets.
+
+### Testing the boundary
+
+`apps/api/test/session.helper.ts` mints a real `Session` row and returns the `better-auth.session_token` cookie; `auth.e2e-spec.ts` exercises the mounted Better Auth handler end-to-end (sign-up → profile, forged cookie → 401, sign-out → revoked, cross-user profile write rejected). `source-rights.e2e-spec.ts` and `v1.e2e-spec.ts` use the same helper for tenant-isolation assertions. Jest transpiles Better Auth's ESM-only output because Jest 29's CommonJS runtime cannot `require()` ES modules (see `transformIgnorePatterns` in `apps/api/test/jest-e2e.js`).
+
 
 ## 6. Authorization model
 
@@ -110,20 +113,19 @@ Suggested permission matrix:
 
 This is a proposed matrix. Implement server-side permissions and resource-scoped queries. Do not trust role claims supplied by the browser.
 
-## 7. Existing account migration
+## 7. Existing account migration — status and open gaps
 
-Before migration:
-1. Inspect current auth provider, user table, session table, provider account links and cookie strategy.
-2. Map old user IDs to Better Auth user IDs or preserve IDs where safe.
-3. Map Google provider accounts without losing account ownership.
-4. Decide whether users must reauthenticate.
-5. Invalidate old sessions safely.
-6. Add rollback plan.
-7. Test duplicate email and account linking behavior.
-8. Test password migration feasibility; never assume password hashes are compatible.
-9. Communicate reauthentication if required.
+Delivered:
+1. Inspected the legacy auth path (passport JWT cookie `access_token` + Google OAuth strategy) before replacing it.
+2. **User IDs preserved**: Better Auth was merged onto the existing `User` table instead of adopting its default schema, so `Job`, `Project` and `YoutubeConnection` foreign keys keep resolving.
+3. The legacy passport Google OAuth code (`auth.controller.ts`, `jwt.strategy.ts`, `google-auth.guard.ts`, `strategies/`) was deleted only after verifying it was dead: `YoutubeDirectApiService.setTokenProvider()` has no caller, so nothing reachable depended on it.
+4. Old `access_token` cookies are simply ignored now (they fail session lookup → 401); users sign in again.
 
-Never copy passwords or plaintext credentials. If password hash compatibility is uncertain, use a secure reset flow.
+Open gaps (must be closed before they affect users):
+1. **Pre-existing Google users have no `Account` rows**, so their Google identity no longer resolves to a user record. Decide: backfill `Account` rows from the legacy `oauthProvider`/`oauthProviderId` columns, or require those users to set a password / reauthenticate. Test duplicate email and account-linking behavior either way.
+2. **YouTube acquisition tokens**: the legacy token vault write path is gone with the passport flow, so YouTube OAuth must be reintroduced as its own Better Auth-connected flow (tracked as a production gap). Do not silently fall back to unauthenticated acquisition.
+3. Email verification and password reset stay disabled until an email provider is chosen; when enabled, never assume password hashes are compatible — use a secure reset flow, never copy credentials.
+4. Invalidate any surviving legacy sessions once the backfill decision is made, and document the rollback plan.
 
 ## 8. Content rights and acceptable use
 

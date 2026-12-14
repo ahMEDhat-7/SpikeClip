@@ -235,7 +235,9 @@ describe("TEST-PERSIST-ADDITIVE: schema shape", () => {
     );
     // Baseline counts after additive migrations (inverse relations add no
     // columns). ProjectSource went 21 -> 24 with the three intentional
-    // rights-confirmation columns; no existing column was removed or changed.
+    // rights-confirmation columns. User went 17 -> 19 with Better Auth's
+    // `emailVerified` and `image` columns (migration add_better_auth); no
+    // existing column was removed or changed.
     expect(rows).toEqual([
       { t: "Clip", n: 16 },
       { t: "GeneratedClip", n: 17 },
@@ -245,7 +247,7 @@ describe("TEST-PERSIST-ADDITIVE: schema shape", () => {
       { t: "Project", n: 8 },
       { t: "ProjectScene", n: 15 },
       { t: "ProjectSource", n: 24 },
-      { t: "User", n: 17 },
+      { t: "User", n: 19 },
       { t: "YoutubeConnection", n: 10 },
     ]);
   });

@@ -7,6 +7,15 @@ describe("Payments (e2e)", () => {
   let app: INestApplication;
 
   beforeAll(async () => {
+    // The point of the webhook test below is that the route is reachable
+    // WITHOUT authentication; Stripe signature correctness is not under test.
+    // Without a configured secret the controller answers 503 before it ever
+    // looks at the request, which would make the assertion depend on whatever
+    // happens to be in the developer's local .env.
+    if (!process.env.STRIPE_WEBHOOK_SECRET) {
+      process.env.STRIPE_WEBHOOK_SECRET = "whsec_e2e_dummy_secret";
+    }
+
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();

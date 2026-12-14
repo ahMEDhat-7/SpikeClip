@@ -6,11 +6,6 @@
 
 | Method | Path | Handler | File |
 |---|---|---|---|
-| GET | /api/auth/google/callback | AuthController.googleCallback | apps/api/src/infrastructure/auth/auth.controller.ts:112 |
-| GET | /api/auth/google | AuthController.googleAuth | apps/api/src/infrastructure/auth/auth.controller.ts:106 |
-| POST | /api/auth/logout | AuthController.logout | apps/api/src/infrastructure/auth/auth.controller.ts:67 |
-| GET | /api/auth/me | AuthController.getProfile | apps/api/src/infrastructure/auth/auth.controller.ts:76 |
-| PATCH | /api/auth/me | AuthController.updateProfile | apps/api/src/infrastructure/auth/auth.controller.ts:94 |
 | GET | /api/clips/:id/download | ClipsController.download | apps/api/src/presentation/clips/clips.controller.ts:123 |
 | GET | /api/clips/download/:key | ClipsController.downloadFile | apps/api/src/presentation/clips/clips.controller.ts:157 |
 | GET | /api/clips/job/:jobId/progress | ClipsController.clipProgress | apps/api/src/presentation/clips/clips.controller.ts:82 |
@@ -24,6 +19,8 @@
 | GET | /api/jobs/:id | JobsController.findOne | apps/api/src/presentation/jobs/jobs.controller.ts:86 |
 | GET | /api/jobs | JobsController.findAll | apps/api/src/presentation/jobs/jobs.controller.ts:106 |
 | POST | /api/jobs | JobsController.create | apps/api/src/presentation/jobs/jobs.controller.ts:57 |
+| GET | /api/me | MeController.getProfile | apps/api/src/infrastructure/auth/me.controller.ts:30 |
+| PATCH | /api/me | MeController.updateProfile | apps/api/src/infrastructure/auth/me.controller.ts:48 |
 | DELETE | /api/music/:key | MusicController.delete | apps/api/src/presentation/music/music.controller.ts:83 |
 | POST | /api/music/upload | MusicController.upload | apps/api/src/presentation/music/music.controller.ts:48 |
 | POST | /api/payments/checkout | PaymentsController.createCheckoutSession | apps/api/src/presentation/payments/payments.controller.ts:29 |

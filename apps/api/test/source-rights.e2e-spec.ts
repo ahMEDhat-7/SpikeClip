@@ -7,30 +7,22 @@
  */
 import { Test, TestingModule } from "@nestjs/testing";
 import { INestApplication, ValidationPipe } from "@nestjs/common";
-import { createHmac } from "node:crypto";
 import request from "supertest";
 import cookieParser = require("cookie-parser");
+import { toNodeHandler } from "better-auth/node";
 import { AppModule } from "../src/app.module";
 import { PrismaService } from "../src/infrastructure/database/prisma.service";
+import { auth } from "../src/infrastructure/auth/better-auth.config";
+import { createSession, destroySession, type TestSession } from "./session.helper";
 
 const TAG = `rights${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
-
-function mintJwt(sub: string, email: string): string {
-  const secret = process.env.JWT_SECRET;
-  if (secret === undefined || secret === "") throw new Error("JWT_SECRET is required for e2e");
-  const b64 = (o: object): string => Buffer.from(JSON.stringify(o)).toString("base64url");
-  const header = b64({ alg: "HS256", typ: "JWT" });
-  const now = Math.floor(Date.now() / 1000);
-  const payload = b64({ sub, email, iat: now, exp: now + 3600 });
-  const sig = createHmac("sha256", secret).update(`${header}.${payload}`).digest("base64url");
-  return `${header}.${payload}.${sig}`;
-}
 
 interface Tenant {
   readonly userId: string;
   readonly projectId: string;
   readonly sourceId: string;
   readonly cookie: string;
+  readonly session: TestSession;
 }
 
 describe("Source rights confirmation (e2e)", () => {
@@ -45,6 +37,9 @@ describe("Source rights confirmation (e2e)", () => {
     app = moduleFixture.createNestApplication();
     app.setGlobalPrefix("api");
     app.use(cookieParser());
+    // Same auth mount as main.ts: sessions for seeded tenants are issued by the
+    // real Better Auth handler (see test/session.helper.ts).
+    app.use("/api/auth", toNodeHandler(auth));
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
     await app.init();
     await app.listen(0);
@@ -65,6 +60,11 @@ describe("Source rights confirmation (e2e)", () => {
       );
       await prisma.projectSource.deleteMany({ where: { projectId: { in: ids } } });
       await prisma.project.deleteMany({ where: { id: { in: ids } } });
+      await Promise.all(
+        [owner?.session, foreign?.session, pending?.session]
+          .filter((s): s is TestSession => s !== undefined)
+          .map((s) => destroySession(prisma, s)),
+      );
       await prisma.user.deleteMany({ where: { id: { in: users } } });
     }
     await app?.close();
@@ -72,10 +72,8 @@ describe("Source rights confirmation (e2e)", () => {
 
   async function seedTenant(tag: string): Promise<Tenant> {
     const email = `${TAG}-${tag}@example.test`;
-    const user = await prisma.user.create({
-      data: { email, name: `${TAG}-${tag}`, oauthProvider: "google", oauthProviderId: `${TAG}-${tag}` },
-    });
-    const project = await prisma.project.create({ data: { userId: user.id, name: `${TAG}-${tag}` } });
+    const session = await createSession(app, prisma, { email, name: `${TAG}-${tag}` });
+    const project = await prisma.project.create({ data: { userId: session.user.id, name: `${TAG}-${tag}` } });
     const source = await prisma.projectSource.create({
       data: {
         projectId: project.id,
@@ -84,10 +82,11 @@ describe("Source rights confirmation (e2e)", () => {
       },
     });
     return {
-      userId: user.id,
+      userId: session.user.id,
       projectId: project.id,
       sourceId: source.id,
-      cookie: `access_token=${mintJwt(user.id, email)}`,
+      cookie: session.cookie,
+      session,
     };
   }
 
