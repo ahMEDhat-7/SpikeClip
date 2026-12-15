@@ -5,8 +5,8 @@ import { tmpdir } from "os";
 import { GENERATED_CLIP_REPOSITORY, type GeneratedClipRepository } from "../../domain/repositories/generated-clip.repository";
 import { PROJECT_SCENE_REPOSITORY, type ProjectSceneRepository } from "../../domain/repositories/project-scene.repository";
 import { PROJECT_SOURCE_REPOSITORY, type ProjectSourceRepository } from "../../domain/repositories/project-source.repository";
-import { PROJECT_REPOSITORY, type ProjectRepository } from "../../domain/repositories/project.repository";
 import { USER_REPOSITORY, type UserRepository } from "../../domain/repositories/user.repository";
+import { ProjectAccessService } from "../../application/services/project-access.service";
 import { STORAGE_SERVICE, type StorageService } from "../../infrastructure/storage/storage.interface";
 import { YtdlpService } from "../../infrastructure/external/ytdlp.service";
 import { UNLIMITED, MimeTypes } from "@spikeclip/shared";
@@ -28,26 +28,26 @@ export class ClipService {
     @Inject(GENERATED_CLIP_REPOSITORY) private readonly clipRepo: GeneratedClipRepository,
     @Inject(PROJECT_SCENE_REPOSITORY) private readonly sceneRepo: ProjectSceneRepository,
     @Inject(PROJECT_SOURCE_REPOSITORY) private readonly sourceRepo: ProjectSourceRepository,
-    @Inject(PROJECT_REPOSITORY) private readonly projectRepo: ProjectRepository,
     @Inject(USER_REPOSITORY) private readonly userRepo: UserRepository,
+    private readonly access: ProjectAccessService,
     @Inject(STORAGE_SERVICE) private readonly storage: StorageService,
     private readonly ytdlpService: YtdlpService,
   ) {}
 
   async list(userId: string, projectId: string) {
-    await this.ensureOwnership(userId, projectId);
+    await this.access.requireView(projectId, userId);
     const clips = await this.clipRepo.findByProjectId(projectId);
     return clips.map((c) => c.toRaw());
   }
 
   async listByScene(userId: string, projectId: string, sceneId: string) {
-    await this.ensureOwnership(userId, projectId);
+    await this.access.requireView(projectId, userId);
     const clips = await this.clipRepo.findBySceneId(sceneId);
     return clips.map((c) => c.toRaw());
   }
 
   async get(userId: string, projectId: string, clipId: string) {
-    await this.ensureOwnership(userId, projectId);
+    await this.access.requireView(projectId, userId);
     const clip = await this.clipRepo.findById(clipId);
     if (!clip || clip.projectId !== projectId) {
       throw new NotFoundException("Clip not found");
@@ -56,7 +56,7 @@ export class ClipService {
   }
 
   async remove(userId: string, projectId: string, clipId: string) {
-    await this.ensureOwnership(userId, projectId);
+    await this.access.requireEdit(projectId, userId);
     return this.clipRepo.delete(clipId);
   }
 
@@ -69,7 +69,7 @@ export class ClipService {
     projectId: string,
     body: { sourceId: string; startTime: number; endTime: number },
   ): Promise<{ url: string }> {
-    await this.ensureOwnership(userId, projectId);
+    await this.access.requireEdit(projectId, userId);
 
     const source = await this.sourceRepo.findById(body.sourceId);
     if (!source || source.projectId !== projectId) {
@@ -118,7 +118,7 @@ export class ClipService {
     file: MulterFile,
     body: { startTime?: string; endTime?: string; platform?: string; duration?: string; peakIntensity?: string },
   ): Promise<{ clipId: string; status: string }> {
-    await this.ensureOwnership(userId, projectId);
+    await this.access.requireEdit(projectId, userId);
 
     if (!file) {
       throw new BadRequestException("No file provided");
@@ -159,11 +159,5 @@ export class ClipService {
 
     return { clipId: clip.id, status: "completed" };
   }
-
-  private async ensureOwnership(userId: string, projectId: string) {
-    const project = await this.projectRepo.findById(projectId);
-    if (!project || project.userId !== userId) {
-      throw new NotFoundException("Project not found");
-    }
-  }
 }
+

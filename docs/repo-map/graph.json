@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-15T12:28:57.412Z",
-  "commit": "6596fb5a09136feb21e87d6e2a9a80494f18fcbe",
+  "generatedAt": "2026-12-15T14:36:43.433Z",
+  "commit": "9d70ce76ef5ae2cb5dfc584857a556d66d21f539",
   "generator": "scripts/repo-map.ts",
   "notes": [
     "module-level import edges aggregated from dependency-cruiser file-level output",
@@ -10,10 +10,17 @@
   ],
   "nodes": [
     {
+      "id": "file:apps/api/src/__zod-probe.ts",
+      "kind": "file",
+      "path": "apps/api/src/__zod-probe.ts",
+      "loc": 14,
+      "mod": "module:api/app-shell"
+    },
+    {
       "id": "file:apps/api/src/app.module.ts",
       "kind": "file",
       "path": "apps/api/src/app.module.ts",
-      "loc": 77,
+      "loc": 79,
       "mod": "module:api/app-shell"
     },
     {
@@ -38,6 +45,13 @@
       "mod": "module:api/application"
     },
     {
+      "id": "file:apps/api/src/application/dto/zod-input.ts",
+      "kind": "file",
+      "path": "apps/api/src/application/dto/zod-input.ts",
+      "loc": 21,
+      "mod": "module:api/application"
+    },
+    {
       "id": "file:apps/api/src/application/mappers/clip.mapper.ts",
       "kind": "file",
       "path": "apps/api/src/application/mappers/clip.mapper.ts",
@@ -55,7 +69,14 @@
       "id": "file:apps/api/src/application/services/__tests__/export-package.service.spec.ts",
       "kind": "file",
       "path": "apps/api/src/application/services/__tests__/export-package.service.spec.ts",
-      "loc": 284,
+      "loc": 299,
+      "mod": "module:api/application"
+    },
+    {
+      "id": "file:apps/api/src/application/services/__tests__/organization.service.spec.ts",
+      "kind": "file",
+      "path": "apps/api/src/application/services/__tests__/organization.service.spec.ts",
+      "loc": 496,
       "mod": "module:api/application"
     },
     {
@@ -73,10 +94,17 @@
       "mod": "module:api/application"
     },
     {
+      "id": "file:apps/api/src/application/services/access.module.ts",
+      "kind": "file",
+      "path": "apps/api/src/application/services/access.module.ts",
+      "loc": 25,
+      "mod": "module:api/application"
+    },
+    {
       "id": "file:apps/api/src/application/services/export-package.service.ts",
       "kind": "file",
       "path": "apps/api/src/application/services/export-package.service.ts",
-      "loc": 136,
+      "loc": 138,
       "mod": "module:api/application"
     },
     {
@@ -94,6 +122,13 @@
       "mod": "module:api/application"
     },
     {
+      "id": "file:apps/api/src/application/services/organization.service.ts",
+      "kind": "file",
+      "path": "apps/api/src/application/services/organization.service.ts",
+      "loc": 393,
+      "mod": "module:api/application"
+    },
+    {
       "id": "file:apps/api/src/application/services/pattern-preset.module.ts",
       "kind": "file",
       "path": "apps/api/src/application/services/pattern-preset.module.ts",
@@ -108,17 +143,24 @@
       "mod": "module:api/application"
     },
     {
+      "id": "file:apps/api/src/application/services/project-access.service.ts",
+      "kind": "file",
+      "path": "apps/api/src/application/services/project-access.service.ts",
+      "loc": 120,
+      "mod": "module:api/application"
+    },
+    {
       "id": "file:apps/api/src/application/services/project-export.module.ts",
       "kind": "file",
       "path": "apps/api/src/application/services/project-export.module.ts",
-      "loc": 28,
+      "loc": 29,
       "mod": "module:api/application"
     },
     {
       "id": "file:apps/api/src/application/services/project-export.service.ts",
       "kind": "file",
       "path": "apps/api/src/application/services/project-export.service.ts",
-      "loc": 102,
+      "loc": 101,
       "mod": "module:api/application"
     },
     {
@@ -206,6 +248,13 @@
       "mod": "module:api/domain"
     },
     {
+      "id": "file:apps/api/src/domain/entities/organization.entity.ts",
+      "kind": "file",
+      "path": "apps/api/src/domain/entities/organization.entity.ts",
+      "loc": 123,
+      "mod": "module:api/domain"
+    },
+    {
       "id": "file:apps/api/src/domain/entities/project-scene.entity.ts",
       "kind": "file",
       "path": "apps/api/src/domain/entities/project-scene.entity.ts",
@@ -223,7 +272,7 @@
       "id": "file:apps/api/src/domain/entities/project.entity.ts",
       "kind": "file",
       "path": "apps/api/src/domain/entities/project.entity.ts",
-      "loc": 32,
+      "loc": 35,
       "mod": "module:api/domain"
     },
     {
@@ -318,6 +367,20 @@
       "mod": "module:api/domain"
     },
     {
+      "id": "file:apps/api/src/domain/repositories/organization-invitation.repository.ts",
+      "kind": "file",
+      "path": "apps/api/src/domain/repositories/organization-invitation.repository.ts",
+      "loc": 24,
+      "mod": "module:api/domain"
+    },
+    {
+      "id": "file:apps/api/src/domain/repositories/organization.repository.ts",
+      "kind": "file",
+      "path": "apps/api/src/domain/repositories/organization.repository.ts",
+      "loc": 31,
+      "mod": "module:api/domain"
+    },
+    {
       "id": "file:apps/api/src/domain/repositories/project-scene.repository.ts",
       "kind": "file",
       "path": "apps/api/src/domain/repositories/project-scene.repository.ts",
@@ -335,7 +398,7 @@
       "id": "file:apps/api/src/domain/repositories/project.repository.ts",
       "kind": "file",
       "path": "apps/api/src/domain/repositories/project.repository.ts",
-      "loc": 12,
+      "loc": 26,
       "mod": "module:api/domain"
     },
     {
@@ -524,7 +587,7 @@
       "id": "file:apps/api/src/infrastructure/database/edit-document/__tests__/edit-document-persistence.spec.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/database/edit-document/__tests__/edit-document-persistence.spec.ts",
-      "loc": 592,
+      "loc": 593,
       "mod": "module:api/infra/database"
     },
     {
@@ -640,6 +703,20 @@
       "mod": "module:api/infra/database"
     },
     {
+      "id": "file:apps/api/src/infrastructure/database/repositories/prisma-organization-invitation.repository.ts",
+      "kind": "file",
+      "path": "apps/api/src/infrastructure/database/repositories/prisma-organization-invitation.repository.ts",
+      "loc": 65,
+      "mod": "module:api/infra/database"
+    },
+    {
+      "id": "file:apps/api/src/infrastructure/database/repositories/prisma-organization.repository.ts",
+      "kind": "file",
+      "path": "apps/api/src/infrastructure/database/repositories/prisma-organization.repository.ts",
+      "loc": 113,
+      "mod": "module:api/infra/database"
+    },
+    {
       "id": "file:apps/api/src/infrastructure/database/repositories/prisma-project-scene.repository.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/database/repositories/prisma-project-scene.repository.ts",
@@ -657,7 +734,7 @@
       "id": "file:apps/api/src/infrastructure/database/repositories/prisma-project.repository.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/database/repositories/prisma-project.repository.ts",
-      "loc": 44,
+      "loc": 70,
       "mod": "module:api/infra/database"
     },
     {
@@ -1196,7 +1273,7 @@
       "id": "file:apps/api/src/presentation/exports/exports.module.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/exports/exports.module.ts",
-      "loc": 40,
+      "loc": 41,
       "mod": "module:api/presentation/exports"
     },
     {
@@ -1242,6 +1319,27 @@
       "mod": "module:api/presentation/music"
     },
     {
+      "id": "file:apps/api/src/presentation/organizations/invitations.controller.ts",
+      "kind": "file",
+      "path": "apps/api/src/presentation/organizations/invitations.controller.ts",
+      "loc": 64,
+      "mod": "module:api/presentation/organizations"
+    },
+    {
+      "id": "file:apps/api/src/presentation/organizations/organizations.controller.ts",
+      "kind": "file",
+      "path": "apps/api/src/presentation/organizations/organizations.controller.ts",
+      "loc": 128,
+      "mod": "module:api/presentation/organizations"
+    },
+    {
+      "id": "file:apps/api/src/presentation/organizations/organizations.module.ts",
+      "kind": "file",
+      "path": "apps/api/src/presentation/organizations/organizations.module.ts",
+      "loc": 33,
+      "mod": "module:api/presentation/organizations"
+    },
+    {
       "id": "file:apps/api/src/presentation/payments/dto/checkout-session.dto.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/payments/dto/checkout-session.dto.ts",
@@ -1273,14 +1371,14 @@
       "id": "file:apps/api/src/presentation/projects/__tests__/content-map.service.spec.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/projects/__tests__/content-map.service.spec.ts",
-      "loc": 179,
+      "loc": 188,
       "mod": "module:api/presentation/projects"
     },
     {
       "id": "file:apps/api/src/presentation/projects/__tests__/scene.service.spec.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/projects/__tests__/scene.service.spec.ts",
-      "loc": 142,
+      "loc": 166,
       "mod": "module:api/presentation/projects"
     },
     {
@@ -1294,7 +1392,7 @@
       "id": "file:apps/api/src/presentation/projects/clip.service.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/projects/clip.service.ts",
-      "loc": 170,
+      "loc": 164,
       "mod": "module:api/presentation/projects"
     },
     {
@@ -1308,28 +1406,28 @@
       "id": "file:apps/api/src/presentation/projects/content-map.service.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/projects/content-map.service.ts",
-      "loc": 91,
+      "loc": 102,
       "mod": "module:api/presentation/projects"
     },
     {
       "id": "file:apps/api/src/presentation/projects/project.controller.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/projects/project.controller.ts",
-      "loc": 65,
+      "loc": 70,
       "mod": "module:api/presentation/projects"
     },
     {
       "id": "file:apps/api/src/presentation/projects/project.service.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/projects/project.service.ts",
-      "loc": 69,
+      "loc": 77,
       "mod": "module:api/presentation/projects"
     },
     {
       "id": "file:apps/api/src/presentation/projects/projects.module.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/projects/projects.module.ts",
-      "loc": 46,
+      "loc": 55,
       "mod": "module:api/presentation/projects"
     },
     {
@@ -1343,7 +1441,7 @@
       "id": "file:apps/api/src/presentation/projects/scene.service.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/projects/scene.service.ts",
-      "loc": 78,
+      "loc": 72,
       "mod": "module:api/presentation/projects"
     },
     {
@@ -1357,7 +1455,7 @@
       "id": "file:apps/api/src/presentation/projects/source.service.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/projects/source.service.ts",
-      "loc": 120,
+      "loc": 114,
       "mod": "module:api/presentation/projects"
     },
     {
@@ -1732,6 +1830,13 @@
       "mod": "module:web/app"
     },
     {
+      "id": "file:apps/web/src/app/invite/[token]/page.tsx",
+      "kind": "file",
+      "path": "apps/web/src/app/invite/[token]/page.tsx",
+      "loc": 213,
+      "mod": "module:web/app"
+    },
+    {
       "id": "file:apps/web/src/app/layout.tsx",
       "kind": "file",
       "path": "apps/web/src/app/layout.tsx",
@@ -1764,6 +1869,20 @@
       "kind": "file",
       "path": "apps/web/src/app/not-found.tsx",
       "loc": 26,
+      "mod": "module:web/app"
+    },
+    {
+      "id": "file:apps/web/src/app/organizations/[id]/page.tsx",
+      "kind": "file",
+      "path": "apps/web/src/app/organizations/[id]/page.tsx",
+      "loc": 534,
+      "mod": "module:web/app"
+    },
+    {
+      "id": "file:apps/web/src/app/organizations/page.tsx",
+      "kind": "file",
+      "path": "apps/web/src/app/organizations/page.tsx",
+      "loc": 185,
       "mod": "module:web/app"
     },
     {
@@ -2131,6 +2250,13 @@
       "mod": "module:web/lib"
     },
     {
+      "id": "file:apps/web/src/lib/organizations.ts",
+      "kind": "file",
+      "path": "apps/web/src/lib/organizations.ts",
+      "loc": 209,
+      "mod": "module:web/lib"
+    },
+    {
       "id": "file:apps/web/src/lib/physics/spring.ts",
       "kind": "file",
       "path": "apps/web/src/lib/physics/spring.ts",
@@ -2330,7 +2456,7 @@
       "id": "file:apps/web/src/presentation/components/layout/Header.tsx",
       "kind": "file",
       "path": "apps/web/src/presentation/components/layout/Header.tsx",
-      "loc": 423,
+      "loc": 441,
       "mod": "module:web/presentation"
     },
     {
@@ -2939,8 +3065,29 @@
       "id": "file:packages/shared/src/index.ts",
       "kind": "file",
       "path": "packages/shared/src/index.ts",
-      "loc": 16,
+      "loc": 17,
       "mod": "module:shared/core"
+    },
+    {
+      "id": "file:packages/shared/src/organization/__tests__/roles.test.ts",
+      "kind": "file",
+      "path": "packages/shared/src/organization/__tests__/roles.test.ts",
+      "loc": 137,
+      "mod": "module:shared/organization"
+    },
+    {
+      "id": "file:packages/shared/src/organization/index.ts",
+      "kind": "file",
+      "path": "packages/shared/src/organization/index.ts",
+      "loc": 2,
+      "mod": "module:shared/organization"
+    },
+    {
+      "id": "file:packages/shared/src/organization/roles.ts",
+      "kind": "file",
+      "path": "packages/shared/src/organization/roles.ts",
+      "loc": 125,
+      "mod": "module:shared/organization"
     },
     {
       "id": "file:packages/shared/src/studio-actions.ts",
@@ -3033,6 +3180,10 @@
       "kind": "module"
     },
     {
+      "id": "module:api/presentation/organizations",
+      "kind": "module"
+    },
+    {
       "id": "module:api/presentation/payments",
       "kind": "module"
     },
@@ -3070,6 +3221,10 @@
     },
     {
       "id": "module:shared/export",
+      "kind": "module"
+    },
+    {
+      "id": "module:shared/organization",
       "kind": "module"
     },
     {
@@ -3160,6 +3315,30 @@
       "path": "apps/api/src/presentation/music/music.controller.ts"
     },
     {
+      "id": "route:DELETE /api/organizations/:organizationId",
+      "kind": "route",
+      "method": "DELETE",
+      "subpath": "/api/organizations/:organizationId",
+      "handler": "OrganizationsController.remove",
+      "path": "apps/api/src/presentation/organizations/organizations.controller.ts"
+    },
+    {
+      "id": "route:DELETE /api/organizations/:organizationId/members/:userId",
+      "kind": "route",
+      "method": "DELETE",
+      "subpath": "/api/organizations/:organizationId/members/:userId",
+      "handler": "OrganizationsController.removeMember",
+      "path": "apps/api/src/presentation/organizations/organizations.controller.ts"
+    },
+    {
+      "id": "route:DELETE /api/organizations/:organizationId/members/invitations/:invitationId",
+      "kind": "route",
+      "method": "DELETE",
+      "subpath": "/api/organizations/:organizationId/members/invitations/:invitationId",
+      "handler": "OrganizationsController.revokeInvitation",
+      "path": "apps/api/src/presentation/organizations/organizations.controller.ts"
+    },
+    {
       "id": "route:DELETE /api/projects/:projectId",
       "kind": "route",
       "method": "DELETE",
@@ -3247,6 +3426,14 @@
       "path": "apps/api/src/health/health.controller.ts"
     },
     {
+      "id": "route:GET /api/invitations/:token",
+      "kind": "route",
+      "method": "GET",
+      "subpath": "/api/invitations/:token",
+      "handler": "InvitationsController.resolve",
+      "path": "apps/api/src/presentation/organizations/invitations.controller.ts"
+    },
+    {
       "id": "route:GET /api/jobs",
       "kind": "route",
       "method": "GET",
@@ -3285,6 +3472,30 @@
       "subpath": "/api/me",
       "handler": "MeController.getProfile",
       "path": "apps/api/src/infrastructure/auth/me.controller.ts"
+    },
+    {
+      "id": "route:GET /api/organizations",
+      "kind": "route",
+      "method": "GET",
+      "subpath": "/api/organizations",
+      "handler": "OrganizationsController.list",
+      "path": "apps/api/src/presentation/organizations/organizations.controller.ts"
+    },
+    {
+      "id": "route:GET /api/organizations/:organizationId",
+      "kind": "route",
+      "method": "GET",
+      "subpath": "/api/organizations/:organizationId",
+      "handler": "OrganizationsController.get",
+      "path": "apps/api/src/presentation/organizations/organizations.controller.ts"
+    },
+    {
+      "id": "route:GET /api/organizations/:organizationId/members/invitations",
+      "kind": "route",
+      "method": "GET",
+      "subpath": "/api/organizations/:organizationId/members/invitations",
+      "handler": "OrganizationsController.listInvitations",
+      "path": "apps/api/src/presentation/organizations/organizations.controller.ts"
     },
     {
       "id": "route:GET /api/projects",
@@ -3524,11 +3735,32 @@
       "path": "apps/web/src/app/features/page.tsx"
     },
     {
+      "id": "route:page /invite/:token",
+      "kind": "route",
+      "method": "PAGE",
+      "subpath": "/invite/:token",
+      "path": "apps/web/src/app/invite/[token]/page.tsx"
+    },
+    {
       "id": "route:page /login",
       "kind": "route",
       "method": "PAGE",
       "subpath": "/login",
       "path": "apps/web/src/app/login/page.tsx"
+    },
+    {
+      "id": "route:page /organizations",
+      "kind": "route",
+      "method": "PAGE",
+      "subpath": "/organizations",
+      "path": "apps/web/src/app/organizations/page.tsx"
+    },
+    {
+      "id": "route:page /organizations/:id",
+      "kind": "route",
+      "method": "PAGE",
+      "subpath": "/organizations/:id",
+      "path": "apps/web/src/app/organizations/[id]/page.tsx"
     },
     {
       "id": "route:page /pricing",
@@ -3602,6 +3834,22 @@
       "path": "apps/api/src/infrastructure/auth/me.controller.ts"
     },
     {
+      "id": "route:PATCH /api/organizations/:organizationId",
+      "kind": "route",
+      "method": "PATCH",
+      "subpath": "/api/organizations/:organizationId",
+      "handler": "OrganizationsController.update",
+      "path": "apps/api/src/presentation/organizations/organizations.controller.ts"
+    },
+    {
+      "id": "route:PATCH /api/organizations/:organizationId/members/:userId",
+      "kind": "route",
+      "method": "PATCH",
+      "subpath": "/api/organizations/:organizationId/members/:userId",
+      "handler": "OrganizationsController.changeMemberRole",
+      "path": "apps/api/src/presentation/organizations/organizations.controller.ts"
+    },
+    {
       "id": "route:PATCH /api/studio/:jobId/actions",
       "kind": "route",
       "method": "PATCH",
@@ -3623,6 +3871,22 @@
       "method": "POST",
       "subpath": "/api/:...path",
       "path": "apps/web/src/app/api/[...path]/route.ts"
+    },
+    {
+      "id": "route:POST /api/invitations/:token/accept",
+      "kind": "route",
+      "method": "POST",
+      "subpath": "/api/invitations/:token/accept",
+      "handler": "InvitationsController.accept",
+      "path": "apps/api/src/presentation/organizations/invitations.controller.ts"
+    },
+    {
+      "id": "route:POST /api/invitations/:token/reject",
+      "kind": "route",
+      "method": "POST",
+      "subpath": "/api/invitations/:token/reject",
+      "handler": "InvitationsController.reject",
+      "path": "apps/api/src/presentation/organizations/invitations.controller.ts"
     },
     {
       "id": "route:POST /api/jobs",
@@ -3655,6 +3919,22 @@
       "subpath": "/api/music/upload",
       "handler": "MusicController.upload",
       "path": "apps/api/src/presentation/music/music.controller.ts"
+    },
+    {
+      "id": "route:POST /api/organizations",
+      "kind": "route",
+      "method": "POST",
+      "subpath": "/api/organizations",
+      "handler": "OrganizationsController.create",
+      "path": "apps/api/src/presentation/organizations/organizations.controller.ts"
+    },
+    {
+      "id": "route:POST /api/organizations/:organizationId/members/invitations",
+      "kind": "route",
+      "method": "POST",
+      "subpath": "/api/organizations/:organizationId/members/invitations",
+      "handler": "OrganizationsController.invite",
+      "path": "apps/api/src/presentation/organizations/organizations.controller.ts"
     },
     {
       "id": "route:POST /api/payments/checkout",
@@ -3914,6 +4194,21 @@
       "store": "postgres"
     },
     {
+      "id": "table:postgres.Organization",
+      "kind": "table",
+      "store": "postgres"
+    },
+    {
+      "id": "table:postgres.OrganizationInvitation",
+      "kind": "table",
+      "store": "postgres"
+    },
+    {
+      "id": "table:postgres.OrganizationMember",
+      "kind": "table",
+      "store": "postgres"
+    },
+    {
       "id": "table:postgres.PatternPreset",
       "kind": "table",
       "store": "postgres"
@@ -3966,6 +4261,11 @@
   ],
   "edges": [
     {
+      "from": "file:apps/api/src/__zod-probe.ts",
+      "to": "module:api/app-shell",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:apps/api/src/app.module.ts",
       "to": "module:api/app-shell",
       "type": "belongs-to"
@@ -3986,6 +4286,11 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:apps/api/src/application/dto/zod-input.ts",
+      "to": "module:api/application",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:apps/api/src/application/mappers/clip.mapper.ts",
       "to": "module:api/application",
       "type": "belongs-to"
@@ -4001,12 +4306,22 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:apps/api/src/application/services/__tests__/organization.service.spec.ts",
+      "to": "module:api/application",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:apps/api/src/application/services/__tests__/scene-generation.service.spec.ts",
       "to": "module:api/application",
       "type": "belongs-to"
     },
     {
       "from": "file:apps/api/src/application/services/__tests__/semantic-moments.service.spec.ts",
+      "to": "module:api/application",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/application/services/access.module.ts",
       "to": "module:api/application",
       "type": "belongs-to"
     },
@@ -4026,6 +4341,11 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:apps/api/src/application/services/organization.service.ts",
+      "to": "module:api/application",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:apps/api/src/application/services/pattern-preset.module.ts",
       "to": "module:api/application",
       "type": "belongs-to"
@@ -4039,6 +4359,11 @@
       "from": "file:apps/api/src/application/services/pattern-preset.service.ts",
       "to": "table:postgres.PatternPreset",
       "type": "reads-writes"
+    },
+    {
+      "from": "file:apps/api/src/application/services/project-access.service.ts",
+      "to": "module:api/application",
+      "type": "belongs-to"
     },
     {
       "from": "file:apps/api/src/application/services/project-export.module.ts",
@@ -4107,6 +4432,11 @@
     },
     {
       "from": "file:apps/api/src/domain/entities/job.entity.ts",
+      "to": "module:api/domain",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/domain/entities/organization.entity.ts",
       "to": "module:api/domain",
       "type": "belongs-to"
     },
@@ -4187,6 +4517,16 @@
     },
     {
       "from": "file:apps/api/src/domain/repositories/job.repository.ts",
+      "to": "module:api/domain",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/domain/repositories/organization-invitation.repository.ts",
+      "to": "module:api/domain",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/domain/repositories/organization.repository.ts",
       "to": "module:api/domain",
       "type": "belongs-to"
     },
@@ -4508,6 +4848,31 @@
     {
       "from": "file:apps/api/src/infrastructure/database/repositories/prisma-job.repository.ts",
       "to": "table:postgres.Job",
+      "type": "reads-writes"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/database/repositories/prisma-organization-invitation.repository.ts",
+      "to": "module:api/infra/database",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/database/repositories/prisma-organization-invitation.repository.ts",
+      "to": "table:postgres.OrganizationInvitation",
+      "type": "reads-writes"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/database/repositories/prisma-organization.repository.ts",
+      "to": "module:api/infra/database",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/database/repositories/prisma-organization.repository.ts",
+      "to": "table:postgres.Organization",
+      "type": "reads-writes"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/database/repositories/prisma-organization.repository.ts",
+      "to": "table:postgres.OrganizationMember",
       "type": "reads-writes"
     },
     {
@@ -5061,6 +5426,21 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:apps/api/src/presentation/organizations/invitations.controller.ts",
+      "to": "module:api/presentation/organizations",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/presentation/organizations/organizations.controller.ts",
+      "to": "module:api/presentation/organizations",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/presentation/organizations/organizations.module.ts",
+      "to": "module:api/presentation/organizations",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:apps/api/src/presentation/payments/dto/checkout-session.dto.ts",
       "to": "module:api/presentation/payments",
       "type": "belongs-to"
@@ -5441,6 +5821,11 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:apps/web/src/app/invite/[token]/page.tsx",
+      "to": "module:web/app",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:apps/web/src/app/layout.tsx",
       "to": "module:web/app",
       "type": "belongs-to"
@@ -5462,6 +5847,16 @@
     },
     {
       "from": "file:apps/web/src/app/not-found.tsx",
+      "to": "module:web/app",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/web/src/app/organizations/[id]/page.tsx",
+      "to": "module:web/app",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/web/src/app/organizations/page.tsx",
       "to": "module:web/app",
       "type": "belongs-to"
     },
@@ -5722,6 +6117,11 @@
     },
     {
       "from": "file:apps/web/src/lib/hooks/use-media-query.ts",
+      "to": "module:web/lib",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/web/src/lib/organizations.ts",
       "to": "module:web/lib",
       "type": "belongs-to"
     },
@@ -6306,6 +6706,21 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:packages/shared/src/organization/__tests__/roles.test.ts",
+      "to": "module:shared/organization",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:packages/shared/src/organization/index.ts",
+      "to": "module:shared/organization",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:packages/shared/src/organization/roles.ts",
+      "to": "module:shared/organization",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:packages/shared/src/studio-actions.ts",
       "to": "module:shared/core",
       "type": "belongs-to"
@@ -6314,6 +6729,11 @@
       "from": "file:packages/shared/src/types.ts",
       "to": "module:shared/core",
       "type": "belongs-to"
+    },
+    {
+      "from": "module:api/app-shell",
+      "to": "module:api/application",
+      "type": "imports"
     },
     {
       "from": "module:api/app-shell",
@@ -6388,6 +6808,11 @@
     {
       "from": "module:api/app-shell",
       "to": "module:api/presentation/music",
+      "type": "imports"
+    },
+    {
+      "from": "module:api/app-shell",
+      "to": "module:api/presentation/organizations",
       "type": "imports"
     },
     {
@@ -6641,6 +7066,21 @@
       "type": "imports"
     },
     {
+      "from": "module:api/presentation/organizations",
+      "to": "module:api/application",
+      "type": "imports"
+    },
+    {
+      "from": "module:api/presentation/organizations",
+      "to": "module:api/domain",
+      "type": "imports"
+    },
+    {
+      "from": "module:api/presentation/organizations",
+      "to": "module:api/infra/database",
+      "type": "imports"
+    },
+    {
       "from": "module:api/presentation/payments",
       "to": "module:api/domain",
       "type": "imports"
@@ -6776,6 +7216,11 @@
       "type": "imports"
     },
     {
+      "from": "module:shared/core",
+      "to": "module:shared/organization",
+      "type": "imports"
+    },
+    {
       "from": "module:shared/edit-document",
       "to": "module:shared/core",
       "type": "imports"
@@ -6798,6 +7243,21 @@
     {
       "from": "route:DELETE /api/music/:key",
       "to": "file:apps/api/src/presentation/music/music.controller.ts",
+      "type": "handled-by"
+    },
+    {
+      "from": "route:DELETE /api/organizations/:organizationId/members/:userId",
+      "to": "file:apps/api/src/presentation/organizations/organizations.controller.ts",
+      "type": "handled-by"
+    },
+    {
+      "from": "route:DELETE /api/organizations/:organizationId/members/invitations/:invitationId",
+      "to": "file:apps/api/src/presentation/organizations/organizations.controller.ts",
+      "type": "handled-by"
+    },
+    {
+      "from": "route:DELETE /api/organizations/:organizationId",
+      "to": "file:apps/api/src/presentation/organizations/organizations.controller.ts",
       "type": "handled-by"
     },
     {
@@ -6856,6 +7316,11 @@
       "type": "handled-by"
     },
     {
+      "from": "route:GET /api/invitations/:token",
+      "to": "file:apps/api/src/presentation/organizations/invitations.controller.ts",
+      "type": "handled-by"
+    },
+    {
       "from": "route:GET /api/jobs/:id/clips",
       "to": "file:apps/api/src/presentation/jobs/jobs.controller.ts",
       "type": "handled-by"
@@ -6878,6 +7343,21 @@
     {
       "from": "route:GET /api/me",
       "to": "file:apps/api/src/infrastructure/auth/me.controller.ts",
+      "type": "handled-by"
+    },
+    {
+      "from": "route:GET /api/organizations/:organizationId/members/invitations",
+      "to": "file:apps/api/src/presentation/organizations/organizations.controller.ts",
+      "type": "handled-by"
+    },
+    {
+      "from": "route:GET /api/organizations/:organizationId",
+      "to": "file:apps/api/src/presentation/organizations/organizations.controller.ts",
+      "type": "handled-by"
+    },
+    {
+      "from": "route:GET /api/organizations",
+      "to": "file:apps/api/src/presentation/organizations/organizations.controller.ts",
       "type": "handled-by"
     },
     {
@@ -7031,8 +7511,23 @@
       "type": "handled-by"
     },
     {
+      "from": "route:page /invite/:token",
+      "to": "file:apps/web/src/app/invite/[token]/page.tsx",
+      "type": "handled-by"
+    },
+    {
       "from": "route:page /login",
       "to": "file:apps/web/src/app/login/page.tsx",
+      "type": "handled-by"
+    },
+    {
+      "from": "route:page /organizations/:id",
+      "to": "file:apps/web/src/app/organizations/[id]/page.tsx",
+      "type": "handled-by"
+    },
+    {
+      "from": "route:page /organizations",
+      "to": "file:apps/web/src/app/organizations/page.tsx",
       "type": "handled-by"
     },
     {
@@ -7086,6 +7581,16 @@
       "type": "handled-by"
     },
     {
+      "from": "route:PATCH /api/organizations/:organizationId/members/:userId",
+      "to": "file:apps/api/src/presentation/organizations/organizations.controller.ts",
+      "type": "handled-by"
+    },
+    {
+      "from": "route:PATCH /api/organizations/:organizationId",
+      "to": "file:apps/api/src/presentation/organizations/organizations.controller.ts",
+      "type": "handled-by"
+    },
+    {
       "from": "route:PATCH /api/studio/:jobId/actions",
       "to": "file:apps/api/src/presentation/studio/studio.controller.ts",
       "type": "handled-by"
@@ -7098,6 +7603,16 @@
     {
       "from": "route:POST /api/:...path",
       "to": "file:apps/web/src/app/api/[...path]/route.ts",
+      "type": "handled-by"
+    },
+    {
+      "from": "route:POST /api/invitations/:token/accept",
+      "to": "file:apps/api/src/presentation/organizations/invitations.controller.ts",
+      "type": "handled-by"
+    },
+    {
+      "from": "route:POST /api/invitations/:token/reject",
+      "to": "file:apps/api/src/presentation/organizations/invitations.controller.ts",
       "type": "handled-by"
     },
     {
@@ -7118,6 +7633,16 @@
     {
       "from": "route:POST /api/music/upload",
       "to": "file:apps/api/src/presentation/music/music.controller.ts",
+      "type": "handled-by"
+    },
+    {
+      "from": "route:POST /api/organizations/:organizationId/members/invitations",
+      "to": "file:apps/api/src/presentation/organizations/organizations.controller.ts",
+      "type": "handled-by"
+    },
+    {
+      "from": "route:POST /api/organizations",
+      "to": "file:apps/api/src/presentation/organizations/organizations.controller.ts",
       "type": "handled-by"
     },
     {

@@ -1,8 +1,8 @@
 import { Injectable, Inject, Logger, NotFoundException } from "@nestjs/common";
 import { PROJECT_SCENE_REPOSITORY, type ProjectSceneRepository } from "../../domain/repositories/project-scene.repository";
 import { PROJECT_SOURCE_REPOSITORY, type ProjectSourceRepository } from "../../domain/repositories/project-source.repository";
-import { PROJECT_REPOSITORY, type ProjectRepository } from "../../domain/repositories/project.repository";
 import { QUEUE_SERVICE, type QueueService } from "../../domain/services/queue";
+import { ProjectAccessService } from "../../application/services/project-access.service";
 
 @Injectable()
 export class SceneService {
@@ -11,24 +11,24 @@ export class SceneService {
   constructor(
     @Inject(PROJECT_SCENE_REPOSITORY) private readonly sceneRepo: ProjectSceneRepository,
     @Inject(PROJECT_SOURCE_REPOSITORY) private readonly sourceRepo: ProjectSourceRepository,
-    @Inject(PROJECT_REPOSITORY) private readonly projectRepo: ProjectRepository,
     @Inject(QUEUE_SERVICE) private readonly queueService: QueueService,
+    private readonly access: ProjectAccessService,
   ) {}
 
   async list(userId: string, projectId: string) {
-    await this.ensureOwnership(userId, projectId);
+    await this.access.requireView(projectId, userId);
     const scenes = await this.sceneRepo.findByProjectId(projectId);
     return scenes.map((s) => s.toRaw());
   }
 
   async listBySource(userId: string, projectId: string, sourceId: string) {
-    await this.ensureOwnership(userId, projectId);
+    await this.access.requireView(projectId, userId);
     const scenes = await this.sceneRepo.findBySourceId(sourceId);
     return scenes.map((s) => s.toRaw());
   }
 
   async generateScenes(userId: string, projectId: string, sourceId: string) {
-    await this.ensureOwnership(userId, projectId);
+    await this.access.requireEdit(projectId, userId);
 
     const source = await this.sourceRepo.findById(sourceId);
     if (!source || source.projectId !== projectId) {
@@ -50,7 +50,7 @@ export class SceneService {
   }
 
   async update(userId: string, projectId: string, sceneId: string, data: { startTime?: number; endTime?: number; status?: string }) {
-    await this.ensureOwnership(userId, projectId);
+    await this.access.requireEdit(projectId, userId);
     const scene = await this.sceneRepo.findById(sceneId);
     if (!scene || scene.projectId !== projectId) {
       throw new NotFoundException("Scene not found");
@@ -64,14 +64,8 @@ export class SceneService {
   }
 
   async remove(userId: string, projectId: string, sceneId: string) {
-    await this.ensureOwnership(userId, projectId);
+    await this.access.requireEdit(projectId, userId);
     return this.sceneRepo.delete(sceneId);
   }
-
-  private async ensureOwnership(userId: string, projectId: string) {
-    const project = await this.projectRepo.findById(projectId);
-    if (!project || project.userId !== userId) {
-      throw new NotFoundException("Project not found");
-    }
-  }
 }
+

@@ -3,6 +3,8 @@ import { BadRequestException, ForbiddenException, NotFoundException } from "@nes
 import { ExportPackageService } from "../export-package.service";
 import { ExportDownloadSigner } from "../../../infrastructure/auth/export-download-signer";
 import type { ProjectRepository } from "../../../domain/repositories/project.repository";
+import type { OrganizationRepository } from "../../../domain/repositories/organization.repository";
+import { ProjectAccessService } from "../project-access.service";
 import type {
   ExportPackageRecord,
   ExportPackageRepository,
@@ -63,11 +65,20 @@ interface Harness {
   queue: { addExportPackageJob: jest.Mock };
 }
 
-function createHarness(options?: { projects?: Record<string, { id: string; userId: string }> }): Harness {
-  const projects = options?.projects ?? {
-    [PROJECT_ID]: { id: PROJECT_ID, userId: USER_ID },
+type ProjectFixture = { id: string; userId: string; organizationId: string | null };
+
+function createHarness(options?: { projects?: Record<string, ProjectFixture> }): Harness {
+  const projects: Record<string, ProjectFixture> = options?.projects ?? {
+    [PROJECT_ID]: { id: PROJECT_ID, userId: USER_ID, organizationId: null },
   };
-  const projectRepo = { findById: jest.fn(async (id: string) => projects[id] ?? null) };
+  // Personal-project fixtures: no organization, so the access service only
+  // ever compares `project.userId` with the caller.
+  const projectRepo = {
+    findById: jest.fn(async (id: string) => projects[id] ?? null),
+  };
+  const organizationRepo = {
+    findMember: jest.fn(async () => null),
+  };
   const exportRepo = {
     create: jest.fn(async (data: { projectId: string; clipCount: number }) =>
       record({ ...data, id: EXPORT_ID }),
@@ -80,10 +91,14 @@ function createHarness(options?: { projects?: Record<string, { id: string; userI
   };
   const queue = { addExportPackageJob: jest.fn(async () => "job-1") };
   const signer = new ExportDownloadSigner(() => "test-secret");
-  const service = new ExportPackageService(
+  const access = new ProjectAccessService(
     projectRepo as unknown as ProjectRepository,
+    organizationRepo as unknown as OrganizationRepository,
+  );
+  const service = new ExportPackageService(
     exportRepo as unknown as ExportPackageRepository,
     queue as unknown as QueueService,
+    access,
     signer,
   );
   return { service, projectRepo, exportRepo, queue };

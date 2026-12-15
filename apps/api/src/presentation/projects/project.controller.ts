@@ -16,10 +16,15 @@ export class ProjectController {
   }
 
   @Post()
-  @ApiOperation({ summary: "Create a new project" })
+  @ApiOperation({ summary: "Create a new project (optionally inside an organization)" })
   async create(
     @Req() req: Request & { user: { userId: string } },
-    @Body() body: { name: string; description?: string; youtubeConnectionId?: string },
+    @Body() body: {
+      name: string;
+      description?: string;
+      youtubeConnectionId?: string;
+      organizationId?: string;
+    },
   ) {
     return this.projectService.create(req.user.userId, body);
   }

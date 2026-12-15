@@ -1,6 +1,7 @@
 export interface ProjectData {
   id: string;
   userId: string;
+  organizationId: string | null;
   youtubeConnectionId: string | null;
   name: string;
   description: string | null;
@@ -14,6 +15,8 @@ export class Project {
 
   get id(): string { return this.data.id; }
   get userId(): string { return this.data.userId; }
+  /** Non-null makes this an organization project (B5 / FR-002). */
+  get organizationId(): string | null { return this.data.organizationId; }
   get youtubeConnectionId(): string | null { return this.data.youtubeConnectionId; }
   get name(): string { return this.data.name; }
   get description(): string | null { return this.data.description; }

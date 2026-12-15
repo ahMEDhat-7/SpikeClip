@@ -1,10 +1,19 @@
 import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { ContentMapService } from "../content-map.service";
+import { ProjectAccessService } from "../../../application/services/project-access.service";
 
-function createProjectRepo(project: unknown = { id: "project-1", userId: "user-1" }) {
+function createProjectRepo(
+  project: unknown = { id: "project-1", userId: "user-1", organizationId: null },
+) {
   return {
     findById: jest.fn().mockResolvedValue(project),
   };
+}
+
+/** Access service over the project stub; no organization memberships. */
+function createAccess(projectRepo: ReturnType<typeof createProjectRepo>) {
+  const organizationRepo = { findMember: jest.fn().mockResolvedValue(null) };
+  return new ProjectAccessService(projectRepo as never, organizationRepo as never);
 }
 
 function createSourceRepo(source: unknown) {
@@ -38,10 +47,10 @@ describe("ContentMapService", () => {
     it("enqueues a transcription job for an owned, rights-confirmed source", async () => {
       const queue = createQueueService();
       const service = new ContentMapService(
-        createProjectRepo() as never,
         createSourceRepo(CONFIRMED_SOURCE) as never,
         queue as never,
         createPrisma() as never,
+        createAccess(createProjectRepo()) as never,
       );
 
       const result = await service.requestTranscription("user-1", "project-1", "source-1");
@@ -56,10 +65,10 @@ describe("ContentMapService", () => {
     it("404s for a project owned by another user (no existence leak)", async () => {
       const queue = createQueueService();
       const service = new ContentMapService(
-        createProjectRepo({ id: "project-1", userId: "other-user" }) as never,
         createSourceRepo(CONFIRMED_SOURCE) as never,
         queue as never,
         createPrisma() as never,
+        createAccess(createProjectRepo({ id: "project-1", userId: "other-user", organizationId: null })) as never,
       );
 
       await expect(service.requestTranscription("user-1", "project-1", "source-1")).rejects.toBeInstanceOf(
@@ -71,10 +80,10 @@ describe("ContentMapService", () => {
     it("404s when the source belongs to a different project", async () => {
       const queue = createQueueService();
       const service = new ContentMapService(
-        createProjectRepo() as never,
         createSourceRepo({ ...CONFIRMED_SOURCE, projectId: "project-2" }) as never,
         queue as never,
         createPrisma() as never,
+        createAccess(createProjectRepo()) as never,
       );
 
       await expect(service.requestTranscription("user-1", "project-1", "source-1")).rejects.toBeInstanceOf(
@@ -86,10 +95,10 @@ describe("ContentMapService", () => {
     it("404s for an unknown source", async () => {
       const queue = createQueueService();
       const service = new ContentMapService(
-        createProjectRepo() as never,
         createSourceRepo(null) as never,
         queue as never,
         createPrisma() as never,
+        createAccess(createProjectRepo()) as never,
       );
 
       await expect(service.requestTranscription("user-1", "project-1", "missing")).rejects.toBeInstanceOf(
@@ -101,10 +110,10 @@ describe("ContentMapService", () => {
     it("refuses transcription before rights confirmation (400)", async () => {
       const queue = createQueueService();
       const service = new ContentMapService(
-        createProjectRepo() as never,
         createSourceRepo({ ...CONFIRMED_SOURCE, rightsConfirmed: false }) as never,
         queue as never,
         createPrisma() as never,
+        createAccess(createProjectRepo()) as never,
       );
 
       await expect(service.requestTranscription("user-1", "project-1", "source-1")).rejects.toBeInstanceOf(
@@ -131,10 +140,10 @@ describe("ContentMapService", () => {
     it("returns the latest version for an owned source", async () => {
       const prisma = createPrisma(CONTENT_MAP);
       const service = new ContentMapService(
-        createProjectRepo() as never,
         createSourceRepo(CONFIRMED_SOURCE) as never,
         createQueueService() as never,
         prisma as never,
+        createAccess(createProjectRepo()) as never,
       );
 
       const result = await service.getContentMap("user-1", "project-1", "source-1");
@@ -149,10 +158,10 @@ describe("ContentMapService", () => {
 
     it("404s when no ContentMap exists yet", async () => {
       const service = new ContentMapService(
-        createProjectRepo() as never,
         createSourceRepo(CONFIRMED_SOURCE) as never,
         createQueueService() as never,
         createPrisma(null) as never,
+        createAccess(createProjectRepo()) as never,
       );
 
       await expect(service.getContentMap("user-1", "project-1", "source-1")).rejects.toBeInstanceOf(
@@ -163,10 +172,10 @@ describe("ContentMapService", () => {
     it("404s cross-tenant reads before touching the ContentMap table", async () => {
       const prisma = createPrisma(CONTENT_MAP);
       const service = new ContentMapService(
-        createProjectRepo({ id: "project-1", userId: "other-user" }) as never,
         createSourceRepo(CONFIRMED_SOURCE) as never,
         createQueueService() as never,
         prisma as never,
+        createAccess(createProjectRepo({ id: "project-1", userId: "other-user", organizationId: null })) as never,
       );
 
       await expect(service.getContentMap("user-1", "project-1", "source-1")).rejects.toBeInstanceOf(

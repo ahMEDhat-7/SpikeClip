@@ -1,7 +1,7 @@
 import { Injectable, Inject, Logger, NotFoundException, BadRequestException } from "@nestjs/common";
 import { PROJECT_SOURCE_REPOSITORY, type ProjectSourceRepository } from "../../domain/repositories/project-source.repository";
-import { PROJECT_REPOSITORY, type ProjectRepository } from "../../domain/repositories/project.repository";
 import { YOUTUBE_STUDIO_PROVIDER, type YoutubeStudioProvider } from "../../domain/ports/youtube-studio.provider";
+import { ProjectAccessService } from "../../application/services/project-access.service";
 import { YtdlpService } from "../../infrastructure/external/ytdlp.service";
 
 @Injectable()
@@ -10,19 +10,19 @@ export class SourceService {
 
   constructor(
     @Inject(PROJECT_SOURCE_REPOSITORY) private readonly sourceRepo: ProjectSourceRepository,
-    @Inject(PROJECT_REPOSITORY) private readonly projectRepo: ProjectRepository,
     @Inject(YOUTUBE_STUDIO_PROVIDER) private readonly youtubeProvider: YoutubeStudioProvider,
+    private readonly access: ProjectAccessService,
     private readonly ytdlpService: YtdlpService,
   ) {}
 
   async list(userId: string, projectId: string) {
-    await this.ensureOwnership(userId, projectId);
+    await this.access.requireView(projectId, userId);
     const sources = await this.sourceRepo.findByProjectId(projectId);
     return sources.map((s) => s.toRaw());
   }
 
   async add(userId: string, projectId: string, videoId: string) {
-    await this.ensureOwnership(userId, projectId);
+    await this.access.requireEdit(projectId, userId);
     const existing = await this.sourceRepo.findByProjectIdAndVideoId(projectId, videoId);
     if (existing) {
       return existing.toRaw();
@@ -48,7 +48,7 @@ export class SourceService {
   }
 
   async addByUrl(userId: string, projectId: string, url: string) {
-    await this.ensureOwnership(userId, projectId);
+    await this.access.requireEdit(projectId, userId);
 
     const videoId = this.extractVideoId(url);
     if (!videoId) {
@@ -88,17 +88,17 @@ export class SourceService {
   }
 
   async remove(userId: string, projectId: string, sourceId: string) {
-    await this.ensureOwnership(userId, projectId);
+    await this.access.requireEdit(projectId, userId);
     return this.sourceRepo.delete(sourceId);
   }
 
   async updateMediaStatus(userId: string, projectId: string, sourceId: string, status: string, storageKey?: string, errorMessage?: string) {
-    await this.ensureOwnership(userId, projectId);
+    await this.access.requireEdit(projectId, userId);
     return this.sourceRepo.update(sourceId, { mediaStatus: status, storageKey, errorMessage });
   }
 
   async confirmRights(userId: string, projectId: string, sourceId: string) {
-    await this.ensureOwnership(userId, projectId);
+    await this.access.requireEdit(projectId, userId);
     const source = await this.sourceRepo.findById(sourceId);
     if (!source || source.projectId !== projectId) {
       throw new NotFoundException("Source not found");
@@ -109,11 +109,5 @@ export class SourceService {
       rightsConfirmedBy: userId,
     });
   }
-
-  private async ensureOwnership(userId: string, projectId: string) {
-    const project = await this.projectRepo.findById(projectId);
-    if (!project || project.userId !== userId) {
-      throw new NotFoundException("Project not found");
-    }
-  }
 }
+

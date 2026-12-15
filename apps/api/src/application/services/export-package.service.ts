@@ -1,6 +1,5 @@
 import { BadRequestException, ForbiddenException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { partitionRenderCandidates } from "@spikeclip/shared";
-import { PROJECT_REPOSITORY, type ProjectRepository } from "../../domain/repositories/project.repository";
 import {
   EXPORT_PACKAGE_REPOSITORY,
   type ExportPackageRecord,
@@ -8,14 +7,16 @@ import {
 } from "../../domain/repositories/export-package.repository";
 import { QUEUE_SERVICE, type QueueService } from "../../domain/services/queue";
 import { ExportDownloadSigner, type ExportSignedDownload } from "../../infrastructure/auth/export-download-signer";
+import { ProjectAccessService } from "./project-access.service";
 
 /**
  * FR-017 export packages — creation, listing and download authorization.
  *
  * Long media packaging never runs in the request (AGENTS.md): `create` only
  * validates eligibility, persists a row and enqueues; the worker builds the
- * archive. Every read resolves the owning project and checks `project.userId`,
- * so an export id can never be probed across tenants.
+ * archive. Every read resolves the owning project through
+ * `ProjectAccessService` (creator, or organization member with the export
+ * capability), so an export id can never be probed across tenants.
  */
 @Injectable()
 export class ExportPackageService {
@@ -25,9 +26,9 @@ export class ExportPackageService {
   readonly downloadSigner: ExportDownloadSigner;
 
   constructor(
-    @Inject(PROJECT_REPOSITORY) private readonly projectRepo: ProjectRepository,
     @Inject(EXPORT_PACKAGE_REPOSITORY) private readonly exportRepo: ExportPackageRepository,
     @Inject(QUEUE_SERVICE) private readonly queueService: QueueService,
+    private readonly access: ProjectAccessService,
     signer: ExportDownloadSigner,
   ) {
     this.downloadSigner = signer;
@@ -117,13 +118,14 @@ export class ExportPackageService {
     return { storageKey: record.storageKey, filename: `spikeclip-export-${record.id.slice(0, 8)}.zip` };
   }
 
-  /** 404 for unknown projects and cross-tenant access alike (no probing). */
+  /**
+   * 404 for unknown projects and cross-tenant access alike (no probing).
+   * Exporting is open to every organization role (SECURITY-AUTH.md §6), which
+   * is why this asks for `exportClips` and not `editProjects`.
+   */
   private async ownProject(userId: string, projectId: string) {
-    const project = await this.projectRepo.findById(projectId);
-    if (project === null || project.userId !== userId) {
-      throw new NotFoundException("Project not found");
-    }
-    return project;
+    const grant = await this.access.requireExport(projectId, userId);
+    return grant.project;
   }
 
   private async ownedPackage(userId: string, exportId: string): Promise<ExportPackageRecord> {

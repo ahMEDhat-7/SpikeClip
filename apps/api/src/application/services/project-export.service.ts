@@ -2,8 +2,8 @@ import { Injectable, Inject, Logger, BadRequestException, NotFoundException } fr
 import { PROJECT_SOURCE_REPOSITORY, type ProjectSourceRepository } from "../../domain/repositories/project-source.repository";
 import { PROJECT_SCENE_REPOSITORY, type ProjectSceneRepository } from "../../domain/repositories/project-scene.repository";
 import { GENERATED_CLIP_REPOSITORY, type GeneratedClipRepository } from "../../domain/repositories/generated-clip.repository";
-import { PROJECT_REPOSITORY, type ProjectRepository } from "../../domain/repositories/project.repository";
 import { USER_REPOSITORY, type UserRepository } from "../../domain/repositories/user.repository";
+import { ProjectAccessService } from "./project-access.service";
 import { QUEUE_SERVICE, type QueueService } from "../../domain/services/queue";
 import { UNLIMITED } from "@spikeclip/shared";
 
@@ -15,8 +15,8 @@ export class ProjectExportService {
     @Inject(PROJECT_SOURCE_REPOSITORY) private readonly sourceRepo: ProjectSourceRepository,
     @Inject(PROJECT_SCENE_REPOSITORY) private readonly sceneRepo: ProjectSceneRepository,
     @Inject(GENERATED_CLIP_REPOSITORY) private readonly clipRepo: GeneratedClipRepository,
-    @Inject(PROJECT_REPOSITORY) private readonly projectRepo: ProjectRepository,
     @Inject(USER_REPOSITORY) private readonly userRepo: UserRepository,
+    private readonly access: ProjectAccessService,
     @Inject(QUEUE_SERVICE) private readonly queueService: QueueService,
   ) {}
 
@@ -26,10 +26,9 @@ export class ProjectExportService {
     sceneIds: string[],
     config?: { platform?: string; quality?: string; format?: string },
   ) {
-    const project = await this.projectRepo.findById(projectId);
-    if (!project || project.userId !== userId) {
-      throw new NotFoundException("Project not found");
-    }
+    // Exporting is an `exportClips` capability: every organization role may
+    // do it, only non-members and unknown projects get 404.
+    await this.access.requireExport(projectId, userId);
 
     if (!sceneIds.length) {
       throw new BadRequestException("At least one scene ID is required");

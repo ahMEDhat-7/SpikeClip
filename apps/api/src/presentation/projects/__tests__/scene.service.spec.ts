@@ -1,4 +1,5 @@
 import { SceneService } from "../scene.service";
+import { ProjectAccessService } from "../../../application/services/project-access.service";
 
 function createMockSceneRepo(scenes: unknown[] = []) {
   return {
@@ -25,7 +26,9 @@ function createMockSourceRepo(source: unknown = null) {
   };
 }
 
-function createMockProjectRepo(project: unknown = { id: "project-1", userId: "user-1" }) {
+function createMockProjectRepo(
+  project: unknown = { id: "project-1", userId: "user-1", organizationId: null },
+) {
   return {
     findById: jest.fn().mockResolvedValue(project),
     create: jest.fn().mockResolvedValue(undefined),
@@ -49,14 +52,31 @@ function createMockQueueService() {
   };
 }
 
+/** Access service over a project repo stub; no organization memberships. */
+function createService(
+  sceneRepo: ReturnType<typeof createMockSceneRepo>,
+  sourceRepo: ReturnType<typeof createMockSourceRepo>,
+  project: unknown = { id: "project-1", userId: "user-1", organizationId: null },
+  queue: ReturnType<typeof createMockQueueService>,
+) {
+  const projectRepo = createMockProjectRepo(project);
+  const organizationRepo = { findMember: jest.fn().mockResolvedValue(null) };
+  const access = new ProjectAccessService(projectRepo as never, organizationRepo as never);
+  return new SceneService(
+    sceneRepo as never,
+    sourceRepo as never,
+    queue as never,
+    access as never,
+  );
+}
+
 describe("SceneService", () => {
   describe("list", () => {
     it("returns scenes for owned project", async () => {
       const sceneRepo = createMockSceneRepo([
         { id: "s1", projectId: "project-1", toRaw: () => ({ id: "s1" }) },
       ]);
-      const projectRepo = createMockProjectRepo();
-      const service = new SceneService(sceneRepo as any, createMockSourceRepo() as any, projectRepo as any, createMockQueueService() as any);
+      const service = createService(sceneRepo, createMockSourceRepo(), undefined, createMockQueueService());
 
       const result = await service.list("user-1", "project-1");
       expect(result).toHaveLength(1);
@@ -64,8 +84,12 @@ describe("SceneService", () => {
     });
 
     it("throws for unowned project", async () => {
-      const projectRepo = createMockProjectRepo({ id: "project-1", userId: "other-user" });
-      const service = new SceneService(createMockSceneRepo() as any, createMockSourceRepo() as any, projectRepo as any, createMockQueueService() as any);
+      const service = createService(
+        createMockSceneRepo(),
+        createMockSourceRepo(),
+        { id: "project-1", userId: "other-user", organizationId: null },
+        createMockQueueService(),
+      );
 
       await expect(service.list("user-1", "project-1")).rejects.toThrow("Project not found");
     });
@@ -75,11 +99,11 @@ describe("SceneService", () => {
     it("enqueues scene generation job", async () => {
       const source = { id: "source-1", projectId: "project-1", sourceStatus: "ready" };
       const queueService = createMockQueueService();
-      const service = new SceneService(
-        createMockSceneRepo() as any,
-        createMockSourceRepo(source) as any,
-        createMockProjectRepo() as any,
-        queueService as any,
+      const service = createService(
+        createMockSceneRepo(),
+        createMockSourceRepo(source),
+        undefined,
+        queueService,
       );
 
       const result = await service.generateScenes("user-1", "project-1", "source-1");
@@ -94,11 +118,11 @@ describe("SceneService", () => {
 
     it("returns already_running if source is analyzing", async () => {
       const source = { id: "source-1", projectId: "project-1", sourceStatus: "analyzing" };
-      const service = new SceneService(
-        createMockSceneRepo() as any,
-        createMockSourceRepo(source) as any,
-        createMockProjectRepo() as any,
-        createMockQueueService() as any,
+      const service = createService(
+        createMockSceneRepo(),
+        createMockSourceRepo(source),
+        undefined,
+        createMockQueueService(),
       );
 
       const result = await service.generateScenes("user-1", "project-1", "source-1");
@@ -106,11 +130,11 @@ describe("SceneService", () => {
     });
 
     it("throws for non-existent source", async () => {
-      const service = new SceneService(
-        createMockSceneRepo() as any,
-        createMockSourceRepo(null) as any,
-        createMockProjectRepo() as any,
-        createMockQueueService() as any,
+      const service = createService(
+        createMockSceneRepo(),
+        createMockSourceRepo(null),
+        undefined,
+        createMockQueueService(),
       );
 
       await expect(service.generateScenes("user-1", "project-1", "missing")).rejects.toThrow("Source not found");
@@ -121,7 +145,7 @@ describe("SceneService", () => {
     it("updates scene times and recalculates duration", async () => {
       const scene = { id: "scene-1", projectId: "project-1", startTime: 10, endTime: 20, duration: 10, toRaw: () => ({ id: "scene-1" }) };
       const sceneRepo = createMockSceneRepo([scene]);
-      const service = new SceneService(sceneRepo as any, createMockSourceRepo() as any, createMockProjectRepo() as any, createMockQueueService() as any);
+      const service = createService(sceneRepo, createMockSourceRepo(), undefined, createMockQueueService());
 
       await service.update("user-1", "project-1", "scene-1", { startTime: 5, endTime: 15 });
       expect(sceneRepo.update).toHaveBeenCalledWith("scene-1", expect.objectContaining({ duration: 10 }));
@@ -132,7 +156,7 @@ describe("SceneService", () => {
     it("deletes scene", async () => {
       const scene = { id: "scene-1", projectId: "project-1" };
       const sceneRepo = createMockSceneRepo([scene]);
-      const service = new SceneService(sceneRepo as any, createMockSourceRepo() as any, createMockProjectRepo() as any, createMockQueueService() as any);
+      const service = createService(sceneRepo, createMockSourceRepo(), undefined, createMockQueueService());
 
       await service.remove("user-1", "project-1", "scene-1");
       expect(sceneRepo.delete).toHaveBeenCalledWith("scene-1");

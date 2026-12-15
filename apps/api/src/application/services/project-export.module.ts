@@ -11,9 +11,10 @@ import { GENERATED_CLIP_REPOSITORY } from "../../domain/repositories/generated-c
 import { PROJECT_REPOSITORY } from "../../domain/repositories/project.repository";
 import { USER_REPOSITORY } from "../../domain/repositories/user.repository";
 import { ExternalModule } from "../../infrastructure/external/external.module";
+import { AccessModule } from "./access.module";
 
 @Module({
-  imports: [ExternalModule],
+  imports: [ExternalModule, AccessModule],
   providers: [
     ProjectExportService,
     { provide: PROJECT_SOURCE_REPOSITORY, useClass: PrismaProjectSourceRepository },

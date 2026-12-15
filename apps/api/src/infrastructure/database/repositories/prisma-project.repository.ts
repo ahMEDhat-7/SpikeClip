@@ -20,13 +20,31 @@ export class PrismaProjectRepository implements ProjectRepository {
     return records.map(createProject);
   }
 
-  async create(data: { userId: string; name: string; description?: string; youtubeConnectionId?: string }): Promise<Project> {
+  async findByOrganizationIds(organizationIds: string[]): Promise<Project[]> {
+    if (organizationIds.length === 0) return [];
+    const records = await this.prisma.project.findMany({
+      where: { organizationId: { in: organizationIds } },
+      orderBy: { createdAt: "desc" },
+    });
+    return records.map(createProject);
+  }
+
+  async create(data: {
+    userId: string;
+    name: string;
+    description?: string;
+    youtubeConnectionId?: string;
+    organizationId?: string;
+  }): Promise<Project> {
     const record = await this.prisma.project.create({
       data: {
         userId: data.userId,
         name: data.name,
         description: data.description,
         youtubeConnectionId: data.youtubeConnectionId,
+        // Omitting the key (rather than passing undefined) keeps the column
+        // NULL for personal projects — Prisma treats the two differently.
+        ...(data.organizationId !== undefined ? { organizationId: data.organizationId } : {}),
       },
     });
     return createProject(record);
@@ -39,5 +57,13 @@ export class PrismaProjectRepository implements ProjectRepository {
 
   async delete(id: string): Promise<void> {
     await this.prisma.project.delete({ where: { id } });
+  }
+
+  async transferFromOrganization(organizationId: string, userId: string): Promise<number> {
+    const result = await this.prisma.project.updateMany({
+      where: { organizationId },
+      data: { organizationId: null, userId },
+    });
+    return result.count;
   }
 }

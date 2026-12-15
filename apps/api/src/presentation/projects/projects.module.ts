@@ -24,9 +24,18 @@ import { ExternalModule } from "../../infrastructure/external/external.module";
 import { StorageModule } from "../../infrastructure/storage/storage.module";
 import { SceneGenerationModule } from "../../application/services/scene-generation.module";
 import { ProjectExportModule } from "../../application/services/project-export.module";
+import { AccessModule } from "../../application/services/access.module";
 
 @Module({
-  imports: [YoutubeModule, SceneGenerationModule, ProjectExportModule, ExternalModule, StorageModule],
+  imports: [
+    YoutubeModule,
+    SceneGenerationModule,
+    ProjectExportModule,
+    ExternalModule,
+    StorageModule,
+    // Provides ProjectAccessService — the one project authorization rule.
+    AccessModule,
+  ],
   controllers: [ProjectController, SourceController, SceneController, ClipController, ContentMapController],
   providers: [
     ProjectService,

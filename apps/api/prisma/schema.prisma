@@ -34,9 +34,68 @@ model User {
   projects               Project[]
   sessions               Session[]
   accounts               Account[]
+  organizationMemberships OrganizationMember[]
 
   @@index([stripeCustomerId])
   @@index([oauthProvider, oauthProviderId])
+}
+
+// Agency/team workspace (FR-002). Ownership of a project is either a user
+// (personal) or an organization — never both: `Project.organizationId` being
+// set is what makes a project an org project, and access is then derived
+// from membership + role, not from `Project.userId`.
+model Organization {
+  id          String   @id @default(uuid())
+  name        String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  members     OrganizationMember[]
+  invitations OrganizationInvitation[]
+  projects    Project[]
+
+  @@index([createdAt])
+}
+
+// Membership row = the only source of truth for "who may do what" in an
+// organization. Roles are the four documented ones (SECURITY-AUTH.md §6) held
+// as strings because this schema uses strings for every closed set; the
+// allowed values are enforced by `OrganizationRoleSchema` at the boundary.
+model OrganizationMember {
+  id             String       @id @default(uuid())
+  organizationId String
+  userId         String
+  role           String
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@index([userId])
+}
+
+// Invite links (FR-002). There is no email delivery provider yet (PRD §16),
+// so `token` is the credential: the inviter shares `inviteUrl` out of band.
+// The token is never returned by list endpoints — only by the create call —
+// so a listing is not a credential. Acceptance binds the row to the session
+// user who presents the token; email delivery + verified-email acceptance is
+// an open decision, tracked in SECURITY-AUTH.md §7.
+model OrganizationInvitation {
+  id              String       @id @default(uuid())
+  organizationId  String
+  email           String
+  role            String
+  token           String       @unique
+  status          String       @default("pending") // pending | accepted | rejected | revoked
+  invitedByUserId String // audit only: no FK, so deleting the inviter never deletes the invitation
+  expiresAt       DateTime
+  resolvedAt      DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, status])
+  @@index([email])
 }
 
 // Better Auth session store. The session token lives in the
@@ -179,6 +238,7 @@ model OAuthCredential {
 model Project {
   id                  String    @id @default(uuid())
   userId              String
+  organizationId      String?
   youtubeConnectionId String?
   name                String
   description         String?
@@ -186,6 +246,7 @@ model Project {
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
   user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization        Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
   youtubeConnection   YoutubeConnection? @relation(fields: [youtubeConnectionId], references: [id], onDelete: SetNull)
   sources             ProjectSource[]
   scenes              ProjectScene[]
@@ -195,6 +256,7 @@ model Project {
 
   @@index([userId])
   @@index([userId, status])
+  @@index([organizationId])
 }
 
 model ProjectSource {

@@ -14,6 +14,7 @@ import {
   LogOut,
   User,
   FolderKanban,
+  Users,
 } from "lucide-react";
 import { useAuth } from "@/application/hooks/use-auth";
 
@@ -193,6 +194,15 @@ export function Header() {
                     <FolderKanban className="h-4 w-4 text-muted-foreground" />
                     Projects
                   </Link>
+                  <Link
+                    href="/organizations"
+                    role="menuitem"
+                    onClick={() => setDropdownOpen(false)}
+                    className="flex items-center gap-2.5 px-3 py-2 text-sm rounded-xl hover:bg-muted transition-colors"
+                  >
+                    <Users className="h-4 w-4 text-muted-foreground" />
+                    Organizations
+                  </Link>
                   {user.plan === "free" && (
                     <Link
                       href="/pricing"
@@ -331,6 +341,14 @@ export function Header() {
               >
                 <FolderKanban className="h-4 w-4" />
                 Projects
+              </Link>
+              <Link
+                href="/organizations"
+                className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted rounded-xl transition-colors"
+                onClick={() => setMobileOpen(false)}
+              >
+                <Users className="h-4 w-4" />
+                Organizations
               </Link>
               {user.plan === "free" && (
                 <Link

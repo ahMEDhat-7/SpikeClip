@@ -11,6 +11,9 @@
 | GET | /api/clips/job/:jobId/progress | ClipsController.clipProgress | apps/api/src/presentation/clips/clips.controller.ts:82 |
 | GET | /api/clips/job/:jobId | ClipsController.findByJobId | apps/api/src/presentation/clips/clips.controller.ts:46 |
 | GET | /api/health | HealthController.check | apps/api/src/health/health.controller.ts:12 |
+| POST | /api/invitations/:token/accept | InvitationsController.accept | apps/api/src/presentation/organizations/invitations.controller.ts:44 |
+| POST | /api/invitations/:token/reject | InvitationsController.reject | apps/api/src/presentation/organizations/invitations.controller.ts:54 |
+| GET | /api/invitations/:token | InvitationsController.resolve | apps/api/src/presentation/organizations/invitations.controller.ts:35 |
 | GET | /api/jobs/:id/clips | JobsController.getClips | apps/api/src/presentation/jobs/jobs.controller.ts:139 |
 | POST | /api/jobs/:id/export | JobsController.export | apps/api/src/presentation/jobs/jobs.controller.ts:235 |
 | POST | /api/jobs/:id/process | JobsController.process | apps/api/src/presentation/jobs/jobs.controller.ts:160 |
@@ -23,6 +26,16 @@
 | PATCH | /api/me | MeController.updateProfile | apps/api/src/infrastructure/auth/me.controller.ts:48 |
 | DELETE | /api/music/:key | MusicController.delete | apps/api/src/presentation/music/music.controller.ts:83 |
 | POST | /api/music/upload | MusicController.upload | apps/api/src/presentation/music/music.controller.ts:48 |
+| DELETE | /api/organizations/:organizationId/members/:userId | OrganizationsController.removeMember | apps/api/src/presentation/organizations/organizations.controller.ts:118 |
+| PATCH | /api/organizations/:organizationId/members/:userId | OrganizationsController.changeMemberRole | apps/api/src/presentation/organizations/organizations.controller.ts:107 |
+| DELETE | /api/organizations/:organizationId/members/invitations/:invitationId | OrganizationsController.revokeInvitation | apps/api/src/presentation/organizations/organizations.controller.ts:97 |
+| GET | /api/organizations/:organizationId/members/invitations | OrganizationsController.listInvitations | apps/api/src/presentation/organizations/organizations.controller.ts:91 |
+| POST | /api/organizations/:organizationId/members/invitations | OrganizationsController.invite | apps/api/src/presentation/organizations/organizations.controller.ts:80 |
+| DELETE | /api/organizations/:organizationId | OrganizationsController.remove | apps/api/src/presentation/organizations/organizations.controller.ts:72 |
+| GET | /api/organizations/:organizationId | OrganizationsController.get | apps/api/src/presentation/organizations/organizations.controller.ts:56 |
+| PATCH | /api/organizations/:organizationId | OrganizationsController.update | apps/api/src/presentation/organizations/organizations.controller.ts:62 |
+| GET | /api/organizations | OrganizationsController.list | apps/api/src/presentation/organizations/organizations.controller.ts:50 |
+| POST | /api/organizations | OrganizationsController.create | apps/api/src/presentation/organizations/organizations.controller.ts:43 |
 | POST | /api/payments/checkout | PaymentsController.createCheckoutSession | apps/api/src/presentation/payments/payments.controller.ts:29 |
 | POST | /api/payments/portal | PaymentsController.createPortalSession | apps/api/src/presentation/payments/payments.controller.ts:51 |
 | POST | /api/payments/webhook | PaymentsController.handleWebhook | apps/api/src/presentation/payments/payments.controller.ts:66 |
@@ -34,7 +47,7 @@
 | POST | /api/projects/:projectId/clips/export | ClipController.exportClips | apps/api/src/presentation/projects/clip.controller.ts:47 |
 | GET | /api/projects/:projectId/clips/scene/:sceneId | ClipController.listByScene | apps/api/src/presentation/projects/clip.controller.ts:37 |
 | GET | /api/projects/:projectId/clips | ClipController.list | apps/api/src/presentation/projects/clip.controller.ts:28 |
-| GET | /api/projects/:projectId/details | ProjectController.getDetails | apps/api/src/presentation/projects/project.controller.ts:56 |
+| GET | /api/projects/:projectId/details | ProjectController.getDetails | apps/api/src/presentation/projects/project.controller.ts:61 |
 | POST | /api/projects/:projectId/exports/:exportId/download | ExportPackageController.download | apps/api/src/presentation/exports/export-package.controller.ts:68 |
 | GET | /api/projects/:projectId/exports/:exportId/file | ExportPackageController.file | apps/api/src/presentation/exports/export-package.controller.ts:76 |
 | GET | /api/projects/:projectId/exports/:exportId | ExportPackageController.getOne | apps/api/src/presentation/exports/export-package.controller.ts:62 |
@@ -53,9 +66,9 @@
 | POST | /api/projects/:projectId/sources/:videoId | SourceController.add | apps/api/src/presentation/projects/source.controller.ts:52 |
 | POST | /api/projects/:projectId/sources/by-url | SourceController.addByUrl | apps/api/src/presentation/projects/source.controller.ts:42 |
 | GET | /api/projects/:projectId/sources | SourceController.list | apps/api/src/presentation/projects/source.controller.ts:33 |
-| DELETE | /api/projects/:projectId | ProjectController.remove | apps/api/src/presentation/projects/project.controller.ts:46 |
-| GET | /api/projects/:projectId | ProjectController.get | apps/api/src/presentation/projects/project.controller.ts:27 |
-| PUT | /api/projects/:projectId | ProjectController.update | apps/api/src/presentation/projects/project.controller.ts:36 |
+| DELETE | /api/projects/:projectId | ProjectController.remove | apps/api/src/presentation/projects/project.controller.ts:51 |
+| GET | /api/projects/:projectId | ProjectController.get | apps/api/src/presentation/projects/project.controller.ts:32 |
+| PUT | /api/projects/:projectId | ProjectController.update | apps/api/src/presentation/projects/project.controller.ts:41 |
 | GET | /api/projects | ProjectController.list | apps/api/src/presentation/projects/project.controller.ts:12 |
 | POST | /api/projects | ProjectController.create | apps/api/src/presentation/projects/project.controller.ts:18 |
 | PATCH | /api/studio/:jobId/actions | StudioController.saveActions | apps/api/src/presentation/studio/studio.controller.ts:182 |
@@ -105,7 +118,10 @@
 | / | apps/web/src/app/page.tsx |
 | /about | apps/web/src/app/about/page.tsx |
 | /features | apps/web/src/app/features/page.tsx |
+| /invite/:token | apps/web/src/app/invite/[token]/page.tsx |
 | /login | apps/web/src/app/login/page.tsx |
+| /organizations | apps/web/src/app/organizations/page.tsx |
+| /organizations/:id | apps/web/src/app/organizations/[id]/page.tsx |
 | /pricing | apps/web/src/app/pricing/page.tsx |
 | /privacy | apps/web/src/app/privacy/page.tsx |
 | /profile | apps/web/src/app/profile/page.tsx |

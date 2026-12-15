@@ -92,26 +92,64 @@ request.user = { userId: session.user.id, email: session.user.email };
 
 ## 6. Authorization model
 
-Proposed organization roles:
+Organization roles — **implemented (B5)**. The matrix lives in
+`packages/shared/src/organization/roles.ts` (`hasCapability`) so the API
+enforces it server-side and the web app renders from the exact same rules.
+The browser is never the authority: a hidden button is UX, the service call
+behind it is the check.
+
 - `owner`
 - `admin`
 - `editor`
 - `viewer`
 
-Suggested permission matrix:
+Permission matrix (FR-002). The original proposal marked several cells
+"Configurable"; no per-organization policy store exists yet, so each resolves
+to the conservative (narrower) value, recorded explicitly in `roles.ts`:
+
 | Capability | Owner | Admin | Editor | Viewer |
 |---|---:|---:|---:|---:|
 | View projects | Yes | Yes | Yes | Yes |
 | Create projects | Yes | Yes | Yes | No |
 | Edit project settings | Yes | Yes | Yes | No |
 | Edit clips/EDL | Yes | Yes | Yes | No |
-| Export/download | Yes | Yes | Yes | Configurable |
-| Manage brand kits | Yes | Yes | Configurable | No |
+| Export/download | Yes | Yes | Yes | Yes (was "Configurable") |
+| Manage brand kits | Yes | Yes | No (was "Configurable") | No |
+| Rename organization | Yes | Yes | No | No |
 | Invite members | Yes | Yes | No | No |
-| Change roles | Yes | Configurable | No | No |
+| Change roles | Yes | No (was "Configurable") | No | No |
+| Remove members | Yes | Yes (editors/viewers only) | No | No |
 | Delete organization | Yes | No | No | No |
 
-This is a proposed matrix. Implement server-side permissions and resource-scoped queries. Do not trust role claims supplied by the browser.
+Enforcement rules (all server-side, `OrganizationService` /
+`ProjectAccessService`):
+
+- **Personal projects**: the creator holds every capability on them.
+- **Organization projects**: governed by the caller's membership role in the
+  owning organization — including for the project's creator, so demoting or
+  removing someone really does revoke their access to work they created.
+- **Non-members get 404, never 403**: organization and project IDs are not
+  probeable. Members without the capability get 403.
+- **Last-owner protection**: the final owner can be neither demoted nor
+  removed (a `409` prompts promoting someone else first).
+- **Admin boundaries**: an admin may remove editors and viewers only, never
+  another admin or the owner; role changes are owner-only.
+- **Invitations are token-based** (no email delivery provider yet, PRD §16):
+  the 24-byte random token exists exactly once — in the create response
+  (`inviteUrl`, 7-day expiry) — and is never returned by any read; acceptance
+  and rejection happen by token, and each token is single-use. Because there
+  is no email provider, whoever presents the link while signed in joins the
+  organization; this accepted risk is tracked with the email-provider
+  decision (PRD §16).
+- **Organization deletion** (owner-only) transfers the organization's
+  projects to the deleting owner's personal workspace *before* the row is
+  removed — members and invitations cascade away, work is never deleted with
+  the workspace (FR-002 retention behavior).
+- Accepting an invitation never changes a role the member already holds.
+
+Project-scoped services (project, source, scene, clip, content-map, export
+package, project export) all delegate to `ProjectAccessService` — there are
+no inline `project.userId !== userId` checks left in the request path.
 
 ## 7. Existing account migration — status and open gaps
 

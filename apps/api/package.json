@@ -41,7 +41,8 @@
     "prisma": "^6.10.0",
     "reflect-metadata": "^0.2.0",
     "rxjs": "^7.8.0",
-    "stripe": "^22.3.1"
+    "stripe": "^22.3.1",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@nestjs/cli": "^11.0.0",

@@ -18,13 +18,16 @@
 Better Auth owns authentication identity and session tables. Application profile may extend the Better Auth user ID. Do not duplicate passwords or session secrets.
 
 ### Organization
-Represents an agency/team workspace.
+Represents an agency/team workspace. Created by a user who becomes its sole `owner`. Roles: `owner | admin | editor | viewer` (the matrix in SECURITY-AUTH.md §6). Always retains at least one owner.
 
 ### OrganizationMember
-Links a user to an organization with a role and membership status.
+Links a user to an organization with a role. Unique per (organization, user).
+
+### OrganizationInvitation
+Token-based membership invitation (no email delivery provider yet, PRD §16): unique random token, invited email and role (`admin | editor | viewer` — ownership is never invited), status `pending | accepted | rejected | revoked`, 7-day expiry. The token is returned exactly once at creation and never on reads; acceptance is single-use and never re-roles an existing member.
 
 ### Project
-Belongs to a personal owner or organization. Stores project name, mode, settings and lifecycle status.
+Belongs to a personal owner (`organizationId` null) or an organization. Stores project name, mode, settings and lifecycle status. Organization projects are governed by the member's role in the owning organization; deleting the organization transfers them to the deleting owner's personal workspace (never deletes them).
 
 ### SourceVideo
 Canonical source identity, platform metadata, source URL, source owner/rights assertion and metadata snapshot.
@@ -196,13 +199,23 @@ A resource is accessible only when:
 
 Every service method must receive a trusted actor/tenant context. Do not accept owner IDs from client input as proof of access. Test cross-tenant IDOR cases.
 
+Implemented (B5): project-scoped services resolve access through a single
+`ProjectAccessService` — personal project (creator) or organization project
+(member role). Non-members receive 404 (IDs are not probeable); members
+without the capability receive 403. Organization routes resolve membership
+the same way in `OrganizationService`.
+
 ## 8. Retention and deletion
+
+Decided:
+- **Organization deletion behavior (B5)**: owner-only; the organization's
+  projects are transferred to the deleting owner's personal workspace before
+  the row is removed; members and invitations cascade away.
 
 Open decision before production:
 - Source asset retention period.
 - Generated clip retention period.
 - Soft-delete grace period.
-- Organization deletion behavior.
 - Legal hold and rights takedown handling.
 - Whether artifacts can be reprocessed after source deletion.
 

@@ -1,0 +1,30 @@
+import type { Organization, OrganizationMember } from "../entities/organization.entity";
+
+export const ORGANIZATION_REPOSITORY = "ORGANIZATION_REPOSITORY";
+
+/** An organization as seen by one member: the row plus that member's role. */
+export interface OrganizationMembership {
+  organization: Organization;
+  role: string;
+  memberCount: number;
+}
+
+export interface OrganizationRepository {
+  create(data: { name: string }): Promise<Organization>;
+  findById(id: string): Promise<Organization | null>;
+  updateName(id: string, name: string): Promise<Organization>;
+  /** Cascades to members, invitations and (via SET NULL) detaches projects. */
+  delete(id: string): Promise<void>;
+
+  findMembers(organizationId: string): Promise<OrganizationMember[]>;
+  findMember(organizationId: string, userId: string): Promise<OrganizationMember | null>;
+  addMember(data: { organizationId: string; userId: string; role: string }): Promise<OrganizationMember>;
+  updateMemberRole(memberId: string, role: string): Promise<OrganizationMember>;
+  removeMember(memberId: string): Promise<void>;
+  countOwners(organizationId: string): Promise<number>;
+
+  /** Every organization the user belongs to, with their role in each. */
+  listMembershipsForUser(userId: string): Promise<OrganizationMembership[]>;
+  /** Just the IDs — the input to "which projects may this user see". */
+  findOrganizationIdsForUser(userId: string): Promise<string[]>;
+}

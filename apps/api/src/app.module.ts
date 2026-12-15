@@ -16,6 +16,7 @@ import { StudioModule } from "./presentation/studio/studio.module";
 import { RedisModule } from "./infrastructure/redis/redis.module";
 import { YoutubePresentationModule } from "./presentation/youtube/youtube.module";
 import { ProjectsModule } from "./presentation/projects/projects.module";
+import { OrganizationsModule } from "./presentation/organizations/organizations.module";
 import { ExportsModule } from "./presentation/exports/exports.module";
 import { V1Module } from "./presentation/v1/v1.module";
 import { BetterAuthGuard } from "./infrastructure/auth/better-auth.guard";
@@ -37,6 +38,7 @@ import { ThrottlerGuard } from "@nestjs/throttler";
     StudioModule,
     YoutubePresentationModule,
     ProjectsModule,
+    OrganizationsModule,
     ExportsModule,
     V1Module,
     RedisModule,
