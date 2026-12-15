@@ -126,6 +126,17 @@ Each discovery strategy is independently testable and emits candidate evidence.
 - Detect demonstrations, reactions, gameplay events, screen changes and visual reveals.
 - Link each event to frames/scene IDs.
 
+### Implementation note (current, B3)
+
+Retention, duration-fallback and semantic strategies run today; narrative is
+expressed as a signal inside the semantic window; audio and visual strategies
+have no Stage 04 input yet and are deliberately **not** stubbed with fake
+scores. All semantic output comes from the pure module
+`packages/shared/src/algorithm/semantic-discovery.ts` — no LLM call, no
+provider coupling — so it is deterministic and independently testable
+(PROP-01). Arabic and English marker sets are both first-class, matched with
+Unicode word-boundary expressions.
+
 ## 5. Ranking model
 
 Initial proposed weights:
@@ -147,6 +158,17 @@ These are starting hypotheses only. Store scoring configuration/version. Build a
 - Penalize repetitive clips from same section.
 - Encourage topic diversity only when it does not reduce clip quality.
 - Let user request a target count, but return fewer clips if quality threshold is not met.
+
+### Implementation note (current, B3)
+
+`consolidateCandidates` merges windows overlapping ≥ 60 % of the shorter one
+(`overlapRatio`): the higher-scoring window survives and expands to cover
+both, and evidence from every contributing strategy is preserved and
+de-duplicated by (strategy, detail, start) — no signal is lost. Retention vs
+semantic de-duplication also happens at persistence time in
+`SceneGenerationService`, so the same moment is never stored twice as two
+`ProjectScene` rows. Topic diversity and per-section repetition penalties are
+not implemented yet.
 
 ## 7. Provider abstraction
 

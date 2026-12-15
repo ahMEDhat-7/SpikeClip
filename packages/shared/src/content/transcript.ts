@@ -72,3 +72,38 @@ export const TranscriptionResultSchema = z.object({
 });
 
 export type TranscriptionResult = z.infer<typeof TranscriptionResultSchema>;
+
+/** Flat form: `TranscriptSegment[]` as persisted in `ContentMap.segments`. */
+const FlatTranscriptSchema = z.array(TranscriptSegmentSchema).min(1).max(50000);
+
+export type ParsedStoredTranscript =
+  | { readonly ok: true; readonly segments: TranscriptSegment[] }
+  | { readonly ok: false; readonly error: string };
+
+/**
+ * Parse a persisted transcript payload.
+ *
+ * `ContentMap.segments` has historically been written as a flat
+ * `TranscriptSegment[]` (the worker's `outcome.segments`), while the provider
+ * contract is the wrapped `TranscriptionResult`. Both shapes are accepted so
+ * discovery never rejects valid stored data, and anything else is reported as
+ * invalid instead of being coerced (external data is never trusted, AGENTS.md).
+ */
+export function parseStoredTranscript(payload: unknown): ParsedStoredTranscript {
+  const wrapped = TranscriptionResultSchema.safeParse(payload);
+  if (wrapped.success) return { ok: true, segments: wrapped.data.segments };
+
+  const flat = FlatTranscriptSchema.safeParse(payload);
+  if (flat.success) return { ok: true, segments: flat.data };
+
+  // Report the errors of whichever shape the payload actually resembles, so
+  // the message points at the real problem instead of "expected object".
+  const relevant = Array.isArray(payload) ? flat.error : wrapped.error;
+  return {
+    ok: false,
+    error: relevant.issues
+      .slice(0, 3)
+      .map((issue) => `${issue.path.join(".") || "<root>"}: ${issue.message}`)
+      .join("; "),
+  };
+}

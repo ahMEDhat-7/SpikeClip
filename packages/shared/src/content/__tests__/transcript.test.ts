@@ -2,6 +2,7 @@ import {
   TranscriptionResultSchema,
   TranscriptSegmentSchema,
   directionForLanguage,
+  parseStoredTranscript,
 } from "../transcript";
 
 describe("directionForLanguage", () => {
@@ -101,5 +102,37 @@ describe("TranscriptionResultSchema", () => {
 
   it("rejects a payload without segments", () => {
     expect(TranscriptionResultSchema.safeParse({ language: "en" }).success).toBe(false);
+  });
+});
+
+describe("parseStoredTranscript", () => {
+  const segments = [
+    { start: 0, end: 1, text: "أهلا" },
+    { start: 1, end: 2.5, text: "welcome back", language: "en" },
+  ];
+
+  it("accepts the flat TranscriptSegment[] the worker persists", () => {
+    const parsed = parseStoredTranscript(segments);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) expect(parsed.segments).toHaveLength(2);
+  });
+
+  it("accepts the wrapped TranscriptionResult shape", () => {
+    const parsed = parseStoredTranscript({ language: "ar", segments });
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) expect(parsed.segments[0].text).toBe("أهلا");
+  });
+
+  it("rejects a corrupt payload without coercing it", () => {
+    const bad = parseStoredTranscript([{ start: "0", end: 1, text: "x" }]);
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(bad.error).toContain("start");
+  });
+
+  it("rejects null, primitives and empty lists", () => {
+    expect(parseStoredTranscript(null).ok).toBe(false);
+    expect(parseStoredTranscript("segments").ok).toBe(false);
+    expect(parseStoredTranscript([]).ok).toBe(false);
+    expect(parseStoredTranscript({ segments: [] }).ok).toBe(false);
   });
 });

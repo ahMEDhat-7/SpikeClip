@@ -175,4 +175,179 @@ describe("SceneGenerationService", () => {
       errorMessage: "Network timeout",
     }));
   });
+
+  // ── B3: transcript-driven semantic candidates ─────────────────────────────
+
+  function rankedMoment(
+    id: string,
+    startSec: number,
+    endSec: number,
+    score = 55,
+  ) {
+    return {
+      id,
+      startSec,
+      endSec,
+      strategy: "semantic" as const,
+      signals: [
+        { factor: "hook" as const, score: 0.8, reasons: ["opens with a question at 00:00"] },
+        { factor: "narrative" as const, score: 0.4, reasons: ["question is answered at 00:05"] },
+        { factor: "standalone" as const, score: 0.6, reasons: ["ends on a sentence boundary at 00:30"] },
+        { factor: "engagement" as const, score: 0.2, reasons: [] },
+        { factor: "contextDependency" as const, score: 0, reasons: [] },
+      ],
+      evidence: [
+        {
+          strategy: "semantic" as const,
+          factor: "hook" as const,
+          score: 0.8,
+          detail: "opens with a question at 00:00",
+          sourceStartSec: startSec,
+          sourceEndSec: endSec,
+        },
+      ],
+      baseScore: score / 100,
+      rank: 1,
+      score,
+      explanation: `semantic candidate ${id}: opens with a question at 00:00.`,
+      objective: "general" as const,
+      weightsVersion: "1",
+    };
+  }
+
+  function createMomentsService(moments: ReturnType<typeof rankedMoment>[], status = "ok") {
+    return {
+      discover: jest.fn().mockResolvedValue({
+        sourceId: "source-1",
+        status,
+        transcriptAvailable: status === "ok",
+        contentMapId: "cm-1",
+        contentMapVersion: 1,
+        provider: "openai-compatible",
+        model: "whisper-1",
+        language: "en",
+        objective: "general",
+        weightsVersion: "1",
+        discoveredCount: moments.length,
+        momentCount: moments.length,
+        moments,
+      }),
+    };
+  }
+
+  it("appends semantic candidates that no retention signal already covers", async () => {
+    const sourceRepo = createMockSourceRepo();
+    const sceneRepo = createMockSceneRepo();
+    const ytdlp = createMockYtdlp([{ start_time: 10, end_time: 40, value: 0.9 }]);
+    const moments = createMomentsService([
+      rankedMoment("sem-a", 200, 240, 62),
+      rankedMoment("sem-b", 10, 40, 40), // overlaps the heatmap scene → dropped
+    ]);
+
+    const service = new SceneGenerationService(
+      sourceRepo as any,
+      sceneRepo as any,
+      ytdlp as any,
+      moments as never,
+    );
+
+    const result = await service.generateScenes("project-1", "source-1");
+
+    expect(moments.discover).toHaveBeenCalledWith("source-1", "general");
+    const created = sceneRepo.create.mock.calls.map(
+      (c: unknown[]) => c[0] as { analysisJson: Record<string, unknown>; score: number },
+    );
+    expect(result.sceneCount).toBe(created.length);
+    expect(created.some((c) => c.analysisJson.discovery === "heatmap")).toBe(true);
+    expect(created.some((c) => c.analysisJson.discovery === "semantic")).toBe(true);
+
+    const semantic = created.find((c) => c.analysisJson.discovery === "semantic");
+    expect(semantic).toMatchObject({
+      projectId: "project-1",
+      sourceId: "source-1",
+      startTime: 200,
+      endTime: 240,
+      duration: 40,
+      rank: 2,
+    });
+    // Ranking score is stored on the same 0…1 scale as heatmap scores.
+    expect(semantic?.score).toBeCloseTo(0.62, 5);
+    expect(semantic?.analysisJson).toMatchObject({
+      objective: "general",
+      weightsVersion: "1",
+      contentMapVersion: 1,
+      explanation: expect.stringContaining("semantic candidate"),
+      evidence: expect.any(Array),
+      signals: expect.any(Array),
+    });
+  });
+
+  it("keeps retention-only behaviour when discovery finds nothing", async () => {
+    const sourceRepo = createMockSourceRepo();
+    const sceneRepo = createMockSceneRepo();
+    const ytdlp = createMockYtdlp([{ start_time: 10, end_time: 40, value: 0.9 }]);
+    const moments = createMomentsService([], "no_transcript");
+
+    const service = new SceneGenerationService(
+      sourceRepo as any,
+      sceneRepo as any,
+      ytdlp as any,
+      moments as never,
+    );
+
+    const result = await service.generateScenes("project-1", "source-1");
+
+    expect(result.sourceStatus).toBe("completed");
+    expect(result.sceneCount).toBe(sceneRepo.create.mock.calls.length);
+    expect(sceneRepo.create).toHaveBeenCalledWith(
+      expect.objectContaining({ analysisJson: expect.objectContaining({ discovery: "heatmap" }) }),
+    );
+  });
+
+  it("completes from semantic candidates alone when no retention signal exists", async () => {
+    const sourceRepo = createMockSourceRepo();
+    const sceneRepo = createMockSceneRepo();
+    const ytdlp = createMockYtdlp([], 0);
+    const moments = createMomentsService([rankedMoment("sem-only", 30, 75, 71)]);
+
+    const service = new SceneGenerationService(
+      sourceRepo as any,
+      sceneRepo as any,
+      ytdlp as any,
+      moments as never,
+    );
+
+    const result = await service.generateScenes("project-1", "source-1");
+
+    expect(result).toEqual({ sceneCount: 1, sourceStatus: "completed" });
+    expect(sceneRepo.create).toHaveBeenCalledTimes(1);
+    expect(sceneRepo.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        startTime: 30,
+        endTime: 75,
+        duration: 45,
+        rank: 1,
+        analysisJson: expect.objectContaining({ discovery: "semantic" }),
+      }),
+    );
+  });
+
+  it("still errors when no strategy produces a candidate", async () => {
+    const sourceRepo = createMockSourceRepo();
+    const sceneRepo = createMockSceneRepo();
+    const ytdlp = createMockYtdlp([], 0);
+    const moments = createMomentsService([], "no_transcript");
+
+    const service = new SceneGenerationService(
+      sourceRepo as any,
+      sceneRepo as any,
+      ytdlp as any,
+      moments as never,
+    );
+
+    const result = await service.generateScenes("project-1", "source-1");
+
+    expect(result.sourceStatus).toBe("error");
+    expect(sceneRepo.create).not.toHaveBeenCalled();
+  });
 });

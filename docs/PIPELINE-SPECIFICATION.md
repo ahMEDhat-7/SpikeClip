@@ -208,6 +208,40 @@ Each strategy emits `CandidateMoment` with:
 
 Overlapping candidates are retained until consolidation.
 
+### Implementation note (current, B3)
+
+`discoverSemanticMoments` (`packages/shared/src/algorithm/semantic-discovery.ts`)
+derives candidates from the Stage 04 transcript using bilingual (Arabic +
+English) narrative heuristics, so discovery is **never heatmap-only** (FR-008):
+
+- window search extends a start segment while the window stays within
+  `[15 s, 60 s]` and at most 6 segments, deduplicated by window identity;
+- five calibrated signals are emitted per candidate — `hook`, `narrative`,
+  `standalone`, `engagement`, `contextDependency` — each with human-readable,
+  timestamped reasons (PRD principle 3: evidence-backed AI);
+- every reason becomes a `CandidateEvidence` row carrying the source time
+  range, so any claim is traceable to the transcript;
+- Arabic and Latin marker sets are matched with Unicode word-boundary
+  expressions (`startsWithWord`/`containsWord`) because JS `\b` does not treat
+  Arabic letters as word characters.
+
+Strategy coverage today:
+
+| Strategy | Status |
+|---|---|
+| Retention/replay (heatmap) | implemented — `extractTopScenes` |
+| Duration fallback | implemented — `generateFallbackScenes` |
+| Semantic (transcript) | implemented — `discoverSemanticMoments` |
+| Narrative arc | partially (narrative signal inside the semantic window) |
+| Audio/visual event | not implemented |
+
+`SceneGenerationService` runs all available strategies for a source and
+persists them as `ProjectScene` rows tagged `analysisJson.discovery`
+(`heatmap` | `fallback` | `semantic`); semantic candidates that overlap an
+already-persisted retention candidate by ≥ 60 % of the shorter window are
+consolidated away instead of duplicated. Read-only discovery for the UI is
+`GET /projects/:projectId/sources/:sourceId/moments[?objective=…]`.
+
 ## 8. Stage 06 — Ranking and consolidation
 
 ### Initial weighted model (proposed)
@@ -233,6 +267,34 @@ Weights are hypotheses; validate using a human-labelled benchmark set. Context d
 
 ### Output
 `RankedMoment` with normalized scores, explanation, ranking version and evidence.
+
+### Implementation note (current, B3)
+
+`rankMoments` implements FR-009 over the five transcript-measurable factors.
+The proposed 8-criterion table above is **not** what runs today: visual and
+audio engagement have no signal yet (no vision/audio analysis in Stage 04),
+so those weights are folded into `engagement` rather than silently scored as
+zero. Implemented profiles (`OBJECTIVE_PROFILES`, `weightsVersion: "1"`):
+
+| Factor | general | educational | entertainment | storytelling | engagement | promotional |
+|---|---:|---:|---:|---:|---:|---:|
+| hook | .30 | .15 | .35 | .20 | .30 | .30 |
+| narrative | .25 | .30 | .15 | .40 | .20 | .25 |
+| standalone | .20 | .30 | .15 | .20 | .10 | .20 |
+| engagement | .15 | .10 | .30 | .10 | .35 | .15 |
+| contextDependency (penalty) | .10 | .15 | .05 | .10 | .05 | .10 |
+
+- `contextDependency` contributes `(1 − score)`: a window that opens on a
+  connective or a dangling pronoun is **penalised**, never rewarded.
+- Weights are selected by content objective at request time and normalised, so
+  only relative magnitudes matter; `weightsVersion` is stamped on every result
+  so historical rankings stay reproducible (FR-009).
+- Scores are relative fit, **not** virality predictions (PRD non-goal).
+- Explanations only cite factors that add value — quoting the penalty factor
+  would read backwards to a reviewer.
+- Consolidation (`consolidateCandidates`) merges windows overlapping ≥ 60 % of
+  the shorter one: the stronger window survives, it expands to cover both, and
+  evidence from every contributing strategy is preserved and de-duplicated.
 
 ## 9. Stage 07 — Boundary optimization
 

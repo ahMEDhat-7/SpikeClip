@@ -43,6 +43,15 @@ export class ContentMapService {
     return { jobId, status: "queued" };
   }
 
+  /**
+   * Tenant check only — used by routes (e.g. moment discovery) that must
+   * answer for a source that may not have a ContentMap yet.
+   * Throws 404 for both unknown projects and cross-tenant access.
+   */
+  async assertAccess(userId: string, projectId: string, sourceId: string): Promise<void> {
+    await this.resolveSource(userId, projectId, sourceId);
+  }
+
   async getContentMap(userId: string, projectId: string, sourceId: string): Promise<ContentMapResponse> {
     await this.resolveSource(userId, projectId, sourceId);
     const record = await this.prisma.contentMap.findFirst({

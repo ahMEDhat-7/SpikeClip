@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-15T09:23:55.220Z",
-  "commit": "924b0314c13ed0a51c4a10846df3ae9624ab1405",
+  "generatedAt": "2026-12-15T10:32:43.250Z",
+  "commit": "c51a87152ecacbf792b134779201e4d9770d5723",
   "generator": "scripts/repo-map.ts",
   "notes": [
     "module-level import edges aggregated from dependency-cruiser file-level output",
@@ -55,7 +55,14 @@
       "id": "file:apps/api/src/application/services/__tests__/scene-generation.service.spec.ts",
       "kind": "file",
       "path": "apps/api/src/application/services/__tests__/scene-generation.service.spec.ts",
-      "loc": 179,
+      "loc": 354,
+      "mod": "module:api/application"
+    },
+    {
+      "id": "file:apps/api/src/application/services/__tests__/semantic-moments.service.spec.ts",
+      "kind": "file",
+      "path": "apps/api/src/application/services/__tests__/semantic-moments.service.spec.ts",
+      "loc": 112,
       "mod": "module:api/application"
     },
     {
@@ -104,14 +111,21 @@
       "id": "file:apps/api/src/application/services/scene-generation.module.ts",
       "kind": "file",
       "path": "apps/api/src/application/services/scene-generation.module.ts",
-      "loc": 25,
+      "loc": 33,
       "mod": "module:api/application"
     },
     {
       "id": "file:apps/api/src/application/services/scene-generation.service.ts",
       "kind": "file",
       "path": "apps/api/src/application/services/scene-generation.service.ts",
-      "loc": 118,
+      "loc": 187,
+      "mod": "module:api/application"
+    },
+    {
+      "id": "file:apps/api/src/application/services/semantic-moments.service.ts",
+      "kind": "file",
+      "path": "apps/api/src/application/services/semantic-moments.service.ts",
+      "loc": 114,
       "mod": "module:api/application"
     },
     {
@@ -245,6 +259,13 @@
       "kind": "file",
       "path": "apps/api/src/domain/repositories/clip.repository.ts",
       "loc": 14,
+      "mod": "module:api/domain"
+    },
+    {
+      "id": "file:apps/api/src/domain/repositories/content-map.repository.ts",
+      "kind": "file",
+      "path": "apps/api/src/domain/repositories/content-map.repository.ts",
+      "loc": 27,
       "mod": "module:api/domain"
     },
     {
@@ -560,6 +581,13 @@
       "kind": "file",
       "path": "apps/api/src/infrastructure/database/repositories/prisma-clip.repository.ts",
       "loc": 141,
+      "mod": "module:api/infra/database"
+    },
+    {
+      "id": "file:apps/api/src/infrastructure/database/repositories/prisma-content-map.repository.ts",
+      "kind": "file",
+      "path": "apps/api/src/infrastructure/database/repositories/prisma-content-map.repository.ts",
+      "loc": 32,
       "mod": "module:api/infra/database"
     },
     {
@@ -1210,14 +1238,14 @@
       "id": "file:apps/api/src/presentation/projects/content-map.controller.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/projects/content-map.controller.ts",
-      "loc": 33,
+      "loc": 65,
       "mod": "module:api/presentation/projects"
     },
     {
       "id": "file:apps/api/src/presentation/projects/content-map.service.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/projects/content-map.service.ts",
-      "loc": 82,
+      "loc": 91,
       "mod": "module:api/presentation/projects"
     },
     {
@@ -2509,6 +2537,13 @@
       "mod": "module:shared/algorithm"
     },
     {
+      "id": "file:packages/shared/src/algorithm/__tests__/semantic-discovery.test.ts",
+      "kind": "file",
+      "path": "packages/shared/src/algorithm/__tests__/semantic-discovery.test.ts",
+      "loc": 333,
+      "mod": "module:shared/algorithm"
+    },
+    {
       "id": "file:packages/shared/src/algorithm/fallback-discovery.ts",
       "kind": "file",
       "path": "packages/shared/src/algorithm/fallback-discovery.ts",
@@ -2519,7 +2554,7 @@
       "id": "file:packages/shared/src/algorithm/index.ts",
       "kind": "file",
       "path": "packages/shared/src/algorithm/index.ts",
-      "loc": 14,
+      "loc": 39,
       "mod": "module:shared/algorithm"
     },
     {
@@ -2527,6 +2562,13 @@
       "kind": "file",
       "path": "packages/shared/src/algorithm/merge.ts",
       "loc": 476,
+      "mod": "module:shared/algorithm"
+    },
+    {
+      "id": "file:packages/shared/src/algorithm/semantic-discovery.ts",
+      "kind": "file",
+      "path": "packages/shared/src/algorithm/semantic-discovery.ts",
+      "loc": 579,
       "mod": "module:shared/algorithm"
     },
     {
@@ -2547,7 +2589,7 @@
       "id": "file:packages/shared/src/content/__tests__/transcript.test.ts",
       "kind": "file",
       "path": "packages/shared/src/content/__tests__/transcript.test.ts",
-      "loc": 106,
+      "loc": 139,
       "mod": "module:shared/content"
     },
     {
@@ -2568,7 +2610,7 @@
       "id": "file:packages/shared/src/content/transcript.ts",
       "kind": "file",
       "path": "packages/shared/src/content/transcript.ts",
-      "loc": 75,
+      "loc": 110,
       "mod": "module:shared/content"
     },
     {
@@ -3209,6 +3251,14 @@
       "path": "apps/api/src/presentation/projects/content-map.controller.ts"
     },
     {
+      "id": "route:GET /api/projects/:projectId/sources/:sourceId/moments",
+      "kind": "route",
+      "method": "GET",
+      "subpath": "/api/projects/:projectId/sources/:sourceId/moments",
+      "handler": "ContentMapController.getMoments",
+      "path": "apps/api/src/presentation/projects/content-map.controller.ts"
+    },
+    {
       "id": "route:GET /api/studio/:jobId/project",
       "kind": "route",
       "method": "GET",
@@ -3782,6 +3832,11 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:apps/api/src/application/services/__tests__/semantic-moments.service.spec.ts",
+      "to": "module:api/application",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:apps/api/src/application/services/media-acquisition.module.ts",
       "to": "module:api/application",
       "type": "belongs-to"
@@ -3823,6 +3878,11 @@
     },
     {
       "from": "file:apps/api/src/application/services/scene-generation.service.ts",
+      "to": "module:api/application",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/application/services/semantic-moments.service.ts",
       "to": "module:api/application",
       "type": "belongs-to"
     },
@@ -3918,6 +3978,11 @@
     },
     {
       "from": "file:apps/api/src/domain/repositories/clip.repository.ts",
+      "to": "module:api/domain",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/domain/repositories/content-map.repository.ts",
       "to": "module:api/domain",
       "type": "belongs-to"
     },
@@ -4204,6 +4269,16 @@
     {
       "from": "file:apps/api/src/infrastructure/database/repositories/prisma-clip.repository.ts",
       "to": "table:postgres.Clip",
+      "type": "reads-writes"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/database/repositories/prisma-content-map.repository.ts",
+      "to": "module:api/infra/database",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/database/repositories/prisma-content-map.repository.ts",
+      "to": "table:postgres.ContentMap",
       "type": "reads-writes"
     },
     {
@@ -5752,6 +5827,11 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:packages/shared/src/algorithm/__tests__/semantic-discovery.test.ts",
+      "to": "module:shared/algorithm",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:packages/shared/src/algorithm/fallback-discovery.ts",
       "to": "module:shared/algorithm",
       "type": "belongs-to"
@@ -5763,6 +5843,11 @@
     },
     {
       "from": "file:packages/shared/src/algorithm/merge.ts",
+      "to": "module:shared/algorithm",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:packages/shared/src/algorithm/semantic-discovery.ts",
       "to": "module:shared/algorithm",
       "type": "belongs-to"
     },
@@ -6518,6 +6603,11 @@
     },
     {
       "from": "route:GET /api/projects/:projectId/sources/:sourceId/content-map",
+      "to": "file:apps/api/src/presentation/projects/content-map.controller.ts",
+      "type": "handled-by"
+    },
+    {
+      "from": "route:GET /api/projects/:projectId/sources/:sourceId/moments",
       "to": "file:apps/api/src/presentation/projects/content-map.controller.ts",
       "type": "handled-by"
     },

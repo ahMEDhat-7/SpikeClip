@@ -268,7 +268,8 @@ model ContentMap {
   model           String
   /// Top-level detected language (BCP-47) when the provider reports one.
   language        String?
-  /// TranscriptSegment[] (see @spikeclip/shared TranscriptionResultSchema).
+  /// Transcript payload: flat `TranscriptSegment[]` (see @spikeclip/shared
+  /// `parseStoredTranscript`, which also accepts the wrapped result shape).
   segments        Json
   /// Provider/model/request provenance: host, timings, extraction timestamp.
   provenanceJson  Json?

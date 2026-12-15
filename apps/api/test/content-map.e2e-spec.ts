@@ -233,4 +233,97 @@ describe("ContentMap transcription (e2e)", () => {
       .get(`/api/projects/${owner.projectId}/sources/${owner.sourceId}/content-map`)
       .expect(401);
   });
+
+  // ── Stage 05/06: transcript-driven moment discovery (FR-008/FR-009) ──────
+
+  /** Version 2 of the owner's transcript: long enough to form 15–60 s windows. */
+  async function seedDiscoveryTranscript(): Promise<void> {
+    await prisma.contentMap.create({
+      data: {
+        projectId: owner.projectId,
+        projectSourceId: owner.sourceId,
+        version: 2,
+        provider: "openai-compatible",
+        model: "whisper-1",
+        language: "en",
+        segments: [
+          { start: 0, end: 9, text: "Why did this happen to the whole market?" },
+          { start: 9, end: 24, text: "Because timing decides everything, as always." },
+          { start: 40, end: 55, text: "Never ignore the first warning sign of trouble." },
+        ],
+        provenanceJson: { segmentCount: 3 },
+      },
+    });
+  }
+
+  it("returns ranked, evidence-backed moments for the transcript owner", async () => {
+    await seedDiscoveryTranscript();
+
+    const res = await request(app.getHttpServer())
+      .get(`/api/projects/${owner.projectId}/sources/${owner.sourceId}/moments`)
+      .set("Cookie", owner.cookie)
+      .expect(200);
+
+    expect(res.body).toMatchObject({
+      status: "ok",
+      transcriptAvailable: true,
+      objective: "general",
+      weightsVersion: expect.any(String),
+    });
+    expect(res.body.momentCount).toBeGreaterThan(0);
+    expect(res.body.moments[0]).toMatchObject({
+      rank: 1,
+      objective: "general",
+      strategy: "semantic",
+      explanation: expect.stringContaining("semantic candidate"),
+    });
+    expect(res.body.moments[0].signals).toHaveLength(5);
+    for (const evidence of res.body.moments[0].evidence) {
+      expect(evidence.sourceEndSec).toBeGreaterThanOrEqual(evidence.sourceStartSec);
+    }
+  });
+
+  it("re-ranks under a requested content objective", async () => {
+    const res = await request(app.getHttpServer())
+      .get(`/api/projects/${owner.projectId}/sources/${owner.sourceId}/moments?objective=storytelling`)
+      .set("Cookie", owner.cookie)
+      .expect(200);
+
+    expect(res.body.objective).toBe("storytelling");
+    for (const moment of res.body.moments) expect(moment.objective).toBe("storytelling");
+  });
+
+  it("rejects an unknown objective with 400", async () => {
+    await request(app.getHttpServer())
+      .get(`/api/projects/${owner.projectId}/sources/${owner.sourceId}/moments?objective=viral`)
+      .set("Cookie", owner.cookie)
+      .expect(400);
+  });
+
+  it("answers 200 with an empty list for a source that was never transcribed", async () => {
+    const res = await request(app.getHttpServer())
+      .get(`/api/projects/${foreign.projectId}/sources/${foreign.sourceId}/moments`)
+      .set("Cookie", foreign.cookie)
+      .expect(200);
+
+    expect(res.body).toMatchObject({
+      status: "no_transcript",
+      transcriptAvailable: false,
+      momentCount: 0,
+      moments: [],
+    });
+  });
+
+  it("never leaks another tenant's transcript-derived moments (404)", async () => {
+    await request(app.getHttpServer())
+      .get(`/api/projects/${owner.projectId}/sources/${owner.sourceId}/moments`)
+      .set("Cookie", foreign.cookie)
+      .expect(404);
+  });
+
+  it("rejects unauthenticated moment discovery with 401", async () => {
+    await request(app.getHttpServer())
+      .get(`/api/projects/${owner.projectId}/sources/${owner.sourceId}/moments`)
+      .expect(401);
+  });
 });
