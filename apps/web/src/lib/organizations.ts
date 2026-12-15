@@ -205,4 +205,28 @@ export function rejectInvitation(
   return request(`/invitations/${encodeURIComponent(token)}/reject`, { method: "POST" });
 }
 
+/** One row of the organization activity feed (B6, SECURITY-AUTH §12). */
+export interface AuditEventView {
+  id: string;
+  actorUserId: string | null;
+  organizationId: string | null;
+  projectId: string | null;
+  /** Closed vocabulary from the API (`AUDIT_ACTIONS`), rendered humanized. */
+  action: string;
+  targetType: string;
+  targetId: string;
+  /** Never contains credentials — invitation tokens are deliberately excluded. */
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+/** Owner/admin only (manageOrganization); others get 403 from the server. */
+export function getOrganizationAudit(
+  organizationId: string,
+  limit?: number,
+): Promise<AuditEventView[]> {
+  const query = limit === undefined ? "" : `?limit=${encodeURIComponent(String(limit))}`;
+  return request(`/organizations/${organizationId}/audit${query}`);
+}
+
 export { ApiError };

@@ -9,6 +9,8 @@ import { SourceService } from "./source.service";
 import { SceneService } from "./scene.service";
 import { ClipService } from "./clip.service";
 import { ContentMapService } from "./content-map.service";
+import { UsageController } from "./usage.controller";
+import { UsageService } from "../../application/services/usage.service";
 import { PrismaProjectRepository } from "../../infrastructure/database/repositories/prisma-project.repository";
 import { PrismaProjectSourceRepository } from "../../infrastructure/database/repositories/prisma-project-source.repository";
 import { PrismaProjectSceneRepository } from "../../infrastructure/database/repositories/prisma-project-scene.repository";
@@ -25,6 +27,7 @@ import { StorageModule } from "../../infrastructure/storage/storage.module";
 import { SceneGenerationModule } from "../../application/services/scene-generation.module";
 import { ProjectExportModule } from "../../application/services/project-export.module";
 import { AccessModule } from "../../application/services/access.module";
+import { AuditModule } from "../../application/services/audit.module";
 
 @Module({
   imports: [
@@ -35,14 +38,24 @@ import { AccessModule } from "../../application/services/access.module";
     StorageModule,
     // Provides ProjectAccessService — the one project authorization rule.
     AccessModule,
+    // Provides AuditService (rights-confirmation + project-deletion events).
+    AuditModule,
   ],
-  controllers: [ProjectController, SourceController, SceneController, ClipController, ContentMapController],
+  controllers: [
+    ProjectController,
+    SourceController,
+    SceneController,
+    ClipController,
+    ContentMapController,
+    UsageController,
+  ],
   providers: [
     ProjectService,
     SourceService,
     SceneService,
     ClipService,
     ContentMapService,
+    UsageService,
     { provide: PROJECT_REPOSITORY, useClass: PrismaProjectRepository },
     { provide: PROJECT_SOURCE_REPOSITORY, useClass: PrismaProjectSourceRepository },
     { provide: PROJECT_SCENE_REPOSITORY, useClass: PrismaProjectSceneRepository },

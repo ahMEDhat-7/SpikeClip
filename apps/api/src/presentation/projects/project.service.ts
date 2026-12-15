@@ -5,6 +5,7 @@ import { PROJECT_SCENE_REPOSITORY, type ProjectSceneRepository } from "../../dom
 import { GENERATED_CLIP_REPOSITORY, type GeneratedClipRepository } from "../../domain/repositories/generated-clip.repository";
 import { YOUTUBE_CONNECTION_REPOSITORY, type YoutubeConnectionRepository } from "../../domain/repositories/youtube-connection.repository";
 import { ProjectAccessService } from "../../application/services/project-access.service";
+import { AuditService } from "../../application/services/audit.service";
 
 @Injectable()
 export class ProjectService {
@@ -17,6 +18,7 @@ export class ProjectService {
     @Inject(GENERATED_CLIP_REPOSITORY) private readonly clipRepo: GeneratedClipRepository,
     @Inject(YOUTUBE_CONNECTION_REPOSITORY) private readonly connectionRepo: YoutubeConnectionRepository,
     private readonly access: ProjectAccessService,
+    private readonly audit: AuditService,
   ) {}
 
   /** Personal projects plus every project owned by an organization I belong to. */
@@ -62,8 +64,17 @@ export class ProjectService {
   }
 
   async remove(userId: string, projectId: string) {
-    await this.access.requireEdit(projectId, userId);
-    return this.projectRepo.delete(projectId);
+    const grant = await this.access.requireEdit(projectId, userId);
+    await this.projectRepo.delete(projectId);
+    await this.audit.record({
+      actorUserId: userId,
+      organizationId: grant.project.organizationId,
+      projectId,
+      action: "project.deleted",
+      targetType: "project",
+      targetId: projectId,
+      metadata: { name: grant.project.name },
+    });
   }
 
   async getWithDetails(userId: string, projectId: string) {

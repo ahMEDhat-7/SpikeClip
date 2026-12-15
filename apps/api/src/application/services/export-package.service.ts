@@ -8,6 +8,7 @@ import {
 import { QUEUE_SERVICE, type QueueService } from "../../domain/services/queue";
 import { ExportDownloadSigner, type ExportSignedDownload } from "../../infrastructure/auth/export-download-signer";
 import { ProjectAccessService } from "./project-access.service";
+import { AuditService } from "./audit.service";
 
 /**
  * FR-017 export packages — creation, listing and download authorization.
@@ -29,6 +30,7 @@ export class ExportPackageService {
     @Inject(EXPORT_PACKAGE_REPOSITORY) private readonly exportRepo: ExportPackageRepository,
     @Inject(QUEUE_SERVICE) private readonly queueService: QueueService,
     private readonly access: ProjectAccessService,
+    private readonly audit: AuditService,
     signer: ExportDownloadSigner,
   ) {
     this.downloadSigner = signer;
@@ -84,6 +86,14 @@ export class ExportPackageService {
     const filename = `spikeclip-export-${record.id.slice(0, 8)}.zip`;
     const signed: ExportSignedDownload = this.downloadSigner.issue(record.projectId, record.id, filename);
     this.logger.log(`Export package download issued exportId=${record.id} actor=${userId}`);
+    await this.audit.record({
+      actorUserId: userId,
+      projectId: record.projectId,
+      action: "export.download_issued",
+      targetType: "export_package",
+      targetId: record.id,
+      metadata: { bytes: record.bytes, expires: signed.expires },
+    });
     return { url: signed.url, expires: signed.expires, filename };
   }
 

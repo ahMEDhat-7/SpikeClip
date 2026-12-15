@@ -32,6 +32,7 @@ import type {
   Organization,
   OrganizationMember,
 } from "../../domain/entities/organization.entity";
+import { AuditService } from "./audit.service";
 
 /**
  * Organizations, membership and invitations (FR-002).
@@ -67,6 +68,7 @@ export class OrganizationService {
     private readonly invitationRepo: OrganizationInvitationRepository,
     @Inject(PROJECT_REPOSITORY) private readonly projectRepo: ProjectRepository,
     @Inject(USER_REPOSITORY) private readonly userRepo: UserRepository,
+    private readonly audit: AuditService,
   ) {}
 
   // ---------------------------------------------------------------- org CRUD
@@ -76,6 +78,14 @@ export class OrganizationService {
     const organization = await this.orgRepo.create({ name });
     await this.orgRepo.addMember({ organizationId: organization.id, userId, role: "owner" });
     this.logger.log(`organization created id=${organization.id} owner=${userId}`);
+    await this.audit.record({
+      actorUserId: userId,
+      organizationId: organization.id,
+      action: "organization.created",
+      targetType: "organization",
+      targetId: organization.id,
+      metadata: { name },
+    });
     return { ...organization.toRaw(), myRole: "owner" satisfies OrganizationRole, memberCount: 1 };
   }
 
@@ -128,6 +138,14 @@ export class OrganizationService {
     }
     const { name } = parseInput(UpdateOrganizationSchema, body);
     const updated = await this.orgRepo.updateName(organization.id, name);
+    await this.audit.record({
+      actorUserId: userId,
+      organizationId: organization.id,
+      action: "organization.renamed",
+      targetType: "organization",
+      targetId: organization.id,
+      metadata: { name },
+    });
     return { ...updated.toRaw(), myRole: role };
   }
 
@@ -146,6 +164,16 @@ export class OrganizationService {
     this.logger.log(
       `organization deleted id=${organization.id} actor=${userId} transferredProjects=${transferred}`,
     );
+    // Recorded after the delete succeeded — the row has no FK and outlives
+    // the organization it describes.
+    await this.audit.record({
+      actorUserId: userId,
+      organizationId: organization.id,
+      action: "organization.deleted",
+      targetType: "organization",
+      targetId: organization.id,
+      metadata: { transferredProjects: transferred },
+    });
     return { deleted: true, transferredProjects: transferred };
   }
 
@@ -172,6 +200,14 @@ export class OrganizationService {
     this.logger.log(
       `member role changed org=${organizationId} actor=${userId} target=${targetUserId} role=${nextRole}`,
     );
+    await this.audit.record({
+      actorUserId: userId,
+      organizationId,
+      action: "organization.member_role_changed",
+      targetType: "member",
+      targetId: targetUserId,
+      metadata: { role: nextRole },
+    });
     return { userId: targetUserId, role: updated.role };
   }
 
@@ -202,6 +238,14 @@ export class OrganizationService {
     this.logger.log(
       `member ${isSelf ? "left" : "removed"} org=${organizationId} actor=${userId} target=${targetUserId}`,
     );
+    await this.audit.record({
+      actorUserId: userId,
+      organizationId,
+      action: isSelf ? "organization.member_left" : "organization.member_removed",
+      targetType: "member",
+      targetId: targetUserId,
+      metadata: { role: target.role },
+    });
     return { removed: true, userId: targetUserId };
   }
 
@@ -241,6 +285,16 @@ export class OrganizationService {
 
     const inviteUrl = `${(process.env.FRONTEND_URL || "http://localhost:3000").replace(/\/$/, "")}/invite/${token}`;
     this.logger.log(`invitation created org=${organizationId} actor=${userId} email=${input.email}`);
+    await this.audit.record({
+      actorUserId: userId,
+      organizationId,
+      action: "organization.invitation_created",
+      targetType: "invitation",
+      targetId: invitation.id,
+      // Deliberately NOT the token: an audit row is readable by admins and
+      // must never carry the credential itself.
+      metadata: { email: input.email, role: input.role },
+    });
     // The token exists in exactly two places: this response and the URL the
     // inviter shares. Reads never return it.
     return { invitation: invitation.toPublic(), inviteUrl };
@@ -265,6 +319,14 @@ export class OrganizationService {
       throw new ConflictException(`Invitation is already ${invitation.status}`);
     }
     const revoked = await this.invitationRepo.resolve(invitation.id, "revoked");
+    await this.audit.record({
+      actorUserId: userId,
+      organizationId,
+      action: "organization.invitation_revoked",
+      targetType: "invitation",
+      targetId: invitation.id,
+      metadata: { email: invitation.email },
+    });
     return revoked.toPublic();
   }
 
@@ -320,6 +382,14 @@ export class OrganizationService {
     if (existing === null) {
       this.logger.log(`invitation accepted org=${organization.id} user=${userId} role=${role}`);
     }
+    await this.audit.record({
+      actorUserId: userId,
+      organizationId: organization.id,
+      action: "organization.invitation_accepted",
+      targetType: "invitation",
+      targetId: invitation.id,
+      metadata: { email: invitation.email, role: member.role, wasMember: existing !== null },
+    });
 
     return { organization: organization.toRaw(), role: member.role, memberCount: await this.countMembers(organization.id) };
   }
@@ -331,7 +401,28 @@ export class OrganizationService {
     }
     const rejected = await this.invitationRepo.resolve(invitation.id, "rejected");
     this.logger.log(`invitation rejected org=${invitation.organizationId} user=${userId}`);
+    await this.audit.record({
+      actorUserId: userId,
+      organizationId: invitation.organizationId,
+      action: "organization.invitation_rejected",
+      targetType: "invitation",
+      targetId: invitation.id,
+      metadata: { email: invitation.email },
+    });
     return rejected.toPublic();
+  }
+
+  /**
+   * Organization activity feed (SECURITY-AUTH.md §12). Owner/admin only —
+   * `manageOrganization` is the same capability as rename, and members
+   * without it get 403 (they already know the organization exists).
+   */
+  async getAudit(userId: string, organizationId: string, limit?: number) {
+    const { role } = await this.requireMembership(organizationId, userId);
+    if (!hasCapability(role, "manageOrganization")) {
+      throw new ForbiddenException("Your role does not allow viewing organization activity");
+    }
+    return this.audit.listForOrganization(organizationId, limit);
   }
 
   // -------------------------------------------------------------- internals

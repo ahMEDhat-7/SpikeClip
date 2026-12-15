@@ -195,6 +195,14 @@ Open gaps (must be closed before they affect users):
 - Encryption in transit.
 - Secrets management.
 - Data retention and deletion policy.
-- Audit logging.
+- **Audit logging — implemented (B6)**: an append-only `AuditEvent` table
+  records the closed action set in `domain/audit-actions.ts` (organization
+  lifecycle, membership and invitation changes, rights confirmation, export
+  download issuance, project deletion). Rows carry no foreign keys on purpose:
+  an audit entry must outlive the user, organization or project it describes.
+  Writes are best-effort — an audit-store outage is logged at error level but
+  never fails the audited operation. Reads are owner/admin only for
+  organization trails (`GET /organizations/:id/audit`, `manageOrganization`),
+  and an invitation's token is never written to or readable from an audit row.
 - No sensitive payloads in application logs.
 - Backups and restore tests.

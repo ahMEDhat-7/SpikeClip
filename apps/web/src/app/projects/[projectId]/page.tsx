@@ -12,6 +12,7 @@ import { VideoBrowser } from "@/presentation/components/youtube/VideoBrowser";
 import { UrlSourceInput } from "@/presentation/components/projects/UrlSourceInput";
 import { SourceList } from "@/presentation/components/projects/SourceList";
 import { SceneResults } from "@/presentation/components/scenes/SceneResults";
+import { ProjectUsageCard } from "@/presentation/components/projects/ProjectUsageCard";
 import { PlatformSelector } from "@/presentation/components/studio/PlatformSelector";
 import { PLATFORMS, type Platform, type PlatformId } from "@/domain/entities/platform";
 import { useProjectDetails } from "@/application/hooks/use-projects";
@@ -359,6 +360,8 @@ function ProjectDetailContent() {
             </CardContent>
           </Card>
         )}
+
+        <ProjectUsageCard projectId={projectId} />
       </div>
     </div>
   );

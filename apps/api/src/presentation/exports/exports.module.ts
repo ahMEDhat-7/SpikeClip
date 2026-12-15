@@ -15,9 +15,10 @@ import { PROJECT_REPOSITORY } from "../../domain/repositories/project.repository
 import { ExternalModule } from "../../infrastructure/external/external.module";
 import { StorageModule } from "../../infrastructure/storage/storage.module";
 import { AccessModule } from "../../application/services/access.module";
+import { AuditModule } from "../../application/services/audit.module";
 
 @Module({
-  imports: [ExternalModule, StorageModule, AccessModule],
+  imports: [ExternalModule, StorageModule, AccessModule, AuditModule],
   controllers: [ExportPackageController],
   providers: [
     ExportPackageService,

@@ -5,6 +5,7 @@ import { ExportDownloadSigner } from "../../../infrastructure/auth/export-downlo
 import type { ProjectRepository } from "../../../domain/repositories/project.repository";
 import type { OrganizationRepository } from "../../../domain/repositories/organization.repository";
 import { ProjectAccessService } from "../project-access.service";
+import type { AuditService } from "../audit.service";
 import type {
   ExportPackageRecord,
   ExportPackageRepository,
@@ -95,10 +96,12 @@ function createHarness(options?: { projects?: Record<string, ProjectFixture> }):
     projectRepo as unknown as ProjectRepository,
     organizationRepo as unknown as OrganizationRepository,
   );
+  const audit = { record: jest.fn(async () => undefined) } as unknown as AuditService;
   const service = new ExportPackageService(
     exportRepo as unknown as ExportPackageRepository,
     queue as unknown as QueueService,
     access,
+    audit,
     signer,
   );
   return { service, projectRepo, exportRepo, queue };

@@ -75,7 +75,7 @@ Technical/visual/content checks and outcome.
 Set of validated artifacts packaged for download.
 
 ### AuditEvent
-Security and administrative actions with actor, tenant, target and timestamp.
+Security and administrative actions with actor, tenant, target and timestamp. **Implemented (B6)**: append-only (no update/delete path), deliberately without foreign keys so rows outlive their subjects, `action` is a closed set (`domain/audit-actions.ts`), writes are best-effort, and invitation tokens are excluded from metadata by design.
 
 ## 3. Relationship diagram
 

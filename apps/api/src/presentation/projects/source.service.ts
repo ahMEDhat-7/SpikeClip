@@ -2,6 +2,7 @@ import { Injectable, Inject, Logger, NotFoundException, BadRequestException } fr
 import { PROJECT_SOURCE_REPOSITORY, type ProjectSourceRepository } from "../../domain/repositories/project-source.repository";
 import { YOUTUBE_STUDIO_PROVIDER, type YoutubeStudioProvider } from "../../domain/ports/youtube-studio.provider";
 import { ProjectAccessService } from "../../application/services/project-access.service";
+import { AuditService } from "../../application/services/audit.service";
 import { YtdlpService } from "../../infrastructure/external/ytdlp.service";
 
 @Injectable()
@@ -13,6 +14,7 @@ export class SourceService {
     @Inject(YOUTUBE_STUDIO_PROVIDER) private readonly youtubeProvider: YoutubeStudioProvider,
     private readonly access: ProjectAccessService,
     private readonly ytdlpService: YtdlpService,
+    private readonly audit: AuditService,
   ) {}
 
   async list(userId: string, projectId: string) {
@@ -103,6 +105,17 @@ export class SourceService {
     if (!source || source.projectId !== projectId) {
       throw new NotFoundException("Source not found");
     }
+    // Audited BEFORE the write: if the write fails the event would claim
+    // confirmation that never persisted — a false positive here is worse than
+    // a missing row (the error log still carries the attempt).
+    await this.audit.record({
+      actorUserId: userId,
+      projectId,
+      action: "source.rights_confirmed",
+      targetType: "source",
+      targetId: sourceId,
+      metadata: { videoId: source.youtubeVideoId },
+    });
     return this.sourceRepo.update(sourceId, {
       rightsConfirmed: true,
       rightsConfirmedAt: new Date(),

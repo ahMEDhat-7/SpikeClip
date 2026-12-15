@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-15T14:36:43.433Z",
-  "commit": "9d70ce76ef5ae2cb5dfc584857a556d66d21f539",
+  "generatedAt": "2026-12-15T21:21:01.996Z",
+  "commit": "86bbc0082651710e1ecd3a0c3c07880d7a8b13a7",
   "generator": "scripts/repo-map.ts",
   "notes": [
     "module-level import edges aggregated from dependency-cruiser file-level output",
@@ -9,13 +9,6 @@
     "queue publishes/consumes: static Queue/Worker constructor inspection"
   ],
   "nodes": [
-    {
-      "id": "file:apps/api/src/__zod-probe.ts",
-      "kind": "file",
-      "path": "apps/api/src/__zod-probe.ts",
-      "loc": 14,
-      "mod": "module:api/app-shell"
-    },
     {
       "id": "file:apps/api/src/app.module.ts",
       "kind": "file",
@@ -66,17 +59,24 @@
       "mod": "module:api/application"
     },
     {
+      "id": "file:apps/api/src/application/services/__tests__/audit.service.spec.ts",
+      "kind": "file",
+      "path": "apps/api/src/application/services/__tests__/audit.service.spec.ts",
+      "loc": 102,
+      "mod": "module:api/application"
+    },
+    {
       "id": "file:apps/api/src/application/services/__tests__/export-package.service.spec.ts",
       "kind": "file",
       "path": "apps/api/src/application/services/__tests__/export-package.service.spec.ts",
-      "loc": 299,
+      "loc": 302,
       "mod": "module:api/application"
     },
     {
       "id": "file:apps/api/src/application/services/__tests__/organization.service.spec.ts",
       "kind": "file",
       "path": "apps/api/src/application/services/__tests__/organization.service.spec.ts",
-      "loc": 496,
+      "loc": 498,
       "mod": "module:api/application"
     },
     {
@@ -94,6 +94,13 @@
       "mod": "module:api/application"
     },
     {
+      "id": "file:apps/api/src/application/services/__tests__/usage.service.spec.ts",
+      "kind": "file",
+      "path": "apps/api/src/application/services/__tests__/usage.service.spec.ts",
+      "loc": 218,
+      "mod": "module:api/application"
+    },
+    {
       "id": "file:apps/api/src/application/services/access.module.ts",
       "kind": "file",
       "path": "apps/api/src/application/services/access.module.ts",
@@ -101,10 +108,24 @@
       "mod": "module:api/application"
     },
     {
+      "id": "file:apps/api/src/application/services/audit.module.ts",
+      "kind": "file",
+      "path": "apps/api/src/application/services/audit.module.ts",
+      "loc": 20,
+      "mod": "module:api/application"
+    },
+    {
+      "id": "file:apps/api/src/application/services/audit.service.ts",
+      "kind": "file",
+      "path": "apps/api/src/application/services/audit.service.ts",
+      "loc": 67,
+      "mod": "module:api/application"
+    },
+    {
       "id": "file:apps/api/src/application/services/export-package.service.ts",
       "kind": "file",
       "path": "apps/api/src/application/services/export-package.service.ts",
-      "loc": 138,
+      "loc": 148,
       "mod": "module:api/application"
     },
     {
@@ -125,7 +146,7 @@
       "id": "file:apps/api/src/application/services/organization.service.ts",
       "kind": "file",
       "path": "apps/api/src/application/services/organization.service.ts",
-      "loc": 393,
+      "loc": 484,
       "mod": "module:api/application"
     },
     {
@@ -185,6 +206,13 @@
       "mod": "module:api/application"
     },
     {
+      "id": "file:apps/api/src/application/services/usage.service.ts",
+      "kind": "file",
+      "path": "apps/api/src/application/services/usage.service.ts",
+      "loc": 233,
+      "mod": "module:api/application"
+    },
+    {
       "id": "file:apps/api/src/application/use-cases/create-job.use-case.ts",
       "kind": "file",
       "path": "apps/api/src/application/use-cases/create-job.use-case.ts",
@@ -197,6 +225,13 @@
       "path": "apps/api/src/application/use-cases/export-clips.use-case.ts",
       "loc": 156,
       "mod": "module:api/application"
+    },
+    {
+      "id": "file:apps/api/src/domain/audit-actions.ts",
+      "kind": "file",
+      "path": "apps/api/src/domain/audit-actions.ts",
+      "loc": 29,
+      "mod": "module:api/domain"
     },
     {
       "id": "file:apps/api/src/domain/entities/__tests__/clip-entity-e2e.spec.ts",
@@ -315,6 +350,13 @@
       "kind": "file",
       "path": "apps/api/src/domain/ports/youtube-studio.provider.ts",
       "loc": 18,
+      "mod": "module:api/domain"
+    },
+    {
+      "id": "file:apps/api/src/domain/repositories/audit-event.repository.ts",
+      "kind": "file",
+      "path": "apps/api/src/domain/repositories/audit-event.repository.ts",
+      "loc": 36,
       "mod": "module:api/domain"
     },
     {
@@ -665,6 +707,13 @@
       "kind": "file",
       "path": "apps/api/src/infrastructure/database/repositories/__tests__/tech13-ownership.spec.ts",
       "loc": 219,
+      "mod": "module:api/infra/database"
+    },
+    {
+      "id": "file:apps/api/src/infrastructure/database/repositories/prisma-audit-event.repository.ts",
+      "kind": "file",
+      "path": "apps/api/src/infrastructure/database/repositories/prisma-audit-event.repository.ts",
+      "loc": 87,
       "mod": "module:api/infra/database"
     },
     {
@@ -1273,7 +1322,7 @@
       "id": "file:apps/api/src/presentation/exports/exports.module.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/exports/exports.module.ts",
-      "loc": 41,
+      "loc": 42,
       "mod": "module:api/presentation/exports"
     },
     {
@@ -1329,14 +1378,14 @@
       "id": "file:apps/api/src/presentation/organizations/organizations.controller.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/organizations/organizations.controller.ts",
-      "loc": 128,
+      "loc": 147,
       "mod": "module:api/presentation/organizations"
     },
     {
       "id": "file:apps/api/src/presentation/organizations/organizations.module.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/organizations/organizations.module.ts",
-      "loc": 33,
+      "loc": 34,
       "mod": "module:api/presentation/organizations"
     },
     {
@@ -1420,14 +1469,14 @@
       "id": "file:apps/api/src/presentation/projects/project.service.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/projects/project.service.ts",
-      "loc": 77,
+      "loc": 88,
       "mod": "module:api/presentation/projects"
     },
     {
       "id": "file:apps/api/src/presentation/projects/projects.module.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/projects/projects.module.ts",
-      "loc": 55,
+      "loc": 68,
       "mod": "module:api/presentation/projects"
     },
     {
@@ -1455,7 +1504,14 @@
       "id": "file:apps/api/src/presentation/projects/source.service.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/projects/source.service.ts",
-      "loc": 114,
+      "loc": 127,
+      "mod": "module:api/presentation/projects"
+    },
+    {
+      "id": "file:apps/api/src/presentation/projects/usage.controller.ts",
+      "kind": "file",
+      "path": "apps/api/src/presentation/projects/usage.controller.ts",
+      "loc": 30,
       "mod": "module:api/presentation/projects"
     },
     {
@@ -1875,7 +1931,7 @@
       "id": "file:apps/web/src/app/organizations/[id]/page.tsx",
       "kind": "file",
       "path": "apps/web/src/app/organizations/[id]/page.tsx",
-      "loc": 534,
+      "loc": 537,
       "mod": "module:web/app"
     },
     {
@@ -1938,7 +1994,7 @@
       "id": "file:apps/web/src/app/projects/[projectId]/page.tsx",
       "kind": "file",
       "path": "apps/web/src/app/projects/[projectId]/page.tsx",
-      "loc": 380,
+      "loc": 383,
       "mod": "module:web/app"
     },
     {
@@ -2253,7 +2309,7 @@
       "id": "file:apps/web/src/lib/organizations.ts",
       "kind": "file",
       "path": "apps/web/src/lib/organizations.ts",
-      "loc": 209,
+      "loc": 233,
       "mod": "module:web/lib"
     },
     {
@@ -2275,6 +2331,13 @@
       "kind": "file",
       "path": "apps/web/src/lib/toast.ts",
       "loc": 18,
+      "mod": "module:web/lib"
+    },
+    {
+      "id": "file:apps/web/src/lib/usage.ts",
+      "kind": "file",
+      "path": "apps/web/src/lib/usage.ts",
+      "loc": 101,
       "mod": "module:web/lib"
     },
     {
@@ -2457,6 +2520,20 @@
       "kind": "file",
       "path": "apps/web/src/presentation/components/layout/Header.tsx",
       "loc": 441,
+      "mod": "module:web/presentation"
+    },
+    {
+      "id": "file:apps/web/src/presentation/components/organizations/OrganizationAuditFeed.tsx",
+      "kind": "file",
+      "path": "apps/web/src/presentation/components/organizations/OrganizationAuditFeed.tsx",
+      "loc": 140,
+      "mod": "module:web/presentation"
+    },
+    {
+      "id": "file:apps/web/src/presentation/components/projects/ProjectUsageCard.tsx",
+      "kind": "file",
+      "path": "apps/web/src/presentation/components/projects/ProjectUsageCard.tsx",
+      "loc": 172,
       "mod": "module:web/presentation"
     },
     {
@@ -3065,7 +3142,7 @@
       "id": "file:packages/shared/src/index.ts",
       "kind": "file",
       "path": "packages/shared/src/index.ts",
-      "loc": 17,
+      "loc": 18,
       "mod": "module:shared/core"
     },
     {
@@ -3102,6 +3179,27 @@
       "path": "packages/shared/src/types.ts",
       "loc": 119,
       "mod": "module:shared/core"
+    },
+    {
+      "id": "file:packages/shared/src/usage/__tests__/cost-estimate.test.ts",
+      "kind": "file",
+      "path": "packages/shared/src/usage/__tests__/cost-estimate.test.ts",
+      "loc": 86,
+      "mod": "module:shared/usage"
+    },
+    {
+      "id": "file:packages/shared/src/usage/cost-estimate.ts",
+      "kind": "file",
+      "path": "packages/shared/src/usage/cost-estimate.ts",
+      "loc": 148,
+      "mod": "module:shared/usage"
+    },
+    {
+      "id": "file:packages/shared/src/usage/index.ts",
+      "kind": "file",
+      "path": "packages/shared/src/usage/index.ts",
+      "loc": 2,
+      "mod": "module:shared/usage"
     },
     {
       "id": "module:api/app-shell",
@@ -3225,6 +3323,10 @@
     },
     {
       "id": "module:shared/organization",
+      "kind": "module"
+    },
+    {
+      "id": "module:shared/usage",
       "kind": "module"
     },
     {
@@ -3490,6 +3592,14 @@
       "path": "apps/api/src/presentation/organizations/organizations.controller.ts"
     },
     {
+      "id": "route:GET /api/organizations/:organizationId/audit",
+      "kind": "route",
+      "method": "GET",
+      "subpath": "/api/organizations/:organizationId/audit",
+      "handler": "OrganizationsController.audit",
+      "path": "apps/api/src/presentation/organizations/organizations.controller.ts"
+    },
+    {
       "id": "route:GET /api/organizations/:organizationId/members/invitations",
       "kind": "route",
       "method": "GET",
@@ -3616,6 +3726,14 @@
       "subpath": "/api/projects/:projectId/sources/:sourceId/moments",
       "handler": "ContentMapController.getMoments",
       "path": "apps/api/src/presentation/projects/content-map.controller.ts"
+    },
+    {
+      "id": "route:GET /api/projects/:projectId/usage",
+      "kind": "route",
+      "method": "GET",
+      "subpath": "/api/projects/:projectId/usage",
+      "handler": "UsageController.projectUsage",
+      "path": "apps/api/src/presentation/projects/usage.controller.ts"
     },
     {
       "id": "route:GET /api/studio/:jobId/project",
@@ -4154,6 +4272,11 @@
       "store": "postgres"
     },
     {
+      "id": "table:postgres.AuditEvent",
+      "kind": "table",
+      "store": "postgres"
+    },
+    {
       "id": "table:postgres.Clip",
       "kind": "table",
       "store": "postgres"
@@ -4261,11 +4384,6 @@
   ],
   "edges": [
     {
-      "from": "file:apps/api/src/__zod-probe.ts",
-      "to": "module:api/app-shell",
-      "type": "belongs-to"
-    },
-    {
       "from": "file:apps/api/src/app.module.ts",
       "to": "module:api/app-shell",
       "type": "belongs-to"
@@ -4301,6 +4419,11 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:apps/api/src/application/services/__tests__/audit.service.spec.ts",
+      "to": "module:api/application",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:apps/api/src/application/services/__tests__/export-package.service.spec.ts",
       "to": "module:api/application",
       "type": "belongs-to"
@@ -4321,7 +4444,22 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:apps/api/src/application/services/__tests__/usage.service.spec.ts",
+      "to": "module:api/application",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:apps/api/src/application/services/access.module.ts",
+      "to": "module:api/application",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/application/services/audit.module.ts",
+      "to": "module:api/application",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/application/services/audit.service.ts",
       "to": "module:api/application",
       "type": "belongs-to"
     },
@@ -4391,6 +4529,31 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:apps/api/src/application/services/usage.service.ts",
+      "to": "module:api/application",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/application/services/usage.service.ts",
+      "to": "table:postgres.ContentMap",
+      "type": "reads-writes"
+    },
+    {
+      "from": "file:apps/api/src/application/services/usage.service.ts",
+      "to": "table:postgres.ExportPackage",
+      "type": "reads-writes"
+    },
+    {
+      "from": "file:apps/api/src/application/services/usage.service.ts",
+      "to": "table:postgres.MediaAsset",
+      "type": "reads-writes"
+    },
+    {
+      "from": "file:apps/api/src/application/services/usage.service.ts",
+      "to": "table:postgres.RenderJob",
+      "type": "reads-writes"
+    },
+    {
       "from": "file:apps/api/src/application/use-cases/create-job.use-case.ts",
       "to": "module:api/application",
       "type": "belongs-to"
@@ -4398,6 +4561,11 @@
     {
       "from": "file:apps/api/src/application/use-cases/export-clips.use-case.ts",
       "to": "module:api/application",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/domain/audit-actions.ts",
+      "to": "module:api/domain",
       "type": "belongs-to"
     },
     {
@@ -4482,6 +4650,11 @@
     },
     {
       "from": "file:apps/api/src/domain/ports/youtube-studio.provider.ts",
+      "to": "module:api/domain",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/domain/repositories/audit-event.repository.ts",
       "to": "module:api/domain",
       "type": "belongs-to"
     },
@@ -4789,6 +4962,16 @@
       "from": "file:apps/api/src/infrastructure/database/repositories/__tests__/tech13-ownership.spec.ts",
       "to": "module:api/infra/database",
       "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/database/repositories/prisma-audit-event.repository.ts",
+      "to": "module:api/infra/database",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/database/repositories/prisma-audit-event.repository.ts",
+      "to": "table:postgres.AuditEvent",
+      "type": "reads-writes"
     },
     {
       "from": "file:apps/api/src/infrastructure/database/repositories/prisma-clip.repository.ts",
@@ -5531,6 +5714,11 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:apps/api/src/presentation/projects/usage.controller.ts",
+      "to": "module:api/presentation/projects",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:apps/api/src/presentation/studio/__tests__/studio.service.spec.ts",
       "to": "module:api/presentation/studio",
       "type": "belongs-to"
@@ -6141,6 +6329,11 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:apps/web/src/lib/usage.ts",
+      "to": "module:web/lib",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:apps/web/src/lib/utils.ts",
       "to": "module:web/lib",
       "type": "belongs-to"
@@ -6267,6 +6460,16 @@
     },
     {
       "from": "file:apps/web/src/presentation/components/layout/Header.tsx",
+      "to": "module:web/presentation",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/web/src/presentation/components/organizations/OrganizationAuditFeed.tsx",
+      "to": "module:web/presentation",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/web/src/presentation/components/projects/ProjectUsageCard.tsx",
       "to": "module:web/presentation",
       "type": "belongs-to"
     },
@@ -6731,9 +6934,19 @@
       "type": "belongs-to"
     },
     {
-      "from": "module:api/app-shell",
-      "to": "module:api/application",
-      "type": "imports"
+      "from": "file:packages/shared/src/usage/__tests__/cost-estimate.test.ts",
+      "to": "module:shared/usage",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:packages/shared/src/usage/cost-estimate.ts",
+      "to": "module:shared/usage",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:packages/shared/src/usage/index.ts",
+      "to": "module:shared/usage",
+      "type": "belongs-to"
     },
     {
       "from": "module:api/app-shell",
@@ -7221,6 +7434,11 @@
       "type": "imports"
     },
     {
+      "from": "module:shared/core",
+      "to": "module:shared/usage",
+      "type": "imports"
+    },
+    {
       "from": "module:shared/edit-document",
       "to": "module:shared/core",
       "type": "imports"
@@ -7346,6 +7564,11 @@
       "type": "handled-by"
     },
     {
+      "from": "route:GET /api/organizations/:organizationId/audit",
+      "to": "file:apps/api/src/presentation/organizations/organizations.controller.ts",
+      "type": "handled-by"
+    },
+    {
       "from": "route:GET /api/organizations/:organizationId/members/invitations",
       "to": "file:apps/api/src/presentation/organizations/organizations.controller.ts",
       "type": "handled-by"
@@ -7423,6 +7646,11 @@
     {
       "from": "route:GET /api/projects/:projectId/sources",
       "to": "file:apps/api/src/presentation/projects/source.controller.ts",
+      "type": "handled-by"
+    },
+    {
+      "from": "route:GET /api/projects/:projectId/usage",
+      "to": "file:apps/api/src/presentation/projects/usage.controller.ts",
       "type": "handled-by"
     },
     {

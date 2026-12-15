@@ -33,9 +33,9 @@ graph TD
   module_shared_edit_document["shared/edit-document"]
   module_shared_export["shared/export"]
   module_shared_organization["shared/organization"]
+  module_shared_usage["shared/usage"]
   module_web_application["web/application"]
   module_web_domain["web/domain"]
-  module_api_app_shell --> module_api_application
   module_api_app_shell --> module_api_infra_auth
   module_api_app_shell --> module_api_infra_config
   module_api_app_shell --> module_api_infra_database
@@ -135,3 +135,4 @@ graph TD
   module_shared_core --> module_shared_edit_document
   module_shared_core --> module_shared_export
   module_shared_core --> module_shared_organization
+  module_shared_core --> module_shared_usage

@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { OrganizationService } from "../organization.service";
+import type { AuditService } from "../audit.service";
 import {
   createOrganization,
   createOrganizationInvitation,
@@ -197,7 +198,8 @@ function makeService(state: FakeOrgState) {
     },
   } as unknown as UserRepository;
 
-  const service = new OrganizationService(orgRepo, invitationRepo, projectRepo, userRepo);
+  const audit = { record: jest.fn(async () => undefined) } as unknown as AuditService;
+  const service = new OrganizationService(orgRepo, invitationRepo, projectRepo, userRepo, audit);
   return { service, state };
 }
 

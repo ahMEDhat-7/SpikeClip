@@ -11,6 +11,7 @@
  *   DELETE /organizations/:orgId/members/invitations/:id   revoke (inviteMembers)
  *   PATCH  /organizations/:orgId/members/:userId           change role (owner)
  *   DELETE /organizations/:orgId/members/:userId           remove member / leave
+ *   GET    /organizations/:orgId/audit                     activity feed (owner/admin, B6)
  *
  * Every route is session-authenticated (global BetterAuthGuard) and every
  * service call re-resolves membership server-side: non-members get 404
@@ -26,6 +27,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Req,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
@@ -75,6 +77,23 @@ export class OrganizationsController {
   })
   async remove(@Req() req: AuthedRequest, @Param("organizationId") organizationId: string) {
     return this.service.remove(req.user.userId, organizationId);
+  }
+
+  @Get(":organizationId/audit")
+  @ApiOperation({ summary: "Organization activity feed — owner/admin only (B6, SECURITY-AUTH §12)" })
+  async audit(
+    @Req() req: AuthedRequest,
+    @Param("organizationId") organizationId: string,
+    @Query("limit") limit?: string,
+  ) {
+    // The service clamps the limit; a garbage value degrades to the default
+    // rather than a 400 (the feed is a read, not an operation to reject).
+    const parsed = limit === undefined ? undefined : Number(limit);
+    return this.service.getAudit(
+      req.user.userId,
+      organizationId,
+      Number.isFinite(parsed) ? parsed : undefined,
+    );
   }
 
   @Post(":organizationId/members/invitations")

@@ -98,6 +98,28 @@ model OrganizationInvitation {
   @@index([email])
 }
 
+/// Append-only audit trail for security-sensitive operations (SECURITY-AUTH.md
+/// §12, PRD FR-002/§12). Deliberately WITHOUT foreign keys: an audit row must
+/// outlive the user, organization or project it describes (orphan-preserving,
+/// same reasoning as MediaAsset.projectId). Actor is nullable for system
+/// actions. `action` is a closed set enforced at the application boundary.
+model AuditEvent {
+  id             String   @id @default(uuid())
+  actorUserId    String?
+  organizationId String?
+  projectId      String?
+  action         String
+  targetType     String
+  targetId       String
+  metadata       Json?
+  createdAt      DateTime @default(now())
+
+  @@index([actorUserId, createdAt(sort: Desc)])
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@index([projectId, createdAt(sort: Desc)])
+  @@index([action, createdAt(sort: Desc)])
+}
+
 // Better Auth session store. The session token lives in the
 // `better_auth.session_token` httpOnly cookie issued by the Better Auth handler.
 model Session {

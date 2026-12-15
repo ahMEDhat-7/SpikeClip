@@ -34,6 +34,7 @@ import {
   type OrganizationRole,
   type InvitableRole,
 } from "@spikeclip/shared";
+import { OrganizationAuditFeed } from "@/presentation/components/organizations/OrganizationAuditFeed";
 import {
   getOrganization,
   renameOrganization,
@@ -527,6 +528,8 @@ export default function OrganizationDetailPage() {
             </CardContent>
           </Card>
         )}
+
+        {canManage && <OrganizationAuditFeed organizationId={detail.id} />}
       </div>
     </main>
   );

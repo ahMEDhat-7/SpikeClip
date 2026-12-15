@@ -484,6 +484,11 @@ A release is not complete until:
     member removal and organization deletion, the last owner is protected,
     and deleting an organization transfers its projects instead of deleting
     them (FR-002).
+20. Per-project usage (transcription runs/minutes, render outcomes and time,
+    storage bytes, export packages) and a versioned cost *estimate* are
+    readable by project members (FR-019), and sensitive operations are
+    recorded in an append-only audit trail that owners/admins can read and
+    that never contains invitation tokens.
 
 ## 15. Risks and mitigations
 
