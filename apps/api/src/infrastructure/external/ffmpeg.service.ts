@@ -1,7 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { execFile } from "child_process";
 import { promisify } from "util";
-import { writeFile, unlink } from "fs/promises";
+import { writeFile, unlink, mkdir } from "fs/promises";
 import { join } from "path";
 import {
   VideoProcessor,
@@ -9,6 +9,8 @@ import {
   MusicMixConfig,
 } from "../../domain/services/video-processor";
 import { generateSrt } from "./srt-generator";
+import { buildAssSubtitles } from "./caption-ass";
+import { defaultFontsDir } from "../render/render-config";
 import { FilterGraphBuilder } from "./filter-graph-builder";
 import {
   StudioAction,
@@ -104,6 +106,82 @@ export class FfmpegService implements VideoProcessor {
       await execFileAsync("cp", [inputPath, outputPath]);
       return;
     }
+
+    // Arabic captions cannot be rendered by drawtext (see caption-ass.ts):
+    // on the supported build shaping and bidi are mutually exclusive there.
+    // LTR-only documents keep the historical path byte-for-byte; mixed
+    // documents render the LTR captions first, then composite the Arabic
+    // captions through libass.
+    const rtlCaptions = captions.filter((cap) => isArabicText(cap.text));
+    const ltrCaptions = captions.filter((cap) => !isArabicText(cap.text));
+
+    if (rtlCaptions.length === 0) {
+      await this.renderDrawtextCaptions(inputPath, outputPath, ltrCaptions, videoDuration);
+      return;
+    }
+
+    let currentFile = inputPath;
+    let intermediate: string | null = null;
+    if (ltrCaptions.length > 0) {
+      await mkdir(TMP_DIR, { recursive: true });
+      intermediate = join(TMP_DIR, `${Date.now()}-ltr-captions.mp4`);
+      await this.renderDrawtextCaptions(currentFile, intermediate, ltrCaptions, videoDuration);
+      currentFile = intermediate;
+    }
+
+    try {
+      await this.renderAssCaptions(currentFile, outputPath, rtlCaptions);
+    } finally {
+      if (intermediate !== null) {
+        await unlink(intermediate).catch(() => {});
+      }
+    }
+  }
+
+  /**
+   * Render RTL captions through libass with the bundled fonts, so Arabic is
+   * shaped and reordered correctly (B2).
+   */
+  private async renderAssCaptions(
+    inputPath: string,
+    outputPath: string,
+    captions: CaptionOverlay[]
+  ): Promise<void> {
+    await mkdir(TMP_DIR, { recursive: true });
+    const assPath = join(TMP_DIR, `${Date.now()}-rtl-captions.ass`);
+    await writeFile(assPath, buildAssSubtitles(captions), "utf-8");
+
+    try {
+      await withTimeout(
+        execFileAsync("ffmpeg", [
+          "-y",
+          "-i", inputPath,
+          "-vf", `ass=${assPath}:fontsdir=${defaultFontsDir()}`,
+          "-c:v", "libx264",
+          "-pix_fmt", "yuv420p",
+          "-movflags", "+faststart",
+          "-c:a", "copy",
+          outputPath,
+        ]),
+        FFMPEG_TIMEOUT_MS,
+        "captions-ass"
+      );
+    } catch (err) {
+      this.logger.error(`ASS caption overlay failed: ${err instanceof Error ? err.message : err}`);
+      throw err;
+    } finally {
+      await unlink(assPath).catch(() => {});
+    }
+  }
+
+  /** Historical drawtext path — unchanged behaviour for LTR-only captions. */
+  private async renderDrawtextCaptions(
+    inputPath: string,
+    outputPath: string,
+    captions: CaptionOverlay[],
+    videoDuration: number
+  ): Promise<void> {
+    await mkdir(TMP_DIR, { recursive: true });
 
     const hasStyling = captions.some(
       (c) => c.font !== "inter" || c.color !== "#FFFFFF" || c.position !== "center" ||

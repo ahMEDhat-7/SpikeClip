@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-15T07:41:14.856Z",
-  "commit": "940ef411ff6ab8be68512af66e7dbc89232fc319",
+  "generatedAt": "2026-12-15T09:23:55.220Z",
+  "commit": "924b0314c13ed0a51c4a10846df3ae9624ab1405",
   "generator": "scripts/repo-map.ts",
   "notes": [
     "module-level import edges aggregated from dependency-cruiser file-level output",
@@ -612,6 +612,20 @@
       "mod": "module:api/infra/database"
     },
     {
+      "id": "file:apps/api/src/infrastructure/external/__tests__/caption-ass.spec.ts",
+      "kind": "file",
+      "path": "apps/api/src/infrastructure/external/__tests__/caption-ass.spec.ts",
+      "loc": 208,
+      "mod": "module:api/infra/external"
+    },
+    {
+      "id": "file:apps/api/src/infrastructure/external/__tests__/ffmpeg.captions.spec.ts",
+      "kind": "file",
+      "path": "apps/api/src/infrastructure/external/__tests__/ffmpeg.captions.spec.ts",
+      "loc": 110,
+      "mod": "module:api/infra/external"
+    },
+    {
       "id": "file:apps/api/src/infrastructure/external/__tests__/filter-graph-builder.spec.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/external/__tests__/filter-graph-builder.spec.ts",
@@ -633,6 +647,13 @@
       "mod": "module:api/infra/external"
     },
     {
+      "id": "file:apps/api/src/infrastructure/external/caption-ass.ts",
+      "kind": "file",
+      "path": "apps/api/src/infrastructure/external/caption-ass.ts",
+      "loc": 270,
+      "mod": "module:api/infra/external"
+    },
+    {
       "id": "file:apps/api/src/infrastructure/external/external.module.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/external/external.module.ts",
@@ -643,7 +664,7 @@
       "id": "file:apps/api/src/infrastructure/external/ffmpeg.service.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/external/ffmpeg.service.ts",
-      "loc": 438,
+      "loc": 516,
       "mod": "module:api/infra/external"
     },
     {
@@ -678,7 +699,7 @@
       "id": "file:apps/api/src/infrastructure/external/queue.service.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/external/queue.service.ts",
-      "loc": 190,
+      "loc": 192,
       "mod": "module:api/infra/external"
     },
     {
@@ -930,7 +951,7 @@
       "id": "file:apps/api/src/infrastructure/workers/__tests__/content-understanding.worker.spec.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/workers/__tests__/content-understanding.worker.spec.ts",
-      "loc": 197,
+      "loc": 250,
       "mod": "module:api/infra/workers"
     },
     {
@@ -944,7 +965,7 @@
       "id": "file:apps/api/src/infrastructure/workers/content-understanding.worker.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/workers/content-understanding.worker.ts",
-      "loc": 212,
+      "loc": 228,
       "mod": "module:api/infra/workers"
     },
     {
@@ -1400,6 +1421,13 @@
       "kind": "file",
       "path": "apps/web/src/__tests__/auth-api.client.test.ts",
       "loc": 181,
+      "mod": "module:web/app-shell"
+    },
+    {
+      "id": "file:apps/web/src/__tests__/caption-rtl.test.tsx",
+      "kind": "file",
+      "path": "apps/web/src/__tests__/caption-rtl.test.tsx",
+      "loc": 104,
       "mod": "module:web/app-shell"
     },
     {
@@ -2288,14 +2316,14 @@
       "id": "file:apps/web/src/presentation/components/studio/CaptionEditor.tsx",
       "kind": "file",
       "path": "apps/web/src/presentation/components/studio/CaptionEditor.tsx",
-      "loc": 511,
+      "loc": 530,
       "mod": "module:web/presentation"
     },
     {
       "id": "file:apps/web/src/presentation/components/studio/CaptionOverlay.tsx",
       "kind": "file",
       "path": "apps/web/src/presentation/components/studio/CaptionOverlay.tsx",
-      "loc": 198,
+      "loc": 210,
       "mod": "module:web/presentation"
     },
     {
@@ -2505,8 +2533,15 @@
       "id": "file:packages/shared/src/constants.ts",
       "kind": "file",
       "path": "packages/shared/src/constants.ts",
-      "loc": 175,
+      "loc": 184,
       "mod": "module:shared/core"
+    },
+    {
+      "id": "file:packages/shared/src/content/__tests__/captions.test.ts",
+      "kind": "file",
+      "path": "packages/shared/src/content/__tests__/captions.test.ts",
+      "loc": 220,
+      "mod": "module:shared/content"
     },
     {
       "id": "file:packages/shared/src/content/__tests__/transcript.test.ts",
@@ -2516,10 +2551,17 @@
       "mod": "module:shared/content"
     },
     {
+      "id": "file:packages/shared/src/content/captions.ts",
+      "kind": "file",
+      "path": "packages/shared/src/content/captions.ts",
+      "loc": 235,
+      "mod": "module:shared/content"
+    },
+    {
       "id": "file:packages/shared/src/content/index.ts",
       "kind": "file",
       "path": "packages/shared/src/content/index.ts",
-      "loc": 2,
+      "loc": 3,
       "mod": "module:shared/content"
     },
     {
@@ -4240,6 +4282,16 @@
       "type": "reads-writes"
     },
     {
+      "from": "file:apps/api/src/infrastructure/external/__tests__/caption-ass.spec.ts",
+      "to": "module:api/infra/external",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/external/__tests__/ffmpeg.captions.spec.ts",
+      "to": "module:api/infra/external",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:apps/api/src/infrastructure/external/__tests__/filter-graph-builder.spec.ts",
       "to": "module:api/infra/external",
       "type": "belongs-to"
@@ -4251,6 +4303,11 @@
     },
     {
       "from": "file:apps/api/src/infrastructure/external/__tests__/prompt-translation.service.spec.ts",
+      "to": "module:api/infra/external",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/external/caption-ass.ts",
       "to": "module:api/infra/external",
       "type": "belongs-to"
     },
@@ -4916,6 +4973,11 @@
     },
     {
       "from": "file:apps/web/src/__tests__/auth-api.client.test.ts",
+      "to": "module:web/app-shell",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/web/src/__tests__/caption-rtl.test.tsx",
       "to": "module:web/app-shell",
       "type": "belongs-to"
     },
@@ -5710,7 +5772,17 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:packages/shared/src/content/__tests__/captions.test.ts",
+      "to": "module:shared/content",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:packages/shared/src/content/__tests__/transcript.test.ts",
+      "to": "module:shared/content",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:packages/shared/src/content/captions.ts",
       "to": "module:shared/content",
       "type": "belongs-to"
     },
@@ -6051,7 +6123,7 @@
     },
     {
       "from": "module:api/infra/external",
-      "to": "module:api/infra/redis",
+      "to": "module:api/infra/render",
       "type": "imports"
     },
     {
@@ -6307,21 +6379,6 @@
     {
       "from": "module:shared/edit-document",
       "to": "module:shared/core",
-      "type": "imports"
-    },
-    {
-      "from": "module:web/app-shell",
-      "to": "module:web/domain",
-      "type": "imports"
-    },
-    {
-      "from": "module:web/app-shell",
-      "to": "module:web/infrastructure",
-      "type": "imports"
-    },
-    {
-      "from": "module:web/app-shell",
-      "to": "module:web/presentation",
       "type": "imports"
     },
     {

@@ -18,11 +18,20 @@ export function isArabicText(text: string): boolean {
 }
 
 export function getFontForText(text: string, requestedFont?: string): string {
-  if (requestedFont && FONT_MAP[requestedFont]) {
-    return FONT_MAP[requestedFont];
-  }
+  const requested = requestedFont && FONT_MAP[requestedFont] ? requestedFont : undefined;
+
+  // Arabic script must always render with an Arabic-capable face: the Latin
+  // display faces cannot shape it and produce tofu (B2). An explicitly
+  // requested Arabic face still wins over the default one.
   if (isArabicText(text)) {
+    if (requested && (ARABIC_FONTS as readonly string[]).includes(requested)) {
+      return FONT_MAP[requested];
+    }
     return FONT_MAP["noto-arabic"];
+  }
+
+  if (requested) {
+    return FONT_MAP[requested];
   }
   return FONT_MAP.inter;
 }

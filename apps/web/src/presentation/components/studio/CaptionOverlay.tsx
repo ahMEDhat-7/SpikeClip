@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useMemo, useEffect, useId, useRef } from "react";
-import { Caption } from "@/domain/entities/caption";
+import { Caption, detectTextDirection } from "@/domain/entities/caption";
 import { CAPTION_FONTS } from "@/presentation/constants/caption";
 import { FPS } from "@/lib/constants";
 
@@ -155,8 +155,17 @@ export const CaptionOverlay = memo(function CaptionOverlay({
     target.addEventListener("pointerup", onUp);
   };
 
+  // B2 — bidirectional captions: an explicit direction wins, otherwise the
+  // text itself decides. `dir` + `unicode-bidi: isolate` makes mixed
+  // Arabic/Latin runs reorder correctly instead of rendering logically.
+  const direction: "rtl" | "ltr" =
+    caption.direction && caption.direction !== "auto"
+      ? caption.direction
+      : detectTextDirection(caption.text);
+
   return (
     <div
+      dir={direction}
       className={`text-center leading-tight break-words z-[7] ${
         isDraggable ? "pointer-events-auto cursor-grab active:cursor-grabbing" : "pointer-events-none"
       }`}
@@ -166,6 +175,7 @@ export const CaptionOverlay = memo(function CaptionOverlay({
         color: caption.color,
         opacity: caption.opacity,
         textAlign: caption.textAlign,
+        unicodeBidi: "isolate",
         maxWidth: "100%",
         wordBreak: "break-word",
         backgroundColor: caption.backgroundEnabled ? caption.backgroundColor : "transparent",
@@ -185,7 +195,9 @@ export const CaptionOverlay = memo(function CaptionOverlay({
                 display: "inline-block",
                 animation: `captionPopIn 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55) ${i * 0.08}s forwards`,
                 opacity: 0,
-                marginRight: i < words.length - 1 ? "0.3em" : 0,
+                // Logical property: the gap follows the writing direction, so
+                // RTL captions separate words on the correct side (B2).
+                marginInlineEnd: i < words.length - 1 ? "0.3em" : 0,
               }}
             >
               {word}

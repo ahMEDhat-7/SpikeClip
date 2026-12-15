@@ -282,6 +282,24 @@ Output timestamped `CompositionPlan` keyframes. Smooth motion and avoid crop jit
 
 Output `CaptionTrack` with segments, text, timing, language, direction and style.
 
+### Implementation note (current, B2)
+
+- `generateCuesFromTranscript` (`packages/shared/src/content/captions.ts`)
+  builds a `CaptionTrack` from the Stage 04 transcript: deterministic cue ids
+  (`cue-0000`, …), word-aware chunking at `maxCharsPerCue` (default 30), cue
+  direction from the segment `direction`/BCP-47 language, and sorted,
+  non-overlapping timing normalised even for unsorted transcript input — the
+  output satisfies edit-document invariants I-11…I-15 by construction.
+- Caption edits reuse the existing typed commands (`AddCaptionCue`,
+  `UpdateCaptionText`, `UpdateCaptionTiming`, `SetCueDirection`,
+  `SetCaptionStyle`), so captions remain non-destructive and versioned.
+- Arabic is rendered through libass with the bundled Noto Sans Arabic; ffmpeg's
+  `drawtext` cannot shape and reorder Arabic at the same time (probe evidence
+  and routing in `docs/VIDEO-ENGINE.md` §4).
+- Not yet implemented: SRT/VTT export endpoints, and a server endpoint that
+  seeds a clip's document from its `ContentMap` (the generator is wired to the
+  editor path in B7).
+
 ## 12. Stage 10 — EDL assembly and automated editing
 
 The EDL is the canonical non-destructive editing representation. It includes:

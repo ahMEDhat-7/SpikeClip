@@ -70,6 +70,49 @@ Requirements:
 
 Arabic acceptance corpus must include connected letters, diacritics where applicable, punctuation, Latin brand names, numerals and mixed-direction lines.
 
+### Implementation note (current, B2)
+
+**Transcript → cues.** `generateCuesFromTranscript` in
+`packages/shared/src/content/captions.ts` converts the Stage 04 transcript
+(`TranscriptSegment[]`, second-based) into a `CaptionTrack` (millisecond-based)
+that satisfies the edit-document invariants I-11…I-15 by construction:
+
+- direction comes from the segment's `direction` or BCP-47 language, never from
+  the text, so code-switching stays correct per segment;
+- cue ids are deterministic (`cue-0000`, …), so regeneration is idempotent;
+- text is chunked word-aware at `maxCharsPerCue` (default 30) and never split
+  mid-word; a window too short for one cue per chunk collapses to a single cue;
+- timing is normalised to be sorted and non-overlapping even for unsorted or
+  overlapping transcript input.
+
+The generator is pure and currently consumed by tests and by the editor path;
+wiring it to a server endpoint lands with the assisted-review/editor slice (B7).
+
+**Arabic rendering.** Probes on the supported FFmpeg build (6.1) show that
+`drawtext` **cannot render Arabic correctly**: with `text_shaping=1` the letters
+are connected but drawn in logical (LTR) order, and with `text_shaping=0` the
+visual RTL order is kept but every letter is isolated — shaping and bidi are
+mutually exclusive there, and no font choice changes that. libass performs both,
+so:
+
+- the **v1 render path** serialises `CaptionTrack` to ASS
+  (`shared/edit-document/captions/ass.ts`) and renders with the bundled fonts
+  through `fontsdir` — unchanged by B2;
+- the **legacy path** (`FfmpegService.overlayCaptions`) now routes any caption
+  containing Arabic through a generated ASS document
+  (`infrastructure/external/caption-ass.ts`) with the bundled Noto Sans Arabic,
+  compositing LTR captions first when a document is mixed. LTR-only documents
+  keep the historical SRT/drawtext behaviour byte-for-byte;
+- `getFontForText` no longer lets a requested Latin face win for Arabic text;
+- the web preview sets `dir` + `unicode-bidi: isolate` on the caption element
+  (explicit direction wins, otherwise the text decides) and the caption editor
+  exposes an auto/LTR/RTL control.
+
+**Known gaps.** SRT/VTT export endpoints are not implemented; `pop`/`slide`
+animations are rendered statically in the legacy RTL pass (the LTR drawtext path
+keeps them); the legacy unstyled SRT branch does not pass `fontsdir` (it only
+ever runs for LTR-only captions).
+
 ## 5. Edit Decision List
 
 ```ts

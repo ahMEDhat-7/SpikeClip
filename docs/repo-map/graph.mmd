@@ -29,11 +29,8 @@ graph TD
   module_shared_content["shared/content"]
   module_shared_core["shared/core"]
   module_shared_edit_document["shared/edit-document"]
-  module_web_app_shell["web/app-shell"]
   module_web_application["web/application"]
   module_web_domain["web/domain"]
-  module_web_infrastructure["web/infrastructure"]
-  module_web_presentation["web/presentation"]
   module_api_app_shell --> module_api_infra_auth
   module_api_app_shell --> module_api_infra_config
   module_api_app_shell --> module_api_infra_database
@@ -58,7 +55,7 @@ graph TD
   module_api_infra_database --> module_api_infra_storage
   module_api_infra_external --> module_api_application
   module_api_infra_external --> module_api_domain
-  module_api_infra_external --> module_api_infra_redis
+  module_api_infra_external --> module_api_infra_render
   module_api_application --> module_api_infra_database
   module_api_application --> module_api_domain
   module_api_application --> module_api_infra_workers
@@ -113,9 +110,6 @@ graph TD
   module_api_infra_workers --> module_api_infra_redis
   module_api_infra_workers --> module_api_infra_render
   module_api_presentation_filters --> module_api_domain
-  module_web_app_shell --> module_web_presentation
-  module_web_app_shell --> module_web_infrastructure
-  module_web_app_shell --> module_web_domain
   module_web_application --> module_web_domain
   module_shared_algorithm --> module_shared_core
   module_shared_edit_document --> module_shared_core

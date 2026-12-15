@@ -52,7 +52,7 @@ export function createCaption(overrides?: Partial<Caption>): Caption {
   };
 }
 
-export function detectTextDirection(text: string): TextDirection {
+export function detectTextDirection(text: string): "ltr" | "rtl" {
   const arabicRegex = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
   return arabicRegex.test(text) ? "rtl" : "ltr";
 }

@@ -280,6 +280,11 @@ function buildDepGraph(raw: DepCruiseResult | null): DepGraph {
   if (!raw) return g;
   const inScope = (f: string): boolean =>
     f.startsWith("apps/api/src/") || f.startsWith("apps/web/src/") || f.startsWith("packages/shared/");
+  // Test files may import across module boundaries (fixtures, invariants,
+  // helpers). Only production sources count towards module-level coupling —
+  // and therefore towards the reported module-level cycles.
+  const isTestSource = (f: string): boolean =>
+    f.includes("/__tests__/") || f.includes("/test/") || /\.(spec|test)\.[tj]sx?$/.test(f);
   for (const m of raw.modules) {
     const sm = moduleOfFile(m.source);
     g.files.set(m.source, g.files.get(m.source) ?? 0);
@@ -287,7 +292,7 @@ function buildDepGraph(raw: DepCruiseResult | null): DepGraph {
     for (const d of m.dependencies) {
       if (!d.resolved || !inScope(d.resolved)) continue;
       const dm = moduleOfFile(d.resolved);
-      if (sm && dm && sm !== dm) {
+      if (sm && dm && sm !== dm && !isTestSource(m.source)) {
         if (!g.modules.has(sm)) g.modules.set(sm, new Set());
         g.modules.get(sm)!.add(dm);
       }

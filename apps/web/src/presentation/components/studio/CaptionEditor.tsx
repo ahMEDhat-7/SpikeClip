@@ -362,6 +362,25 @@ export function CaptionEditor({
                 </div>
 
                 <div className="space-y-1">
+                  <label className="text-[10px] text-muted-foreground uppercase">Direction</label>
+                  <div className="flex gap-1">
+                    {(["auto", "ltr", "rtl"] as const).map((d) => (
+                      <button
+                        key={d}
+                        onClick={() => onUpdate(selected.id, { direction: d })}
+                        className={`flex-1 px-1.5 py-1 rounded text-[10px] uppercase transition-colors ${
+                          (selected.direction ?? "auto") === d
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-muted text-muted-foreground hover:bg-muted/80"
+                        }`}
+                      >
+                        {d}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1">
                   <label className="text-[10px] text-muted-foreground uppercase flex items-center gap-1">
                     <Bold className="h-3 w-3" /> Text Style
                   </label>
