@@ -489,6 +489,12 @@ A release is not complete until:
     readable by project members (FR-019), and sensitive operations are
     recorded in an append-only audit trail that owners/admins can read and
     that never contains invitation tokens.
+21. Worker pools can be split by workload class at process level
+    (`WORKER_CLASSES`): every queue and worker maps to exactly one class,
+    render work can run in a dedicated process that never shares an event
+    loop with lightweight jobs, an API-only process is possible, and an
+    unknown class name fails startup instead of silently disabling workers
+    (ARCHITECTURE §4, PRD §12 scalability).
 
 ## 15. Risks and mitigations
 

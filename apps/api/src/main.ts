@@ -103,7 +103,9 @@ async function bootstrap() {
     const ytdlp = app.get(YtdlpService);
     startWorkers(prisma, authService, storage, ffmpeg, ytdlp);
   } catch (err) {
-    logger.warn(`Failed to start workers (Redis may be unavailable): ${err instanceof Error ? err.message : err}`);
+    // Covers Redis unavailability AND an invalid WORKER_CLASSES selection
+    // (parseWorkerClasses throws with a message naming the bad token).
+    logger.warn(`Workers not started: ${err instanceof Error ? err.message : err}`);
   }
 }
 

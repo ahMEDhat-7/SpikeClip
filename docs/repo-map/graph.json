@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-15T21:21:01.996Z",
-  "commit": "86bbc0082651710e1ecd3a0c3c07880d7a8b13a7",
+  "generatedAt": "2026-12-15T21:44:45.662Z",
+  "commit": "df1ab1693e758d5d17294e8f3d89ae3771474127",
   "generator": "scripts/repo-map.ts",
   "notes": [
     "module-level import edges aggregated from dependency-cruiser file-level output",
@@ -1151,6 +1151,13 @@
       "mod": "module:api/infra/workers"
     },
     {
+      "id": "file:apps/api/src/infrastructure/workers/__tests__/worker-classes.spec.ts",
+      "kind": "file",
+      "path": "apps/api/src/infrastructure/workers/__tests__/worker-classes.spec.ts",
+      "loc": 137,
+      "mod": "module:api/infra/workers"
+    },
+    {
       "id": "file:apps/api/src/infrastructure/workers/clip.worker.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/workers/clip.worker.ts",
@@ -1182,7 +1189,7 @@
       "id": "file:apps/api/src/infrastructure/workers/index.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/workers/index.ts",
-      "loc": 176,
+      "loc": 217,
       "mod": "module:api/infra/workers"
     },
     {
@@ -1211,6 +1218,13 @@
       "kind": "file",
       "path": "apps/api/src/infrastructure/workers/source.worker.ts",
       "loc": 121,
+      "mod": "module:api/infra/workers"
+    },
+    {
+      "id": "file:apps/api/src/infrastructure/workers/worker-classes.ts",
+      "kind": "file",
+      "path": "apps/api/src/infrastructure/workers/worker-classes.ts",
+      "loc": 153,
       "mod": "module:api/infra/workers"
     },
     {
@@ -1287,7 +1301,7 @@
       "id": "file:apps/api/src/main.ts",
       "kind": "file",
       "path": "apps/api/src/main.ts",
-      "loc": 132,
+      "loc": 134,
       "mod": "module:api/app-shell"
     },
     {
@@ -5404,6 +5418,11 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:apps/api/src/infrastructure/workers/__tests__/worker-classes.spec.ts",
+      "to": "module:api/infra/workers",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:apps/api/src/infrastructure/workers/clip.worker.ts",
       "to": "module:api/infra/workers",
       "type": "belongs-to"
@@ -5492,6 +5511,11 @@
       "from": "file:apps/api/src/infrastructure/workers/source.worker.ts",
       "to": "queue:source",
       "type": "consumes"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/workers/worker-classes.ts",
+      "to": "module:api/infra/workers",
+      "type": "belongs-to"
     },
     {
       "from": "file:apps/api/src/infrastructure/youtube/__tests__/auth-token-vault.service.spec.ts",

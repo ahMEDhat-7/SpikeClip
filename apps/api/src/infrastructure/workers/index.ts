@@ -15,6 +15,13 @@ import { createExportPackageWorker } from "./export-package.worker";
 import { OpenAiCompatibleTranscriptionProvider } from "../external/transcription/openai-compatible-transcription.provider";
 import { createRenderWorker, type StartedRenderWorker } from "../render/render.worker";
 import { closeProgressPublisher } from "../redis/progress-publisher";
+import {
+  allWorkerClasses,
+  parseWorkerClasses,
+  WORKER_CLASS_PROFILES,
+  type WorkerClass,
+  type WorkerKey,
+} from "./worker-classes";
 
 const logger = new Logger("Workers");
 
@@ -31,6 +38,13 @@ let exportPackageWorker: Worker | null = null;
 let renderWorker: StartedRenderWorker | null = null;
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let isShuttingDown = false;
+/** Workload classes this process runs (B8); fixed for the process lifetime. */
+let enabledClasses: WorkerClass[] = allWorkerClasses();
+
+/** Is a worker key part of any enabled class? */
+function isEnabled(key: WorkerKey): boolean {
+  return enabledClasses.some((cls) => WORKER_CLASS_PROFILES[cls].workers.includes(key));
+}
 
 function tryStartWorkers(
   prisma: PrismaService,
@@ -40,23 +54,34 @@ function tryStartWorkers(
   ytdlp?: YtdlpService
 ): boolean {
   try {
-    heatmapWorker = createHeatmapWorker(prisma, authService, ytdlp);
-    clipWorker = createClipWorker(prisma, storage, ffmpeg, ytdlp);
-    sourceWorker = createSourceWorker(prisma, ytdlp, storage);
-    sceneGenerationWorker = createSceneGenerationWorker(prisma, ytdlp);
-    projectExportWorker = createProjectExportWorker(prisma, storage, ytdlp);
+    // B8: only the workers whose class is enabled start here. Classes are
+    // process-level placement (a render container never constructs ASR or
+    // packaging workers), so a disabled class costs nothing at runtime.
+    if (isEnabled("heatmap")) heatmapWorker = createHeatmapWorker(prisma, authService, ytdlp);
+    if (isEnabled("clip")) clipWorker = createClipWorker(prisma, storage, ffmpeg, ytdlp);
+    if (isEnabled("source")) sourceWorker = createSourceWorker(prisma, ytdlp, storage);
+    if (isEnabled("sceneGeneration")) {
+      sceneGenerationWorker = createSceneGenerationWorker(prisma, ytdlp);
+    }
+    if (isEnabled("projectExport")) {
+      projectExportWorker = createProjectExportWorker(prisma, storage, ytdlp);
+    }
     // Stage 04 content understanding: same provider class the HTTP module
     // injects (env-configured), constructed here because workers are started
     // outside the Nest DI container.
-    contentUnderstandingWorker = createContentUnderstandingWorker({
-      prisma,
-      provider: new OpenAiCompatibleTranscriptionProvider(),
-      ffmpeg: ffmpeg ?? new FfmpegService(),
-      ytdlp,
-      storage,
-    });
-    exportPackageWorker = createExportPackageWorker({ prisma, storage });
-    logger.log("All workers started");
+    if (isEnabled("contentUnderstanding")) {
+      contentUnderstandingWorker = createContentUnderstandingWorker({
+        prisma,
+        provider: new OpenAiCompatibleTranscriptionProvider(),
+        ffmpeg: ffmpeg ?? new FfmpegService(),
+        ytdlp,
+        storage,
+      });
+    }
+    if (isEnabled("exportPackage")) {
+      exportPackageWorker = createExportPackageWorker({ prisma, storage });
+    }
+    logger.log(`Workers started (classes: ${enabledClasses.join(", ")})`);
     return true;
   } catch (error) {
     logger.error("Failed to start workers:", error);
@@ -89,17 +114,33 @@ export function startWorkers(
   authService: AuthService,
   storage: StorageService,
   ffmpeg?: FfmpegService,
-  ytdlp?: YtdlpService
+  ytdlp?: YtdlpService,
+  options?: { classes?: readonly WorkerClass[] }
 ): void {
   isShuttingDown = false;
+  // Explicit classes (tests, future orchestrators) win over the env; a
+  // malformed WORKER_CLASSES throws here so a typo can never silently
+  // disable workers in production.
+  enabledClasses = options?.classes
+    ? [...options.classes]
+    : parseWorkerClasses(process.env.WORKER_CLASSES);
+
+  if (enabledClasses.length === 0) {
+    logger.log("No worker classes enabled (WORKER_CLASSES=none) — API-only process.");
+    return;
+  }
 
   if (!tryStartWorkers(prisma, authService, storage, ffmpeg, ytdlp)) {
     // Retry every 10 seconds until Redis is available
     scheduleReconnect(prisma, authService, storage, ffmpeg, ytdlp);
   }
   // Render worker is additive and non-fatal: start it regardless of the
-  // legacy outcome, in its own isolation.
-  tryStartRenderWorker(prisma, storage);
+  // legacy outcome, in its own isolation — but only when its class runs here.
+  if (enabledClasses.includes("render")) {
+    tryStartRenderWorker(prisma, storage);
+  } else {
+    logger.log("Render class not enabled in this process — render queue left to other replicas.");
+  }
 }
 
 function scheduleReconnect(
@@ -116,7 +157,7 @@ function scheduleReconnect(
     logger.warn("Attempting worker reconnect...");
     if (tryStartWorkers(prisma, authService, storage, ffmpeg, ytdlp)) {
       logger.log("Workers reconnected successfully");
-      tryStartRenderWorker(prisma, storage);
+      if (enabledClasses.includes("render")) tryStartRenderWorker(prisma, storage);
     } else {
       scheduleReconnect(prisma, authService, storage, ffmpeg, ytdlp);
     }

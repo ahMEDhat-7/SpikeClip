@@ -62,6 +62,28 @@ Separate worker concurrency by resource profile:
 
 A single BullMQ queue may be used initially, but queue names and concurrency must be separated by workload class. Avoid allowing a long FFmpeg render to starve lightweight metadata or caption jobs.
 
+**Implemented (B8):** every queue and worker belongs to exactly one workload
+class (`apps/api/src/infrastructure/workers/worker-classes.ts`, invariant
+unit-tested):
+
+| Class | Resource profile | Queues | Workers | Concurrency env |
+|---|---|---|---|---|
+| `network` | acquisition / AI orchestration | `source`, `analysis`, `content-understanding` | source, heatmap, content-understanding | `SOURCE_WORKER_CONCURRENCY`, `HEATMAP_WORKER_CONCURRENCY`, `CONTENT_WORKER_CONCURRENCY` |
+| `compute` | preparation (CPU/disk) | `export`, `scene-generation` | clip, scene-generation | `CLIP_WORKER_CONCURRENCY`, `SCENE_WORKER_CONCURRENCY` |
+| `render` | render lane (OD-4 concurrency fixed at 1) | `render` | render | fixed at 1; cross-replica bound is the DB slot |
+| `package` | packaging (disk/storage) | `export-package`, `project-export` | export-package, project-export | `PROJECT_EXPORT_WORKER_CONCURRENCY` (export-package fixed at 1) |
+
+`WORKER_CLASSES` selects which classes a process runs:
+
+- unset/empty → all classes (current single-process behavior, unchanged on upgrade);
+- `WORKER_CLASSES=render` → a dedicated render container that never constructs ASR, acquisition or packaging workers — real process isolation, so FFmpeg work cannot starve lightweight jobs on the same box;
+- `WORKER_CLASSES=network,compute,package` → the complementary light/medium pool;
+- `WORKER_CLASSES=none` → API-only process (no workers, no reconnect loop).
+
+An unknown token throws at startup (a typo can never silently disable
+workers). Class selection is process-lifetime state; graceful shutdown and
+the Redis reconnect loop already only close/start what this process owns.
+
 ## 5. Data and storage
 
 PostgreSQL:
