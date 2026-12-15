@@ -104,6 +104,8 @@ export const QueueName = {
   SOURCE: "source",
   SCENE_GENERATION: "scene-generation",
   PROJECT_EXPORT: "project-export",
+  /** Stage 04 content understanding (ASR → ContentMap) queue. */
+  CONTENT_UNDERSTANDING: "content-understanding",
   /** M1-08 render worker queue (EDIT-DOCUMENT.md §11; one job = one RenderJob id). */
   RENDER: "render",
 } as const;

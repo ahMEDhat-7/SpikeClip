@@ -162,6 +162,31 @@ Invalid URL (permanent), unavailable source (permanent until source changes), me
 ### Output
 `ContentMap` referencing all evidence with source time ranges.
 
+### Implementation note (current)
+Stage 04 audio-track transcription is implemented; visual and semantic tracks
+are pending:
+
+- `POST /api/projects/:projectId/sources/:sourceId/transcribe` enqueues a
+  `content-understanding` queue job (`transcribe-source`) and returns 202 —
+  transcription never runs inside the HTTP request.
+- The worker (`content-understanding.worker.ts`) is idempotent: an existing
+  `ContentMap` for the source short-circuits, and the
+  `@@unique([projectSourceId, version])` constraint absorbs concurrent
+  at-least-once deliveries (P2002 = already done).
+- Media is read from private storage when already acquired, otherwise a scoped
+  yt-dlp section download is used; temporary files are always cleaned up.
+- `GET .../content-map` returns the latest version to the project owner only
+  (404 for cross-tenant and unknown resources).
+- Provider: OpenAI-compatible `/audio/transcriptions` adapter
+  (`ASR_API_URL`/`ASR_MODEL`/`ASR_API_KEY`/`ASR_TIMEOUT_MS`) with
+  `response_format=verbose_json` and `word_timestamps=true`. Provider output is
+  runtime-validated against `TranscriptionResultSchema` (shared) and stored on
+  the `ContentMap` row with provider/model provenance.
+- Audio extraction: fixed FFmpeg argv (`-vn -ac 1 -ar 16000 -c:a pcm_s16le`),
+  never built from untrusted strings.
+- Diarization, VAD/silence intervals, visual track and semantic track remain
+  unimplemented (see §6 lists above).
+
 ## 7. Stage 05 — Moment discovery
 
 Independent strategies:

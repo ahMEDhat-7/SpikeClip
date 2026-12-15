@@ -1,7 +1,7 @@
 import { Injectable, Logger, OnModuleDestroy } from "@nestjs/common";
 import { randomUUID } from "crypto";
 import { Queue, Worker, Job } from "bullmq";
-import { QueueService, ExportJobConfig, ProjectExportJobData } from "../../domain/services/queue";
+import { QueueService, ExportJobConfig, ProjectExportJobData, TranscriptionJobData } from "../../domain/services/queue";
 
 const connectionOptions = {
   host: process.env.REDIS_HOST || "localhost",
@@ -23,6 +23,7 @@ export class BullMQQueueService implements QueueService, OnModuleDestroy {
   private readonly sourceQueue: Queue;
   private readonly sceneGenerationQueue: Queue;
   private readonly projectExportQueue: Queue;
+  private readonly contentUnderstandingQueue: Queue;
 
   constructor() {
     this.analysisQueue = new Queue("analysis", { connection: connectionOptions });
@@ -30,6 +31,7 @@ export class BullMQQueueService implements QueueService, OnModuleDestroy {
     this.sourceQueue = new Queue("source", { connection: connectionOptions });
     this.sceneGenerationQueue = new Queue("scene-generation", { connection: connectionOptions });
     this.projectExportQueue = new Queue("project-export", { connection: connectionOptions });
+    this.contentUnderstandingQueue = new Queue("content-understanding", { connection: connectionOptions });
     this.logger.log("Queues initialized");
   }
 
@@ -100,6 +102,22 @@ export class BullMQQueueService implements QueueService, OnModuleDestroy {
     return bullJobId;
   }
 
+  async addTranscriptionJob(data: TranscriptionJobData): Promise<string> {
+    // Unique id per request: BullMQ's jobId semantics would silently drop a
+    // re-request while a failed job with a deterministic id lingers. Duplicate
+    // ASR spend is prevented one level down — the worker skips when a
+    // ContentMap already exists, and the @@unique constraint absorbs the
+    // concurrent-delivery race (P2002 = someone else persisted it first).
+    const bullJobId = `transcribe-${data.sourceId}-${randomUUID().slice(0, 8)}`;
+    await this.contentUnderstandingQueue.add("transcribe-source", data, {
+      jobId: bullJobId,
+      attempts: 3,
+      backoff: { type: "exponential", delay: 5000 },
+      ...JOB_CLEANUP,
+    });
+    return bullJobId;
+  }
+
   createWorker(
     queueName: string,
     processor: (jobData: Record<string, unknown>) => Promise<void>
@@ -163,6 +181,11 @@ export class BullMQQueueService implements QueueService, OnModuleDestroy {
       await this.projectExportQueue.close();
     } catch (err) {
       this.logger.error(`Failed to close project export queue: ${err}`);
+    }
+    try {
+      await this.contentUnderstandingQueue.close();
+    } catch (err) {
+      this.logger.error(`Failed to close content understanding queue: ${err}`);
     }
   }
 }

@@ -190,6 +190,7 @@ model Project {
   sources             ProjectSource[]
   scenes              ProjectScene[]
   clips               GeneratedClip[]
+  contentMaps         ContentMap[]
 
   @@index([userId])
   @@index([userId, status])
@@ -223,6 +224,7 @@ model ProjectSource {
   project           Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
   scenes            ProjectScene[]
   clips             GeneratedClip[]
+  contentMaps       ContentMap[]
 
   @@unique([projectId, youtubeVideoId])
   @@index([projectId])
@@ -252,6 +254,32 @@ model ProjectScene {
   @@index([projectId])
   @@index([sourceId])
   @@index([status])
+}
+
+model ContentMap {
+  id              String   @id @default(uuid())
+  projectId       String
+  projectSourceId String
+  /// Incremented per re-transcription of the same source; rows are immutable.
+  version         Int      @default(1)
+  /// ASR provider identifier (e.g. "openai-compatible") — provenance, FR-007.
+  provider        String
+  /// Model identifier as reported by the provider; configurable, never pinned.
+  model           String
+  /// Top-level detected language (BCP-47) when the provider reports one.
+  language        String?
+  /// TranscriptSegment[] (see @spikeclip/shared TranscriptionResultSchema).
+  segments        Json
+  /// Provider/model/request provenance: host, timings, extraction timestamp.
+  provenanceJson  Json?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  project         Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  source          ProjectSource @relation(fields: [projectSourceId], references: [id], onDelete: Cascade)
+
+  @@unique([projectSourceId, version])
+  @@index([projectId])
+  @@index([projectSourceId])
 }
 
 model GeneratedClip {

@@ -406,4 +406,32 @@ export class FfmpegService implements VideoProcessor {
       throw err;
     }
   }
+
+  /**
+   * Stage 04 audio-track prep: 16 kHz mono PCM WAV for ASR. The argument
+   * list is built exclusively from these constants (AGENTS.md: FFmpeg
+   * arguments are never constructed from user or model strings; the two
+   * paths are passed as discrete argv entries, never through a shell).
+   */
+  async extractAudioForTranscription(inputPath: string, outputPath: string): Promise<void> {
+    this.logger.log(`Extracting transcription audio to ${outputPath}`);
+    try {
+      await withTimeout(
+        execFileAsync("ffmpeg", [
+          "-y",
+          "-i", inputPath,
+          "-vn",
+          "-ac", "1",
+          "-ar", "16000",
+          "-c:a", "pcm_s16le",
+          outputPath,
+        ]),
+        FFMPEG_TIMEOUT_MS,
+        "extract-audio",
+      );
+    } catch (err) {
+      this.logger.error(`Audio extraction failed: ${err instanceof Error ? err.message : err}`);
+      throw err;
+    }
+  }
 }

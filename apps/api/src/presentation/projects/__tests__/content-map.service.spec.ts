@@ -1,0 +1,178 @@
+import { BadRequestException, NotFoundException } from "@nestjs/common";
+import { ContentMapService } from "../content-map.service";
+
+function createProjectRepo(project: unknown = { id: "project-1", userId: "user-1" }) {
+  return {
+    findById: jest.fn().mockResolvedValue(project),
+  };
+}
+
+function createSourceRepo(source: unknown) {
+  return {
+    findById: jest.fn().mockResolvedValue(source),
+  };
+}
+
+function createQueueService() {
+  return {
+    addTranscriptionJob: jest.fn().mockResolvedValue("transcribe-bull-1"),
+  };
+}
+
+function createPrisma(contentMap: unknown = null) {
+  return {
+    contentMap: {
+      findFirst: jest.fn().mockResolvedValue(contentMap),
+    },
+  };
+}
+
+const CONFIRMED_SOURCE = {
+  id: "source-1",
+  projectId: "project-1",
+  rightsConfirmed: true,
+};
+
+describe("ContentMapService", () => {
+  describe("requestTranscription", () => {
+    it("enqueues a transcription job for an owned, rights-confirmed source", async () => {
+      const queue = createQueueService();
+      const service = new ContentMapService(
+        createProjectRepo() as never,
+        createSourceRepo(CONFIRMED_SOURCE) as never,
+        queue as never,
+        createPrisma() as never,
+      );
+
+      const result = await service.requestTranscription("user-1", "project-1", "source-1");
+
+      expect(result).toEqual({ jobId: "transcribe-bull-1", status: "queued" });
+      expect(queue.addTranscriptionJob).toHaveBeenCalledWith({
+        projectId: "project-1",
+        sourceId: "source-1",
+      });
+    });
+
+    it("404s for a project owned by another user (no existence leak)", async () => {
+      const queue = createQueueService();
+      const service = new ContentMapService(
+        createProjectRepo({ id: "project-1", userId: "other-user" }) as never,
+        createSourceRepo(CONFIRMED_SOURCE) as never,
+        queue as never,
+        createPrisma() as never,
+      );
+
+      await expect(service.requestTranscription("user-1", "project-1", "source-1")).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(queue.addTranscriptionJob).not.toHaveBeenCalled();
+    });
+
+    it("404s when the source belongs to a different project", async () => {
+      const queue = createQueueService();
+      const service = new ContentMapService(
+        createProjectRepo() as never,
+        createSourceRepo({ ...CONFIRMED_SOURCE, projectId: "project-2" }) as never,
+        queue as never,
+        createPrisma() as never,
+      );
+
+      await expect(service.requestTranscription("user-1", "project-1", "source-1")).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(queue.addTranscriptionJob).not.toHaveBeenCalled();
+    });
+
+    it("404s for an unknown source", async () => {
+      const queue = createQueueService();
+      const service = new ContentMapService(
+        createProjectRepo() as never,
+        createSourceRepo(null) as never,
+        queue as never,
+        createPrisma() as never,
+      );
+
+      await expect(service.requestTranscription("user-1", "project-1", "missing")).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(queue.addTranscriptionJob).not.toHaveBeenCalled();
+    });
+
+    it("refuses transcription before rights confirmation (400)", async () => {
+      const queue = createQueueService();
+      const service = new ContentMapService(
+        createProjectRepo() as never,
+        createSourceRepo({ ...CONFIRMED_SOURCE, rightsConfirmed: false }) as never,
+        queue as never,
+        createPrisma() as never,
+      );
+
+      await expect(service.requestTranscription("user-1", "project-1", "source-1")).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(queue.addTranscriptionJob).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("getContentMap", () => {
+    const CONTENT_MAP = {
+      id: "cm-1",
+      projectId: "project-1",
+      projectSourceId: "source-1",
+      version: 2,
+      provider: "openai-compatible",
+      model: "whisper-1",
+      language: "ar",
+      segments: [{ start: 0, end: 1, text: "أهلا" }],
+      provenanceJson: { provider: "openai-compatible" },
+      createdAt: new Date("2026-01-01T00:00:00Z"),
+    };
+
+    it("returns the latest version for an owned source", async () => {
+      const prisma = createPrisma(CONTENT_MAP);
+      const service = new ContentMapService(
+        createProjectRepo() as never,
+        createSourceRepo(CONFIRMED_SOURCE) as never,
+        createQueueService() as never,
+        prisma as never,
+      );
+
+      const result = await service.getContentMap("user-1", "project-1", "source-1");
+
+      expect(result.id).toBe("cm-1");
+      expect(result.version).toBe(2);
+      expect(prisma.contentMap.findFirst).toHaveBeenCalledWith({
+        where: { projectSourceId: "source-1" },
+        orderBy: { version: "desc" },
+      });
+    });
+
+    it("404s when no ContentMap exists yet", async () => {
+      const service = new ContentMapService(
+        createProjectRepo() as never,
+        createSourceRepo(CONFIRMED_SOURCE) as never,
+        createQueueService() as never,
+        createPrisma(null) as never,
+      );
+
+      await expect(service.getContentMap("user-1", "project-1", "source-1")).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+
+    it("404s cross-tenant reads before touching the ContentMap table", async () => {
+      const prisma = createPrisma(CONTENT_MAP);
+      const service = new ContentMapService(
+        createProjectRepo({ id: "project-1", userId: "other-user" }) as never,
+        createSourceRepo(CONFIRMED_SOURCE) as never,
+        createQueueService() as never,
+        prisma as never,
+      );
+
+      await expect(service.getContentMap("user-1", "project-1", "source-1")).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(prisma.contentMap.findFirst).not.toHaveBeenCalled();
+    });
+  });
+});

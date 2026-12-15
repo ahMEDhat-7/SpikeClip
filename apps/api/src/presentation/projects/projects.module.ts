@@ -3,10 +3,12 @@ import { ProjectController } from "./project.controller";
 import { SourceController } from "./source.controller";
 import { SceneController } from "./scene.controller";
 import { ClipController } from "./clip.controller";
+import { ContentMapController } from "./content-map.controller";
 import { ProjectService } from "./project.service";
 import { SourceService } from "./source.service";
 import { SceneService } from "./scene.service";
 import { ClipService } from "./clip.service";
+import { ContentMapService } from "./content-map.service";
 import { PrismaProjectRepository } from "../../infrastructure/database/repositories/prisma-project.repository";
 import { PrismaProjectSourceRepository } from "../../infrastructure/database/repositories/prisma-project-source.repository";
 import { PrismaProjectSceneRepository } from "../../infrastructure/database/repositories/prisma-project-scene.repository";
@@ -25,12 +27,13 @@ import { ProjectExportModule } from "../../application/services/project-export.m
 
 @Module({
   imports: [YoutubeModule, SceneGenerationModule, ProjectExportModule, ExternalModule, StorageModule],
-  controllers: [ProjectController, SourceController, SceneController, ClipController],
+  controllers: [ProjectController, SourceController, SceneController, ClipController, ContentMapController],
   providers: [
     ProjectService,
     SourceService,
     SceneService,
     ClipService,
+    ContentMapService,
     { provide: PROJECT_REPOSITORY, useClass: PrismaProjectRepository },
     { provide: PROJECT_SOURCE_REPOSITORY, useClass: PrismaProjectSourceRepository },
     { provide: PROJECT_SCENE_REPOSITORY, useClass: PrismaProjectSceneRepository },

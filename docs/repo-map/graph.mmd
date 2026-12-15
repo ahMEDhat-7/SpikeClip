@@ -26,6 +26,7 @@ graph TD
   module_api_presentation_v1["api/presentation/v1"]
   module_api_presentation_youtube["api/presentation/youtube"]
   module_shared_algorithm["shared/algorithm"]
+  module_shared_content["shared/content"]
   module_shared_core["shared/core"]
   module_shared_edit_document["shared/edit-document"]
   module_web_app_shell["web/app-shell"]
@@ -108,6 +109,7 @@ graph TD
   module_api_presentation_youtube --> module_api_domain
   module_api_presentation_youtube --> module_api_infra_database
   module_api_presentation_youtube --> module_api_infra_youtube
+  module_api_infra_workers --> module_api_infra_external
   module_api_infra_workers --> module_api_infra_redis
   module_api_infra_workers --> module_api_infra_render
   module_api_presentation_filters --> module_api_domain
@@ -118,4 +120,5 @@ graph TD
   module_shared_algorithm --> module_shared_core
   module_shared_edit_document --> module_shared_core
   module_shared_core --> module_shared_algorithm
+  module_shared_core --> module_shared_content
   module_shared_core --> module_shared_edit_document

@@ -10,6 +10,8 @@ import { createClipWorker } from "./clip.worker";
 import { createSourceWorker } from "./source.worker";
 import { createSceneGenerationWorker } from "./scene-generation.worker";
 import { createProjectExportWorker } from "./project-export.worker";
+import { createContentUnderstandingWorker } from "./content-understanding.worker";
+import { OpenAiCompatibleTranscriptionProvider } from "../external/transcription/openai-compatible-transcription.provider";
 import { createRenderWorker, type StartedRenderWorker } from "../render/render.worker";
 import { closeProgressPublisher } from "../redis/progress-publisher";
 
@@ -20,6 +22,7 @@ let clipWorker: Worker | null = null;
 let sourceWorker: Worker | null = null;
 let sceneGenerationWorker: Worker | null = null;
 let projectExportWorker: Worker | null = null;
+let contentUnderstandingWorker: Worker | null = null;
 // M1-08 render worker (D-R06): additive. May be null when the DB-backed
 // global slot cannot be configured (fail-closed) — that must NOT block
 // the legacy workers, which is why it is started in its own try/catch.
@@ -40,6 +43,16 @@ function tryStartWorkers(
     sourceWorker = createSourceWorker(prisma, ytdlp, storage);
     sceneGenerationWorker = createSceneGenerationWorker(prisma, ytdlp);
     projectExportWorker = createProjectExportWorker(prisma, storage, ytdlp);
+    // Stage 04 content understanding: same provider class the HTTP module
+    // injects (env-configured), constructed here because workers are started
+    // outside the Nest DI container.
+    contentUnderstandingWorker = createContentUnderstandingWorker({
+      prisma,
+      provider: new OpenAiCompatibleTranscriptionProvider(),
+      ffmpeg: ffmpeg ?? new FfmpegService(),
+      ytdlp,
+      storage,
+    });
     logger.log("All workers started");
     return true;
   } catch (error) {
@@ -134,6 +147,10 @@ export async function stopWorkers(): Promise<void> {
   if (projectExportWorker) {
     await projectExportWorker.close();
     projectExportWorker = null;
+  }
+  if (contentUnderstandingWorker) {
+    await contentUnderstandingWorker.close();
+    contentUnderstandingWorker = null;
   }
   if (renderWorker) {
     // Close the BullMQ worker + queue, then the slot client's dedicated

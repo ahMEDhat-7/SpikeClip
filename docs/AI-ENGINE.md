@@ -169,6 +169,17 @@ interface LanguageModelProvider {
 
 Use separate interfaces for diarization and embeddings if provider capabilities differ. Normalize provider-specific outputs into internal contracts.
 
+**Implemented (audio track):** `TranscriptionProvider`
+(`apps/api/src/infrastructure/external/transcription/transcription-provider.interface.ts`)
+with `providerId`, `isAvailable()` and `transcribe(input)`. The
+OpenAI-compatible adapter normalizes raw `verbose_json` payloads into the
+shared `TranscriptionResultSchema` (`packages/shared/src/content/transcript.ts`)
+— callers never see raw provider output, invalid payloads fail closed, and
+provider/model identifiers are persisted as `ContentMap` provenance. Failures
+are classified transient (queue retry with backoff) vs permanent
+(`UnrecoverableError`, no retry burn). API keys are never logged; error bodies
+are redacted and truncated before use in messages.
+
 ## 8. Model routing
 
 - Do not hardcode one provider/model into domain services.

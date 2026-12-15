@@ -9,5 +9,6 @@ export * from "./algorithm";
 export * from "./studio-actions";
 export * from "./edit-document";
 export * from "./ai-context";
+export * from "./content";
 export * from "./constants";
 export * from "./enums";

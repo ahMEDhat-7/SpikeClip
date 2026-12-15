@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-14T17:50:16.026Z",
-  "commit": "17713d2a34f158c05043ad39f62a1cd9adf07be9",
+  "generatedAt": "2026-12-15T07:41:14.856Z",
+  "commit": "940ef411ff6ab8be68512af66e7dbc89232fc319",
   "generator": "scripts/repo-map.ts",
   "notes": [
     "module-level import edges aggregated from dependency-cruiser file-level output",
@@ -314,7 +314,7 @@
       "id": "file:apps/api/src/domain/services/queue.ts",
       "kind": "file",
       "path": "apps/api/src/domain/services/queue.ts",
-      "loc": 71,
+      "loc": 77,
       "mod": "module:api/domain"
     },
     {
@@ -636,14 +636,14 @@
       "id": "file:apps/api/src/infrastructure/external/external.module.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/external/external.module.ts",
-      "loc": 34,
+      "loc": 38,
       "mod": "module:api/infra/external"
     },
     {
       "id": "file:apps/api/src/infrastructure/external/ffmpeg.service.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/external/ffmpeg.service.ts",
-      "loc": 410,
+      "loc": 438,
       "mod": "module:api/infra/external"
     },
     {
@@ -678,7 +678,7 @@
       "id": "file:apps/api/src/infrastructure/external/queue.service.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/external/queue.service.ts",
-      "loc": 169,
+      "loc": 190,
       "mod": "module:api/infra/external"
     },
     {
@@ -686,6 +686,27 @@
       "kind": "file",
       "path": "apps/api/src/infrastructure/external/srt-generator.ts",
       "loc": 31,
+      "mod": "module:api/infra/external"
+    },
+    {
+      "id": "file:apps/api/src/infrastructure/external/transcription/__tests__/openai-compatible-transcription.provider.spec.ts",
+      "kind": "file",
+      "path": "apps/api/src/infrastructure/external/transcription/__tests__/openai-compatible-transcription.provider.spec.ts",
+      "loc": 252,
+      "mod": "module:api/infra/external"
+    },
+    {
+      "id": "file:apps/api/src/infrastructure/external/transcription/openai-compatible-transcription.provider.ts",
+      "kind": "file",
+      "path": "apps/api/src/infrastructure/external/transcription/openai-compatible-transcription.provider.ts",
+      "loc": 182,
+      "mod": "module:api/infra/external"
+    },
+    {
+      "id": "file:apps/api/src/infrastructure/external/transcription/transcription-provider.interface.ts",
+      "kind": "file",
+      "path": "apps/api/src/infrastructure/external/transcription/transcription-provider.interface.ts",
+      "loc": 52,
       "mod": "module:api/infra/external"
     },
     {
@@ -906,10 +927,24 @@
       "mod": "module:api/infra/storage"
     },
     {
+      "id": "file:apps/api/src/infrastructure/workers/__tests__/content-understanding.worker.spec.ts",
+      "kind": "file",
+      "path": "apps/api/src/infrastructure/workers/__tests__/content-understanding.worker.spec.ts",
+      "loc": 197,
+      "mod": "module:api/infra/workers"
+    },
+    {
       "id": "file:apps/api/src/infrastructure/workers/clip.worker.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/workers/clip.worker.ts",
       "loc": 332,
+      "mod": "module:api/infra/workers"
+    },
+    {
+      "id": "file:apps/api/src/infrastructure/workers/content-understanding.worker.ts",
+      "kind": "file",
+      "path": "apps/api/src/infrastructure/workers/content-understanding.worker.ts",
+      "loc": 212,
       "mod": "module:api/infra/workers"
     },
     {
@@ -923,7 +958,7 @@
       "id": "file:apps/api/src/infrastructure/workers/index.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/workers/index.ts",
-      "loc": 152,
+      "loc": 169,
       "mod": "module:api/infra/workers"
     },
     {
@@ -1123,6 +1158,13 @@
       "mod": "module:api/presentation/payments"
     },
     {
+      "id": "file:apps/api/src/presentation/projects/__tests__/content-map.service.spec.ts",
+      "kind": "file",
+      "path": "apps/api/src/presentation/projects/__tests__/content-map.service.spec.ts",
+      "loc": 179,
+      "mod": "module:api/presentation/projects"
+    },
+    {
       "id": "file:apps/api/src/presentation/projects/__tests__/scene.service.spec.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/projects/__tests__/scene.service.spec.ts",
@@ -1144,6 +1186,20 @@
       "mod": "module:api/presentation/projects"
     },
     {
+      "id": "file:apps/api/src/presentation/projects/content-map.controller.ts",
+      "kind": "file",
+      "path": "apps/api/src/presentation/projects/content-map.controller.ts",
+      "loc": 33,
+      "mod": "module:api/presentation/projects"
+    },
+    {
+      "id": "file:apps/api/src/presentation/projects/content-map.service.ts",
+      "kind": "file",
+      "path": "apps/api/src/presentation/projects/content-map.service.ts",
+      "loc": 82,
+      "mod": "module:api/presentation/projects"
+    },
+    {
       "id": "file:apps/api/src/presentation/projects/project.controller.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/projects/project.controller.ts",
@@ -1161,7 +1217,7 @@
       "id": "file:apps/api/src/presentation/projects/projects.module.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/projects/projects.module.ts",
-      "loc": 43,
+      "loc": 46,
       "mod": "module:api/presentation/projects"
     },
     {
@@ -2449,8 +2505,29 @@
       "id": "file:packages/shared/src/constants.ts",
       "kind": "file",
       "path": "packages/shared/src/constants.ts",
-      "loc": 173,
+      "loc": 175,
       "mod": "module:shared/core"
+    },
+    {
+      "id": "file:packages/shared/src/content/__tests__/transcript.test.ts",
+      "kind": "file",
+      "path": "packages/shared/src/content/__tests__/transcript.test.ts",
+      "loc": 106,
+      "mod": "module:shared/content"
+    },
+    {
+      "id": "file:packages/shared/src/content/index.ts",
+      "kind": "file",
+      "path": "packages/shared/src/content/index.ts",
+      "loc": 2,
+      "mod": "module:shared/content"
+    },
+    {
+      "id": "file:packages/shared/src/content/transcript.ts",
+      "kind": "file",
+      "path": "packages/shared/src/content/transcript.ts",
+      "loc": 75,
+      "mod": "module:shared/content"
     },
     {
       "id": "file:packages/shared/src/edit-document/__fixtures__/builders.ts",
@@ -2666,7 +2743,7 @@
       "id": "file:packages/shared/src/index.ts",
       "kind": "file",
       "path": "packages/shared/src/index.ts",
-      "loc": 14,
+      "loc": 15,
       "mod": "module:shared/core"
     },
     {
@@ -2780,6 +2857,10 @@
       "kind": "module"
     },
     {
+      "id": "module:shared/content",
+      "kind": "module"
+    },
+    {
       "id": "module:shared/core",
       "kind": "module"
     },
@@ -2821,6 +2902,10 @@
     },
     {
       "id": "queue:analysis",
+      "kind": "queue"
+    },
+    {
+      "id": "queue:content-understanding",
       "kind": "queue"
     },
     {
@@ -3072,6 +3157,14 @@
       "subpath": "/api/projects/:projectId/sources",
       "handler": "SourceController.list",
       "path": "apps/api/src/presentation/projects/source.controller.ts"
+    },
+    {
+      "id": "route:GET /api/projects/:projectId/sources/:sourceId/content-map",
+      "kind": "route",
+      "method": "GET",
+      "subpath": "/api/projects/:projectId/sources/:sourceId/content-map",
+      "handler": "ContentMapController.getContentMap",
+      "path": "apps/api/src/presentation/projects/content-map.controller.ts"
     },
     {
       "id": "route:GET /api/studio/:jobId/project",
@@ -3396,6 +3489,14 @@
       "path": "apps/api/src/presentation/projects/source.controller.ts"
     },
     {
+      "id": "route:POST /api/projects/:projectId/sources/:sourceId/transcribe",
+      "kind": "route",
+      "method": "POST",
+      "subpath": "/api/projects/:projectId/sources/:sourceId/transcribe",
+      "handler": "ContentMapController.requestTranscription",
+      "path": "apps/api/src/presentation/projects/content-map.controller.ts"
+    },
+    {
       "id": "route:POST /api/projects/:projectId/sources/:videoId",
       "kind": "route",
       "method": "POST",
@@ -3518,6 +3619,11 @@
     },
     {
       "id": "table:postgres.Clip",
+      "kind": "table",
+      "store": "postgres"
+    },
+    {
+      "id": "table:postgres.ContentMap",
       "kind": "table",
       "store": "postgres"
     },
@@ -4190,6 +4296,11 @@
     },
     {
       "from": "file:apps/api/src/infrastructure/external/queue.service.ts",
+      "to": "queue:content-understanding",
+      "type": "publishes"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/external/queue.service.ts",
       "to": "queue:export",
       "type": "publishes"
     },
@@ -4210,6 +4321,21 @@
     },
     {
       "from": "file:apps/api/src/infrastructure/external/srt-generator.ts",
+      "to": "module:api/infra/external",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/external/transcription/__tests__/openai-compatible-transcription.provider.spec.ts",
+      "to": "module:api/infra/external",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/external/transcription/openai-compatible-transcription.provider.ts",
+      "to": "module:api/infra/external",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/external/transcription/transcription-provider.interface.ts",
       "to": "module:api/infra/external",
       "type": "belongs-to"
     },
@@ -4379,6 +4505,11 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:apps/api/src/infrastructure/workers/__tests__/content-understanding.worker.spec.ts",
+      "to": "module:api/infra/workers",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:apps/api/src/infrastructure/workers/clip.worker.ts",
       "to": "module:api/infra/workers",
       "type": "belongs-to"
@@ -4387,6 +4518,26 @@
       "from": "file:apps/api/src/infrastructure/workers/clip.worker.ts",
       "to": "queue:export",
       "type": "consumes"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/workers/content-understanding.worker.ts",
+      "to": "module:api/infra/workers",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/workers/content-understanding.worker.ts",
+      "to": "queue:content-understanding",
+      "type": "consumes"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/workers/content-understanding.worker.ts",
+      "to": "table:postgres.ContentMap",
+      "type": "reads-writes"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/workers/content-understanding.worker.ts",
+      "to": "table:postgres.ProjectSource",
+      "type": "reads-writes"
     },
     {
       "from": "file:apps/api/src/infrastructure/workers/heatmap.worker.ts",
@@ -4564,6 +4715,11 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:apps/api/src/presentation/projects/__tests__/content-map.service.spec.ts",
+      "to": "module:api/presentation/projects",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:apps/api/src/presentation/projects/__tests__/scene.service.spec.ts",
       "to": "module:api/presentation/projects",
       "type": "belongs-to"
@@ -4577,6 +4733,21 @@
       "from": "file:apps/api/src/presentation/projects/clip.service.ts",
       "to": "module:api/presentation/projects",
       "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/presentation/projects/content-map.controller.ts",
+      "to": "module:api/presentation/projects",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/presentation/projects/content-map.service.ts",
+      "to": "module:api/presentation/projects",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/presentation/projects/content-map.service.ts",
+      "to": "table:postgres.ContentMap",
+      "type": "reads-writes"
     },
     {
       "from": "file:apps/api/src/presentation/projects/project.controller.ts",
@@ -5539,6 +5710,21 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:packages/shared/src/content/__tests__/transcript.test.ts",
+      "to": "module:shared/content",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:packages/shared/src/content/index.ts",
+      "to": "module:shared/content",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:packages/shared/src/content/transcript.ts",
+      "to": "module:shared/content",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:packages/shared/src/edit-document/__fixtures__/builders.ts",
       "to": "module:shared/edit-document",
       "type": "belongs-to"
@@ -5890,6 +6076,11 @@
     },
     {
       "from": "module:api/infra/workers",
+      "to": "module:api/infra/external",
+      "type": "imports"
+    },
+    {
+      "from": "module:api/infra/workers",
       "to": "module:api/infra/redis",
       "type": "imports"
     },
@@ -6105,6 +6296,11 @@
     },
     {
       "from": "module:shared/core",
+      "to": "module:shared/content",
+      "type": "imports"
+    },
+    {
+      "from": "module:shared/core",
       "to": "module:shared/edit-document",
       "type": "imports"
     },
@@ -6261,6 +6457,11 @@
     {
       "from": "route:GET /api/projects/:projectId/scenes",
       "to": "file:apps/api/src/presentation/projects/scene.controller.ts",
+      "type": "handled-by"
+    },
+    {
+      "from": "route:GET /api/projects/:projectId/sources/:sourceId/content-map",
+      "to": "file:apps/api/src/presentation/projects/content-map.controller.ts",
       "type": "handled-by"
     },
     {
@@ -6481,6 +6682,11 @@
     {
       "from": "route:POST /api/projects/:projectId/sources/:sourceId/confirm-rights",
       "to": "file:apps/api/src/presentation/projects/source.controller.ts",
+      "type": "handled-by"
+    },
+    {
+      "from": "route:POST /api/projects/:projectId/sources/:sourceId/transcribe",
+      "to": "file:apps/api/src/presentation/projects/content-map.controller.ts",
       "type": "handled-by"
     },
     {

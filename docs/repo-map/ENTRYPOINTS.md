@@ -41,6 +41,8 @@
 | GET | /api/projects/:projectId/scenes/source/:sourceId | SceneController.listBySource | apps/api/src/presentation/projects/scene.controller.ts:21 |
 | GET | /api/projects/:projectId/scenes | SceneController.list | apps/api/src/presentation/projects/scene.controller.ts:12 |
 | POST | /api/projects/:projectId/sources/:sourceId/confirm-rights | SourceController.confirmRights | apps/api/src/presentation/projects/source.controller.ts:62 |
+| GET | /api/projects/:projectId/sources/:sourceId/content-map | ContentMapController.getContentMap | apps/api/src/presentation/projects/content-map.controller.ts:23 |
+| POST | /api/projects/:projectId/sources/:sourceId/transcribe | ContentMapController.requestTranscription | apps/api/src/presentation/projects/content-map.controller.ts:12 |
 | DELETE | /api/projects/:projectId/sources/:sourceId | SourceController.remove | apps/api/src/presentation/projects/source.controller.ts:77 |
 | POST | /api/projects/:projectId/sources/:videoId | SourceController.add | apps/api/src/presentation/projects/source.controller.ts:52 |
 | POST | /api/projects/:projectId/sources/by-url | SourceController.addByUrl | apps/api/src/presentation/projects/source.controller.ts:42 |
@@ -112,6 +114,7 @@
 | Queue | Producers | Workers |
 |---|---|---|
 | analysis | queue.service.ts | heatmap.worker.ts |
+| content-understanding | queue.service.ts | content-understanding.worker.ts |
 | export | queue.service.ts | clip.worker.ts |
 | project-export | queue.service.ts | project-export.worker.ts |
 | render | render.worker.ts, v1-render-publisher.ts | render.worker.ts |
