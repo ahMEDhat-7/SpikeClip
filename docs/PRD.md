@@ -519,18 +519,34 @@ A release is not complete until:
 | Model/provider drift | Store model versions and benchmark fixtures |
 | Figma-to-code mismatch | Design tokens, component contracts and visual regression tests |
 
-## 16. Open decisions
+## 16. Decision record (formerly open decisions)
 
-The following must be resolved before implementation of the affected area:
-- Exact authorized YouTube acquisition mechanism and policy review.
-- Whether direct upload is included in P0 or P1.
-- Email delivery provider for verification and password reset.
-- Whether Google OAuth is P0.
-- Whether organizations are P0 or P1.
-- Maximum upload/source size and duration based on hosting capacity.
-- Retention and deletion policy for original media and generated clips.
-- Initial AI/ASR/diarization/vision providers and budgets.
-- Whether browser rendering or server FFmpeg is the primary path for each operation.
-- UI language localization scope beyond Arabic/English video captions.
-- Brand kit and advanced composition priorities.
-- Whether generated titles/hashtags are included in P0 export package.
+**Resolved in Tier C (C1), 2026-12-16** — values locked with the product owner:
+
+| Decision | Resolution | Delivered by |
+|---|---|---|
+| Email delivery provider | **Resend API** behind an `EmailProvider` port (ARCHITECTURE §9); log-only transport in dev/tests | C2 |
+| Retention/deletion policy | Source media + proxies: purged **30 days** after project deletion; rendered clips: **90 days**; audit events: **1 year** (append-only, never purged early). All windows env-configurable (`RETENTION_*_DAYS`) | C3 |
+| AI/ASR/vision providers + budgets | **OpenAI-compatible transcription adapter** (OpenAI / Deepgram / Groq selected by base URL + key, no code change) and **Mimo LLM** for language tasks; monthly spend capped by `MAX_MONTHLY_COST_USD` enforced fail-closed against B6 usage accounting | C3 |
+| Maximum source size/duration | **3 hours** max source duration, **2 GiB** max upload, enforced server-side on every acquisition and upload path with actionable errors | C3 |
+
+**Resolved by implementation** (verified against code, `docs/audit/REPOSITORY-AUDIT.md`):
+
+- *YouTube acquisition mechanism:* `YtdlpService` section-download behind the
+  media-acquisition service; rights confirmation recorded per source
+  (FR-004). Legal/policy sign-off is a launch-checklist item for C7 go/no-go.
+- *Direct upload:* **P0** — upload endpoints already ship
+  (`studio.controller`, `clip.service`) with `UPLOAD_MAX_SIZE_BYTES`.
+- *Google OAuth:* optional — enabled automatically when credentials are
+  configured; not a launch blocker.
+- *Organizations:* **P0** — shipped in B5 with the full role matrix.
+- *Browser vs server rendering:* **server FFmpeg is the primary path for every
+  render operation**; browser WebCodecs/WebGPU is deferred to P2 (the README
+  claim is doc drift — audit §9/S-7).
+
+**Still open — explicitly not blocking initial production:**
+
+- UI language localization scope beyond Arabic/English video captions
+  (captions remain mandatory in both languages either way).
+- Brand kit and advanced composition priorities (FR-018 stays P1).
+- Whether generated titles/hashtags are included in the export package (P2).
