@@ -62,6 +62,16 @@ The public repository README currently describes a monorepo with Next.js 16 / Re
 - `.opencode/skills/` — project-specific reusable skills.
 - `AGENTS.md` — proposed project instruction baseline; merge with the repository's current file.
 
+## Testing
+
+Three test surfaces, all green before any slice is committed:
+
+- `pnpm test` — unit/integration tests for `shared`, `api` and `web` (jest, with coverage).
+- `pnpm test:e2e` — API end-to-end tests (`apps/api/test/`) against real Postgres/Redis/MinIO containers; workers do not start, so tests seed rows directly.
+- `pnpm test:ui` — browser end-to-end tests (`apps/web/e2e/`, Playwright) that boot `pnpm dev:api` + `pnpm dev:web` when they are not already running (`reuseExistingServer`) and drive the real Better Auth cookie flow through the Next.js `/api` proxy. Requires the system Google Chrome (`channel: "chrome"`) — no browser download. Accounts are created through the sign-up form with unique `ui-*@example.test` addresses.
+
+CI runs `prisma:validate`, lint, unit tests with coverage, build and the repo-map/depcruise checks. The e2e surfaces are run locally (`pnpm test:e2e`, `pnpm test:ui`) because they need live containers and browsers.
+
 ## Do not treat generated visual references as final Figma assets
 
 The PNGs in `docs/assets/` are visual direction references. They are not editable Figma frames, production screenshots, or proof of a completed Figma file. Use the Figma handoff specification to create the actual editable design system and frames in the connected Figma workspace.

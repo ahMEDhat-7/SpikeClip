@@ -61,3 +61,7 @@ linkedin-posts/
 # OpenCode
 .opencode/
 opencode.*
+# Playwright browser tests (B9)
+/test-results/
+/playwright-report/
+/.playwright-mcp/

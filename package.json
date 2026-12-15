@@ -18,12 +18,14 @@
     "test:web": "pnpm --filter @spikeclip/web test",
     "test:shared": "pnpm --filter @spikeclip/shared test",
     "test:e2e": "pnpm --filter @spikeclip/api test:e2e",
+    "test:ui": "playwright test",
     "prisma:migrate": "pnpm --filter @spikeclip/api prisma:migrate",
     "prisma:seed": "pnpm --filter @spikeclip/api prisma:seed",
     "prisma:studio": "pnpm --filter @spikeclip/api prisma:studio",
     "repo-map": "tsx scripts/repo-map.ts"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "dependency-cruiser": "^18.9.1",
     "tsx": "^4.23.16",
     "turbo": "^2.10.4"
