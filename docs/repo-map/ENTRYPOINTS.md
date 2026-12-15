@@ -35,6 +35,11 @@
 | GET | /api/projects/:projectId/clips/scene/:sceneId | ClipController.listByScene | apps/api/src/presentation/projects/clip.controller.ts:37 |
 | GET | /api/projects/:projectId/clips | ClipController.list | apps/api/src/presentation/projects/clip.controller.ts:28 |
 | GET | /api/projects/:projectId/details | ProjectController.getDetails | apps/api/src/presentation/projects/project.controller.ts:56 |
+| POST | /api/projects/:projectId/exports/:exportId/download | ExportPackageController.download | apps/api/src/presentation/exports/export-package.controller.ts:68 |
+| GET | /api/projects/:projectId/exports/:exportId/file | ExportPackageController.file | apps/api/src/presentation/exports/export-package.controller.ts:76 |
+| GET | /api/projects/:projectId/exports/:exportId | ExportPackageController.getOne | apps/api/src/presentation/exports/export-package.controller.ts:62 |
+| GET | /api/projects/:projectId/exports | ExportPackageController.list | apps/api/src/presentation/exports/export-package.controller.ts:56 |
+| POST | /api/projects/:projectId/exports | ExportPackageController.create | apps/api/src/presentation/exports/export-package.controller.ts:49 |
 | DELETE | /api/projects/:projectId/scenes/:sceneId | SceneController.remove | apps/api/src/presentation/projects/scene.controller.ts:53 |
 | PUT | /api/projects/:projectId/scenes/:sceneId | SceneController.update | apps/api/src/presentation/projects/scene.controller.ts:42 |
 | POST | /api/projects/:projectId/scenes/generate/:sourceId | SceneController.generate | apps/api/src/presentation/projects/scene.controller.ts:31 |
@@ -117,6 +122,7 @@
 | analysis | queue.service.ts | heatmap.worker.ts |
 | content-understanding | queue.service.ts | content-understanding.worker.ts |
 | export | queue.service.ts | clip.worker.ts |
+| export-package | queue.service.ts | export-package.worker.ts |
 | project-export | queue.service.ts | project-export.worker.ts |
 | render | render.worker.ts, v1-render-publisher.ts | render.worker.ts |
 | scene-generation | queue.service.ts | scene-generation.worker.ts |

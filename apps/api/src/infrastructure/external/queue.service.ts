@@ -1,7 +1,8 @@
 import { Injectable, Logger, OnModuleDestroy } from "@nestjs/common";
 import { randomUUID } from "crypto";
 import { Queue, Worker, Job } from "bullmq";
-import { QueueService, ExportJobConfig, ProjectExportJobData, TranscriptionJobData } from "../../domain/services/queue";
+import { QueueName } from "@spikeclip/shared";
+import { QueueService, ExportJobConfig, ProjectExportJobData, TranscriptionJobData, ExportPackageJobData } from "../../domain/services/queue";
 
 const connectionOptions = {
   host: process.env.REDIS_HOST || "localhost",
@@ -24,6 +25,7 @@ export class BullMQQueueService implements QueueService, OnModuleDestroy {
   private readonly sceneGenerationQueue: Queue;
   private readonly projectExportQueue: Queue;
   private readonly contentUnderstandingQueue: Queue;
+  private readonly exportPackageQueue: Queue;
 
   constructor() {
     this.analysisQueue = new Queue("analysis", { connection: connectionOptions });
@@ -32,6 +34,7 @@ export class BullMQQueueService implements QueueService, OnModuleDestroy {
     this.sceneGenerationQueue = new Queue("scene-generation", { connection: connectionOptions });
     this.projectExportQueue = new Queue("project-export", { connection: connectionOptions });
     this.contentUnderstandingQueue = new Queue("content-understanding", { connection: connectionOptions });
+    this.exportPackageQueue = new Queue(QueueName.EXPORT_PACKAGE, { connection: connectionOptions });
     this.logger.log("Queues initialized");
   }
 
@@ -118,6 +121,20 @@ export class BullMQQueueService implements QueueService, OnModuleDestroy {
     return bullJobId;
   }
 
+  async addExportPackageJob(data: ExportPackageJobData): Promise<string> {
+    // Unique id per request (same rationale as transcription): a deterministic
+    // id would silently drop a re-request while a failed job lingers. The
+    // worker is idempotent instead — a package already `ready` is skipped.
+    const bullJobId = `exportpkg-${data.exportId}-${randomUUID().slice(0, 8)}`;
+    await this.exportPackageQueue.add("build-package", data, {
+      jobId: bullJobId,
+      attempts: 3,
+      backoff: { type: "exponential", delay: 5000 },
+      ...JOB_CLEANUP,
+    });
+    return bullJobId;
+  }
+
   createWorker(
     queueName: string,
     processor: (jobData: Record<string, unknown>) => Promise<void>
@@ -186,6 +203,11 @@ export class BullMQQueueService implements QueueService, OnModuleDestroy {
       await this.contentUnderstandingQueue.close();
     } catch (err) {
       this.logger.error(`Failed to close content understanding queue: ${err}`);
+    }
+    try {
+      await this.exportPackageQueue.close();
+    } catch (err) {
+      this.logger.error(`Failed to close export package queue: ${err}`);
     }
   }
 }

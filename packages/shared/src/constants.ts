@@ -117,6 +117,8 @@ export const QueueName = {
   CONTENT_UNDERSTANDING: "content-understanding",
   /** M1-08 render worker queue (EDIT-DOCUMENT.md §11; one job = one RenderJob id). */
   RENDER: "render",
+  /** B4 export packaging queue (FR-017; one job = one ExportPackage id). */
+  EXPORT_PACKAGE: "export-package",
 } as const;
 export type QueueNameValue = (typeof QueueName)[keyof typeof QueueName];
 

@@ -424,6 +424,50 @@ Status: passed, warning, failed, review-required. Warnings are not automatically
 - Signed, expiring download access.
 - Only validated outputs included by default.
 
+### Implementation note (current, B4)
+
+- **Archive writer** — `packages/shared/src/export/zip.ts` is a dependency-free
+  PKWARE ZIP writer (STORED, no ZIP64): MP4 payload is already entropy-coded,
+  so compression would only cost CPU, and keeping the writer in-repo makes
+  package bytes deterministic for a given input. Entry names are validated
+  against zip-slip (`..`, `.`, absolute paths, backslashes, NUL) because the
+  archive is extracted by users downstream. Hard limits are enforced, not
+  approximated: ≤ 65535 entries and ≤ 4 GiB; the packaging worker additionally
+  refuses archives above **2 GiB** so a worker cannot exhaust its own heap.
+- **Manifest** — every ZIP carries `metadata.json` validated on write by
+  `ExportManifestSchema` (`formatVersion: 1`): project/source provenance, the
+  included clips (path, bytes, duration, QA outcome, QA checks passed), every
+  exclusion with a human-readable reason, and total bytes. Nothing is silently
+  dropped — a render that cannot be packaged is listed under `excluded`.
+- **Eligibility is one rule, shared** — `partitionRenderCandidates` decides
+  what may enter an archive (`completed`/`completed_with_warnings` + QA
+  `pass`/`pass_with_warnings` + a stored artifact) and is used by both the API
+  and the worker, so the set the API reports and the set the worker packages
+  cannot diverge. Only validated clips are packaged (FR-017).
+- **Asynchronous packaging** — `POST /api/projects/:projectId/exports` checks
+  ownership, rejects a project with no validated render (400), persists an
+  `ExportPackage` row and enqueues `export-package` (QueueName
+  `EXPORT_PACKAGE`); it returns `201` and never builds an archive inline. An
+  in-flight package is returned instead of stacking duplicates.
+- **Worker** — `buildExportPackage` claims the row with a conditional
+  `updateMany` (`queued`/`failed`, or `running` older than 15 min) so duplicate
+  queue delivery cannot build twice, is a no-op when the row is already
+  `ready`, reads each artifact, writes
+  `exports/<projectId>/<exportId>.zip` and records
+  `status: ready | failed` with `includedCount`/`excludedCount`/`manifestJson`.
+  Transient failures are rethrown for BullMQ's bounded retries; permanent ones
+  are recorded immediately. Stored `errorMessage` is ours and sanitized —
+  never a storage key, path or stack trace.
+- **Signed downloads** — `POST .../exports/:exportId/download` issues an
+  HMAC-SHA256 URL over `export:<exportId>:expires` (domain-separated from the
+  legacy clip and v1 render signatures, so one can never be replayed as the
+  other) with a TTL clamped to 30–300 s. `GET .../file` is the only
+  unauthenticated route: the signature is verified *before* any storage
+  lookup, the path project must own the export, and the response is
+  `no-store` with an RFC 5987 `Content-Disposition`.
+- **Not yet packaged** — SRT/VTT captions, thumbnails and the project report;
+  individual MP4 downloads already exist on the legacy clip routes.
+
 ## 16. Job lifecycle and recovery
 
 ```mermaid

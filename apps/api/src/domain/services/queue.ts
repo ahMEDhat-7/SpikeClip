@@ -61,6 +61,10 @@ export interface TranscriptionJobData {
   sourceId: string;
 }
 
+export interface ExportPackageJobData {
+  exportId: string;
+}
+
 export interface QueueService {
   addAnalysisJob(jobId: string, data: { url: string; userId: string }): Promise<void>;
   addExportJob(jobId: string, data: ExportJobConfig, dependsOn?: string): Promise<void>;
@@ -68,6 +72,7 @@ export interface QueueService {
   addSceneGenerationJob(data: { sourceId: string; projectId: string; userId: string }): Promise<string>;
   addProjectExportJob(data: ProjectExportJobData): Promise<string>;
   addTranscriptionJob(data: TranscriptionJobData): Promise<string>;
+  addExportPackageJob(data: ExportPackageJobData): Promise<string>;
   getJobCounts(): Promise<{
     analysis: { waiting: number; active: number; completed: number; failed: number };
     export: { waiting: number; active: number; completed: number; failed: number };

@@ -11,6 +11,7 @@ import { createSourceWorker } from "./source.worker";
 import { createSceneGenerationWorker } from "./scene-generation.worker";
 import { createProjectExportWorker } from "./project-export.worker";
 import { createContentUnderstandingWorker } from "./content-understanding.worker";
+import { createExportPackageWorker } from "./export-package.worker";
 import { OpenAiCompatibleTranscriptionProvider } from "../external/transcription/openai-compatible-transcription.provider";
 import { createRenderWorker, type StartedRenderWorker } from "../render/render.worker";
 import { closeProgressPublisher } from "../redis/progress-publisher";
@@ -23,6 +24,7 @@ let sourceWorker: Worker | null = null;
 let sceneGenerationWorker: Worker | null = null;
 let projectExportWorker: Worker | null = null;
 let contentUnderstandingWorker: Worker | null = null;
+let exportPackageWorker: Worker | null = null;
 // M1-08 render worker (D-R06): additive. May be null when the DB-backed
 // global slot cannot be configured (fail-closed) — that must NOT block
 // the legacy workers, which is why it is started in its own try/catch.
@@ -53,6 +55,7 @@ function tryStartWorkers(
       ytdlp,
       storage,
     });
+    exportPackageWorker = createExportPackageWorker({ prisma, storage });
     logger.log("All workers started");
     return true;
   } catch (error) {
@@ -151,6 +154,10 @@ export async function stopWorkers(): Promise<void> {
   if (contentUnderstandingWorker) {
     await contentUnderstandingWorker.close();
     contentUnderstandingWorker = null;
+  }
+  if (exportPackageWorker) {
+    await exportPackageWorker.close();
+    exportPackageWorker = null;
   }
   if (renderWorker) {
     // Close the BullMQ worker + queue, then the slot client's dedicated

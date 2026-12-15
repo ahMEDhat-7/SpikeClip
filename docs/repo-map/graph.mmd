@@ -16,6 +16,7 @@ graph TD
   module_api_infra_workers["api/infra/workers"]
   module_api_infra_youtube["api/infra/youtube"]
   module_api_presentation_clips["api/presentation/clips"]
+  module_api_presentation_exports["api/presentation/exports"]
   module_api_presentation_filters["api/presentation/filters"]
   module_api_presentation_interceptors["api/presentation/interceptors"]
   module_api_presentation_jobs["api/presentation/jobs"]
@@ -29,6 +30,7 @@ graph TD
   module_shared_content["shared/content"]
   module_shared_core["shared/core"]
   module_shared_edit_document["shared/edit-document"]
+  module_shared_export["shared/export"]
   module_web_application["web/application"]
   module_web_domain["web/domain"]
   module_api_app_shell --> module_api_infra_auth
@@ -39,6 +41,7 @@ graph TD
   module_api_app_shell --> module_api_infra_sentry
   module_api_app_shell --> module_api_infra_storage
   module_api_app_shell --> module_api_presentation_clips
+  module_api_app_shell --> module_api_presentation_exports
   module_api_app_shell --> module_api_presentation_jobs
   module_api_app_shell --> module_api_presentation_music
   module_api_app_shell --> module_api_presentation_payments
@@ -70,6 +73,13 @@ graph TD
   module_api_presentation_clips --> module_api_application
   module_api_presentation_clips --> module_api_infra_auth
   module_api_presentation_clips --> module_api_infra_redis
+  module_api_presentation_exports --> module_api_application
+  module_api_presentation_exports --> module_api_domain
+  module_api_presentation_exports --> module_api_infra_auth
+  module_api_presentation_exports --> module_api_infra_database
+  module_api_presentation_exports --> module_api_infra_external
+  module_api_presentation_exports --> module_api_infra_storage
+  module_api_presentation_exports --> module_api_presentation_v1
   module_api_presentation_jobs --> module_api_application
   module_api_presentation_jobs --> module_api_domain
   module_api_presentation_jobs --> module_api_infra_auth
@@ -116,3 +126,4 @@ graph TD
   module_shared_core --> module_shared_algorithm
   module_shared_core --> module_shared_content
   module_shared_core --> module_shared_edit_document
+  module_shared_core --> module_shared_export

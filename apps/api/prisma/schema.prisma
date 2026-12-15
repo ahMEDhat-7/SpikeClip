@@ -191,6 +191,7 @@ model Project {
   scenes              ProjectScene[]
   clips               GeneratedClip[]
   contentMaps         ContentMap[]
+  exportPackages      ExportPackage[]
 
   @@index([userId])
   @@index([userId, status])
@@ -281,6 +282,34 @@ model ContentMap {
   @@unique([projectSourceId, version])
   @@index([projectId])
   @@index([projectSourceId])
+}
+
+/// FR-017 export package: a ZIP of QA-validated renders plus `metadata.json`.
+/// Ownership is always derived from `project.userId` — no separate owner column
+/// to drift out of sync.
+model ExportPackage {
+  id             String    @id @default(uuid())
+  projectId      String
+  /// queued → running → ready | failed (closed set enforced at the app boundary).
+  status         String    @default("queued")
+  /// Renders eligible at creation time (used to show progress vs. total).
+  clipCount      Int       @default(0)
+  includedCount  Int       @default(0)
+  excludedCount  Int       @default(0)
+  storageKey     String?
+  bytes          Int?
+  /// Serialized `ExportManifest` (provenance for the downloaded package).
+  manifestJson   Json?
+  /// Sanitized, capped — never a storage key or a stack trace.
+  errorMessage   String?
+  attempt        Int       @default(0)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  completedAt    DateTime?
+  project        Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, status])
+  @@index([status, createdAt])
 }
 
 model GeneratedClip {
