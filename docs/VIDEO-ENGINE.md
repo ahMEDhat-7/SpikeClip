@@ -85,8 +85,10 @@ that satisfies the edit-document invariants I-11…I-15 by construction:
 - timing is normalised to be sorted and non-overlapping even for unsorted or
   overlapping transcript input.
 
-The generator is pure and currently consumed by tests and by the editor path;
-wiring it to a server endpoint lands with the assisted-review/editor slice (B7).
+The generator is pure. Since B7 it is wired to the server through
+`POST /api/v1/clips/:clipId/captions/seed`, which projects the transcript into
+the clip's timeline window before generating (cue times stay inside
+`[0, duration]`, invariant I-11) and is reachable from the native editor.
 
 **Arabic rendering.** Probes on the supported FFmpeg build (6.1) show that
 `drawtext` **cannot render Arabic correctly**: with `text_shaping=1` the letters

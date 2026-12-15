@@ -165,7 +165,7 @@ describe("v1 problem-details filter (C-17)", () => {
 
   it("keeps every closed code to its fixed status", () => {
     const codes = Object.keys(V1_CODE_STATUS) as V1ProblemCode[];
-    expect(codes).toHaveLength(19);
+    expect(codes).toHaveLength(20);
     for (const code of codes) {
       const h = host();
       filter.catch(new V1ApiException(code, "detail"), h.host);

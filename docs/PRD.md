@@ -495,6 +495,12 @@ A release is not complete until:
     loop with lightweight jobs, an API-only process is possible, and an
     unknown class name fails startup instead of silently disabling workers
     (ARCHITECTURE §4, PRD §12 scalability).
+22. A native clip editor (no third-party frame) loads a clip's head edit
+    revision, previews typed commands locally and saves them as versioned
+    revisions, seeds Arabic/English captions from the transcript with per-cue
+    direction, and enforces organization membership on the v1 edit surface:
+    404 for non-members, 403 for members without the edit capability
+    (FR-010, FR-013, FR-014).
 
 ## 15. Risks and mitigations
 

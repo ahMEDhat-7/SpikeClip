@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 import {
   IsArray,
+  IsIn,
   IsInt,
   IsNumber,
   IsOptional,
@@ -40,6 +41,23 @@ export class CreateEditRequestDto {
   // validator failure would surface as a generic 400 from ValidationPipe.
   @IsArray()
   commands: unknown[] = [];
+}
+
+/**
+ * B7 `POST /api/v1/clips/:clipId/captions/seed` body.
+ *
+ * Generates caption cues from the source transcript and appends them to
+ * revision 0 as `AddCaptionCue` commands (the B2 generator → editor path).
+ */
+export class SeedCaptionsRequestDto {
+  /** `append` keeps existing cues (default); `replace` clears them first. */
+  @ApiPropertyOptional({
+    description: "Seeding mode: append (default) or replace.",
+    enum: ["append", "replace"],
+  })
+  @IsOptional()
+  @IsIn(["append", "replace"])
+  mode?: "append" | "replace";
 }
 
 /**

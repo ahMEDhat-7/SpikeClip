@@ -252,6 +252,225 @@ describe("v1 API (e2e)", () => {
     });
   });
 
+  describe("TEST-API-CAPTIONS-SEED (B7)", () => {
+    const seedTranscript = async (clipId: string, projectId: string, sourceId: string): Promise<void> => {
+      const clip = await prisma.generatedClip.findUniqueOrThrow({
+        where: { id: clipId },
+        select: { sourceId: true, projectId: true },
+      });
+      await prisma.contentMap.create({
+        data: {
+          projectId: clip.projectId || projectId,
+          projectSourceId: clip.sourceId || sourceId,
+          provider: "test-asr",
+          model: "test-model",
+          language: "ar",
+          segments: [
+            { start: 0, end: 2.4, text: "مرحبا بالعالم", language: "ar" },
+            { start: 2.4, end: 5.0, text: "welcome to the show", language: "en" },
+            { start: 5.0, end: 8.0, text: "شكرا لكم", language: "ar" },
+          ],
+        },
+      });
+    };
+
+    it("401 without a session", async () => {
+      await request(app.getHttpServer()).post(`/api/v1/clips/${userA.clipId}/captions/seed`).expect(401);
+    });
+
+    it("404 for a clip owned by another tenant", async () => {
+      const res = await request(app.getHttpServer())
+        .post(`/api/v1/clips/${userA.clipId}/captions/seed`)
+        .set("Cookie", userB.cookie)
+        .expect(404);
+      expect(res.headers["content-type"]).toContain("application/problem+json");
+    });
+
+    it("409 TRANSCRIPT_UNAVAILABLE when the source has no ContentMap", async () => {
+      const noMap = extraClips[0];
+      const res = await request(app.getHttpServer())
+        .post(`/api/v1/clips/${noMap.clipId}/captions/seed`)
+        .set("Cookie", noMap.cookie)
+        .expect(409);
+      expect(res.body).toMatchObject({ code: "TRANSCRIPT_UNAVAILABLE" });
+    });
+
+    it("seeds cues from the transcript into a new revision", async () => {
+      const clip = await prisma.generatedClip.findUniqueOrThrow({
+        where: { id: userA.clipId },
+        select: { sourceId: true, projectId: true },
+      });
+      await seedTranscript(userA.clipId, clip.projectId, clip.sourceId);
+
+      const res = await request(app.getHttpServer())
+        .post(`/api/v1/clips/${userA.clipId}/captions/seed`)
+        .set("Cookie", userA.cookie)
+        .expect(201);
+      expect(res.body.language).toBe("ar");
+      expect(res.body.revision).toBeGreaterThanOrEqual(1);
+      // The suite's manual `cue-1` occupies [0, 1000], so the generated
+      // cue-0000 [0, 2400] is skipped (I-12: cues may never overlap).
+      expect(res.body.total).toBe(3);
+      expect(res.body.added).toBe(2);
+      expect(res.body.skipped).toBe(1);
+      const cues = res.body.document.captions.cues as Array<Record<string, unknown>>;
+      expect(cues.length).toBe(res.body.added + res.body.skipped);
+      expect(cues).toContainEqual(expect.objectContaining({ id: "cue-1" }));
+      // The surviving generated cues keep their per-segment direction.
+      expect(cues).toContainEqual(
+        expect.objectContaining({ id: "cue-0001", language: "en", direction: "ltr" }),
+      );
+      expect(cues).toContainEqual(
+        expect.objectContaining({ id: "cue-0002", language: "ar", direction: "rtl" }),
+      );
+      expect(cues.some((c) => c.language === "en" && c.direction === "ltr")).toBe(true);
+    });
+
+    let headRevision = 0;
+    it("is idempotent: a second append seeds nothing and returns 200", async () => {
+      const res = await request(app.getHttpServer())
+        .post(`/api/v1/clips/${userA.clipId}/captions/seed`)
+        .set("Cookie", userA.cookie)
+        .expect(200);
+      expect(res.body.added).toBe(0);
+      // Every generated cue is either already present or blocked by the
+      // manual cue-1 overlap — nothing new is written.
+      expect(res.body.skipped).toBe(res.body.total);
+      expect(res.body.document.captions.cues.length).toBe(res.body.total);
+      headRevision = res.body.revision as number;
+      expect(headRevision).toBeGreaterThanOrEqual(1);
+    });
+
+    it("replace mode rewrites the cue set on top of the head revision", async () => {
+      const res = await request(app.getHttpServer())
+        .post(`/api/v1/clips/${userA.clipId}/captions/seed`)
+        .set("Cookie", userA.cookie)
+        .send({ mode: "replace" })
+        .expect(201);
+      expect(res.body.revision).toBeGreaterThan(headRevision);
+      expect(res.body.added).toBe(res.body.total);
+      expect(res.body.document.captions.cues.length).toBe(res.body.total);
+    });
+
+    it("projects source-absolute transcript times into the clip timeline", async () => {
+      // A clip windowed at [30 s, 45 s] of the source: cue times are
+      // TIMELINE-relative (I-11), so a transcript at 28–44 s must land in
+      // [0, 15 000 ms], never at 28 000+ ms.
+      const target = extraClips[1];
+      await request(app.getHttpServer())
+        .post(`/api/v1/clips/${target.clipId}/edits`)
+        .set("Cookie", target.cookie)
+        .send({
+          baseRevision: 0,
+          commands: [
+            { type: "SetClipRange", segmentId: "seg-1", sourceStartMs: 30_000, sourceEndMs: 45_000 },
+          ],
+        })
+        .expect(201);
+
+      await prisma.contentMap.create({
+        data: {
+          projectId: target.projectId,
+          projectSourceId: (
+            await prisma.generatedClip.findUniqueOrThrow({
+              where: { id: target.clipId },
+              select: { sourceId: true },
+            })
+          ).sourceId,
+          provider: "test-asr",
+          model: "test-model",
+          language: "ar",
+          segments: [
+            { start: 28, end: 31, text: "بداية الجملة", language: "ar" },
+            { start: 31, end: 34, text: "middle of the sentence", language: "en" },
+            { start: 40, end: 44, text: "نهاية المقطع", language: "ar" },
+          ],
+        },
+      });
+
+      const res = await request(app.getHttpServer())
+        .post(`/api/v1/clips/${target.clipId}/captions/seed`)
+        .set("Cookie", target.cookie)
+        .expect(201);
+      expect(res.body.total).toBeGreaterThan(0);
+
+      const cues = res.body.document.captions.cues as Array<{
+        startMs: number;
+        endMs: number;
+      }>;
+      const durationMs = (res.body.document.video.segments as Array<{ durationMs: number }>)[0]
+        .durationMs;
+      expect(durationMs).toBe(15_000);
+      for (const cue of cues) {
+        expect(cue.startMs).toBeGreaterThanOrEqual(0);
+        expect(cue.endMs).toBeLessThanOrEqual(durationMs);
+        expect(cue.endMs).toBeGreaterThan(cue.startMs);
+      }
+      // The 28 s segment starts before the window and is clamped to 0.
+      expect(cues[0].startMs).toBe(0);
+      // Nothing is emitted past the end of the window either.
+      expect(Math.max(...cues.map((cue) => cue.endMs))).toBeLessThanOrEqual(15_000);
+    });
+
+    it("rejects an unknown seeding mode with 400", async () => {
+      await request(app.getHttpServer())
+        .post(`/api/v1/clips/${userA.clipId}/captions/seed`)
+        .set("Cookie", userA.cookie)
+        .send({ mode: "wipe" })
+        .expect(400);
+    });
+  });
+
+  describe("TEST-API-ORG-ACCESS (B7 × B5)", () => {
+    let orgId = "";
+
+    beforeAll(async () => {
+      orgId = (await prisma.organization.create({ data: { name: `${TAG}-org` })).id;
+      await prisma.project.update({
+        where: { id: userA.projectId },
+        data: { organizationId: orgId },
+      });
+      // The creator must be a member too: on an organization project the
+      // membership role — not authorship — decides access.
+      await prisma.organizationMember.createMany({
+        data: [
+          { organizationId: orgId, userId: userA.userId, role: "owner" },
+          { organizationId: orgId, userId: userB.userId, role: "viewer" },
+        ],
+      });
+    });
+
+    it("403 for a member without the edit capability (viewer)", async () => {
+      await request(app.getHttpServer())
+        .post(`/api/v1/clips/${userA.clipId}/captions/seed`)
+        .set("Cookie", userB.cookie)
+        .expect(403);
+    });
+
+    it("allows the same member once promoted to editor", async () => {
+      await prisma.organizationMember.update({
+        where: { organizationId_userId: { organizationId: orgId, userId: userB.userId } },
+        data: { role: "editor" },
+      });
+      // Authorization is the assertion here: the clip already carries every
+      // generated cue, so the seed is a successful no-op (200), not a write.
+      const res = await request(app.getHttpServer())
+        .post(`/api/v1/clips/${userA.clipId}/captions/seed`)
+        .set("Cookie", userB.cookie)
+        .expect(200);
+      expect(res.body.added).toBe(0);
+      expect(res.body.skipped).toBe(res.body.total);
+    });
+
+    it("keeps a non-member at 404 even when the project is an organization project", async () => {
+      const outsider = await seedUserWithClip("outsider", false);
+      await request(app.getHttpServer())
+        .post(`/api/v1/clips/${userA.clipId}/captions/seed`)
+        .set("Cookie", outsider.cookie)
+        .expect(404);
+    });
+  });
+
   describe("TEST-API-RENDERS", () => {
     let createdId = "";
     it("creates → dedupes → reads a job and surfaces qaOutcome", async () => {

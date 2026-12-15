@@ -4,6 +4,7 @@
  */
 import { Module } from "@nestjs/common";
 import { EditDocumentDataModule } from "../../infrastructure/database/edit-document/edit-document-data.module";
+import { AccessModule } from "../../application/services/access.module";
 import { StorageModule } from "../../infrastructure/storage/storage.module";
 import { V1Service } from "./v1.service";
 import { V1ClipsController } from "./v1-clips.controller";
@@ -17,7 +18,7 @@ import {
 } from "./v1-render-publisher";
 
 @Module({
-  imports: [EditDocumentDataModule, StorageModule],
+  imports: [EditDocumentDataModule, StorageModule, AccessModule],
   controllers: [V1ClipsController, V1FilesController],
   providers: [
     V1Service,

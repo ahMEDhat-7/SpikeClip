@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-15T21:44:45.662Z",
-  "commit": "df1ab1693e758d5d17294e8f3d89ae3771474127",
+  "generatedAt": "2026-12-15T23:07:52.627Z",
+  "commit": "958186c23d5e747b5f944a198cbb12288e600ab2",
   "generator": "scripts/repo-map.ts",
   "notes": [
     "module-level import edges aggregated from dependency-cruiser file-level output",
@@ -1574,28 +1574,28 @@
       "id": "file:apps/api/src/presentation/v1/v1-clip-lookup.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/v1/v1-clip-lookup.ts",
-      "loc": 32,
+      "loc": 67,
       "mod": "module:api/presentation/v1"
     },
     {
       "id": "file:apps/api/src/presentation/v1/v1-clips.controller.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/v1/v1-clips.controller.ts",
-      "loc": 229,
+      "loc": 280,
       "mod": "module:api/presentation/v1"
     },
     {
       "id": "file:apps/api/src/presentation/v1/v1-dto.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/v1/v1-dto.ts",
-      "loc": 66,
+      "loc": 84,
       "mod": "module:api/presentation/v1"
     },
     {
       "id": "file:apps/api/src/presentation/v1/v1-exceptions.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/v1/v1-exceptions.ts",
-      "loc": 83,
+      "loc": 86,
       "mod": "module:api/presentation/v1"
     },
     {
@@ -1637,14 +1637,14 @@
       "id": "file:apps/api/src/presentation/v1/v1.module.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/v1/v1.module.ts",
-      "loc": 43,
+      "loc": 44,
       "mod": "module:api/presentation/v1"
     },
     {
       "id": "file:apps/api/src/presentation/v1/v1.service.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/v1/v1.service.ts",
-      "loc": 582,
+      "loc": 750,
       "mod": "module:api/presentation/v1"
     },
     {
@@ -1718,10 +1718,24 @@
       "mod": "module:web/app-shell"
     },
     {
-      "id": "file:apps/web/src/__tests__/editor-unavailable.test.tsx",
+      "id": "file:apps/web/src/__tests__/editor-components.test.tsx",
       "kind": "file",
-      "path": "apps/web/src/__tests__/editor-unavailable.test.tsx",
-      "loc": 33,
+      "path": "apps/web/src/__tests__/editor-components.test.tsx",
+      "loc": 237,
+      "mod": "module:web/app-shell"
+    },
+    {
+      "id": "file:apps/web/src/__tests__/editor-empty-state.test.tsx",
+      "kind": "file",
+      "path": "apps/web/src/__tests__/editor-empty-state.test.tsx",
+      "loc": 61,
+      "mod": "module:web/app-shell"
+    },
+    {
+      "id": "file:apps/web/src/__tests__/editor-page.test.tsx",
+      "kind": "file",
+      "path": "apps/web/src/__tests__/editor-page.test.tsx",
+      "loc": 293,
       "mod": "module:web/app-shell"
     },
     {
@@ -2001,7 +2015,7 @@
       "id": "file:apps/web/src/app/projects/[projectId]/editor/page.tsx",
       "kind": "file",
       "path": "apps/web/src/app/projects/[projectId]/editor/page.tsx",
-      "loc": 50,
+      "loc": 634,
       "mod": "module:web/app"
     },
     {
@@ -2257,6 +2271,13 @@
       "mod": "module:web/infrastructure"
     },
     {
+      "id": "file:apps/web/src/infrastructure/api/edit-api.client.ts",
+      "kind": "file",
+      "path": "apps/web/src/infrastructure/api/edit-api.client.ts",
+      "loc": 153,
+      "mod": "module:web/infrastructure"
+    },
+    {
       "id": "file:apps/web/src/infrastructure/api/job-api.client.ts",
       "kind": "file",
       "path": "apps/web/src/infrastructure/api/job-api.client.ts",
@@ -2429,6 +2450,27 @@
       "kind": "file",
       "path": "apps/web/src/presentation/components/clips/ClipCard.tsx",
       "loc": 82,
+      "mod": "module:web/presentation"
+    },
+    {
+      "id": "file:apps/web/src/presentation/components/editor/CaptionCueTable.tsx",
+      "kind": "file",
+      "path": "apps/web/src/presentation/components/editor/CaptionCueTable.tsx",
+      "loc": 179,
+      "mod": "module:web/presentation"
+    },
+    {
+      "id": "file:apps/web/src/presentation/components/editor/CropControls.tsx",
+      "kind": "file",
+      "path": "apps/web/src/presentation/components/editor/CropControls.tsx",
+      "loc": 142,
+      "mod": "module:web/presentation"
+    },
+    {
+      "id": "file:apps/web/src/presentation/components/editor/SegmentControls.tsx",
+      "kind": "file",
+      "path": "apps/web/src/presentation/components/editor/SegmentControls.tsx",
+      "loc": 120,
       "mod": "module:web/presentation"
     },
     {
@@ -3766,6 +3808,14 @@
       "path": "apps/api/src/presentation/studio/studio.controller.ts"
     },
     {
+      "id": "route:GET /api/v1/clips/:clipId/edits",
+      "kind": "route",
+      "method": "GET",
+      "subpath": "/api/v1/clips/:clipId/edits",
+      "handler": "V1ClipsController.listRevisions",
+      "path": "apps/api/src/presentation/v1/v1-clips.controller.ts"
+    },
+    {
       "id": "route:GET /api/v1/clips/:clipId/edits/:revision",
       "kind": "route",
       "method": "GET",
@@ -4219,6 +4269,14 @@
       "subpath": "/api/studio/translate",
       "handler": "StudioController.translatePrompt",
       "path": "apps/api/src/presentation/studio/studio.controller.ts"
+    },
+    {
+      "id": "route:POST /api/v1/clips/:clipId/captions/seed",
+      "kind": "route",
+      "method": "POST",
+      "subpath": "/api/v1/clips/:clipId/captions/seed",
+      "handler": "V1ClipsController.seedCaptions",
+      "path": "apps/api/src/presentation/v1/v1-clips.controller.ts"
     },
     {
       "id": "route:POST /api/v1/clips/:clipId/edits",
@@ -5844,6 +5902,11 @@
     },
     {
       "from": "file:apps/api/src/presentation/v1/v1.service.ts",
+      "to": "table:postgres.ContentMap",
+      "type": "reads-writes"
+    },
+    {
+      "from": "file:apps/api/src/presentation/v1/v1.service.ts",
       "to": "table:postgres.MediaAsset",
       "type": "reads-writes"
     },
@@ -5903,7 +5966,17 @@
       "type": "belongs-to"
     },
     {
-      "from": "file:apps/web/src/__tests__/editor-unavailable.test.tsx",
+      "from": "file:apps/web/src/__tests__/editor-components.test.tsx",
+      "to": "module:web/app-shell",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/web/src/__tests__/editor-empty-state.test.tsx",
+      "to": "module:web/app-shell",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/web/src/__tests__/editor-page.test.tsx",
       "to": "module:web/app-shell",
       "type": "belongs-to"
     },
@@ -6288,6 +6361,11 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:apps/web/src/infrastructure/api/edit-api.client.ts",
+      "to": "module:web/infrastructure",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:apps/web/src/infrastructure/api/job-api.client.ts",
       "to": "module:web/infrastructure",
       "type": "belongs-to"
@@ -6409,6 +6487,21 @@
     },
     {
       "from": "file:apps/web/src/presentation/components/clips/ClipCard.tsx",
+      "to": "module:web/presentation",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/web/src/presentation/components/editor/CaptionCueTable.tsx",
+      "to": "module:web/presentation",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/web/src/presentation/components/editor/CropControls.tsx",
+      "to": "module:web/presentation",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/web/src/presentation/components/editor/SegmentControls.tsx",
       "to": "module:web/presentation",
       "type": "belongs-to"
     },
@@ -7389,6 +7482,11 @@
     },
     {
       "from": "module:api/presentation/v1",
+      "to": "module:api/application",
+      "type": "imports"
+    },
+    {
+      "from": "module:api/presentation/v1",
       "to": "module:api/domain",
       "type": "imports"
     },
@@ -7703,6 +7801,11 @@
       "type": "handled-by"
     },
     {
+      "from": "route:GET /api/v1/clips/:clipId/edits",
+      "to": "file:apps/api/src/presentation/v1/v1-clips.controller.ts",
+      "type": "handled-by"
+    },
+    {
       "from": "route:GET /api/v1/clips/:clipId/renders/:renderId/download",
       "to": "file:apps/api/src/presentation/v1/v1-clips.controller.ts",
       "type": "handled-by"
@@ -7990,6 +8093,11 @@
     {
       "from": "route:POST /api/studio/translate",
       "to": "file:apps/api/src/presentation/studio/studio.controller.ts",
+      "type": "handled-by"
+    },
+    {
+      "from": "route:POST /api/v1/clips/:clipId/captions/seed",
+      "to": "file:apps/api/src/presentation/v1/v1-clips.controller.ts",
       "type": "handled-by"
     },
     {

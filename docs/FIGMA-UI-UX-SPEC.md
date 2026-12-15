@@ -218,6 +218,14 @@ Step 3: Review
 - Save and continue.
 
 ### Screen 10 — Clip editor
+
+> **Implementation status (B7):** the P0 subset ships natively at
+> `/projects/[projectId]/editor` — head-revision load, typed command buffer
+> with explicit Save, clip range, 9:16 crop controls with a live crop overlay,
+> caption cue table (per-cue `dir` RTL/LTR), caption style (position, size,
+> colour, bold) and transcript seeding. Not yet: multi-track timeline,
+> undo/redo stack, composition keyframes, brand/audio panels, autosave.
+
 Primary layout:
 - Center: vertical 9:16 preview.
 - Bottom: multi-track timeline.

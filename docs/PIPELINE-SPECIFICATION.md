@@ -358,9 +358,14 @@ Output `CaptionTrack` with segments, text, timing, language, direction and style
 - Arabic is rendered through libass with the bundled Noto Sans Arabic; ffmpeg's
   `drawtext` cannot shape and reorder Arabic at the same time (probe evidence
   and routing in `docs/VIDEO-ENGINE.md` §4).
-- Not yet implemented: SRT/VTT export endpoints, and a server endpoint that
-  seeds a clip's document from its `ContentMap` (the generator is wired to the
-  editor path in B7).
+- Implemented (B7): `POST /api/v1/clips/:clipId/captions/seed` seeds a clip's
+  document from its `ContentMap`. `append` (default) skips cues whose
+  deterministic id already exists **or** that would overlap an existing cue
+  (invariant I-12 — a manual cue wins over a generated one); `replace` rebuilds
+  the whole cue set. Source-absolute transcript times are projected into the
+  clip's segment window first, so cue times satisfy I-11 (`[0, duration]`), and
+  long transcripts are written in batches of ≤ 100 commands.
+- Not yet implemented: SRT/VTT export endpoints.
 
 ## 12. Stage 10 — EDL assembly and automated editing
 

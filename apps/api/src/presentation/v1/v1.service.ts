@@ -19,12 +19,17 @@ import {
   hashDocument,
   parseEditDocument,
   PROFILE_REGISTRY,
+  generateCuesFromTranscript,
+  MAX_COMMANDS_PER_BATCH,
+  MAX_TRACK_CUES,
+  parseStoredTranscript,
   validateCommands,
   type DigestPort,
   type EditCommand,
   type EditDocumentV1,
 } from "@spikeclip/shared";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
+import { ProjectAccessService } from "../../application/services/project-access.service";
 import {
   EDIT_REVISION_REPOSITORY,
   RENDER_JOB_REPOSITORY,
@@ -59,6 +64,19 @@ export interface CreateRevisionResult {
   readonly hash: string;
   readonly document: EditDocumentV1;
   readonly reused: boolean;
+}
+
+/** B7 — result of `seedCaptions` (POST /v1/clips/:id/captions/seed). */
+export interface SeedCaptionsResult {
+  readonly revision: number;
+  /** Cues added by this call. */
+  readonly added: number;
+  /** Cues skipped because their deterministic id already existed (append). */
+  readonly skipped: number;
+  /** Cues the generator produced for this transcript. */
+  readonly total: number;
+  readonly language: string;
+  readonly document: EditDocumentV1;
 }
 
 export interface CreateRenderResult {
@@ -146,6 +164,7 @@ export class V1Service {
     @Inject(USAGE_EVENT_REPOSITORY) private readonly usage: UsageEventRepository,
     @Inject(V1_RENDER_JOB_PUBLISHER) private readonly publisher: RenderJobPublisher,
     private readonly signer: V1RenderDownloadSigner,
+    private readonly access: ProjectAccessService,
   ) {}
 
   // ── C-08 — edits ──────────────────────────────────────────────────────────
@@ -157,8 +176,10 @@ export class V1Service {
     commandsRaw: unknown[],
     idempotencyKey: string | null,
   ): Promise<CreateRevisionResult> {
-    const clip = await loadOwnedClip(this.prisma, clipId, user.userId);
-    const previous = await this.revisions.findByRevision(clipId, baseRevision, user.userId);
+    const clip = await loadOwnedClip(this.prisma, this.access, clipId, user.userId, "edit");
+    // Repository tenancy key = project creator (B7): authorization already
+    // happened at the boundary; `createdBy` keeps the real actor below.
+    const previous = await this.revisions.findByRevision(clipId, baseRevision, clip.userId);
 
     // No-op batch: a no-op returns the current revision with 200, writes
     // nothing (EDIT-DOCUMENT.md §5.3). Bootstrap at base 0 still creates
@@ -210,12 +231,12 @@ export class V1Service {
     // Detect idempotent replay BEFORE the write (the repository also
     // enforces key semantics, but we need 200-vs-201 for the response).
     const before: readonly EditRevisionRecord[] =
-      idempotencyKey === null ? [] : await this.revisions.findByClip(clipId, user.userId);
+      idempotencyKey === null ? [] : await this.revisions.findByClip(clipId, clip.userId);
 
     let record: EditRevisionRecord;
     try {
       record = await this.revisions.create({
-        tenantUserId: user.userId,
+        tenantUserId: clip.userId,
         clipId,
         revision: nextRevision,
         hash,
@@ -231,12 +252,12 @@ export class V1Service {
   }
 
   async listRevisions(clipId: string, user: { userId: string }): Promise<EditRevisionRecord[]> {
-    await loadOwnedClip(this.prisma, clipId, user.userId);
-    return this.revisions.findByClip(clipId, user.userId);
+    const clip = await loadOwnedClip(this.prisma, this.access, clipId, user.userId, "view");
+    return this.revisions.findByClip(clipId, clip.userId);
   }
 
   async getRevision(clipId: string, revision: number, user: { userId: string }): Promise<EditRevisionRecord> {
-    const clip = await loadOwnedClip(this.prisma, clipId, user.userId);
+    const clip = await loadOwnedClip(this.prisma, this.access, clipId, user.userId, "view");
     if (revision === 0) {
       const document = await this.bootstrapDocument(clip);
       return {
@@ -250,9 +271,156 @@ export class V1Service {
         createdAt: new Date(0),
       };
     }
-    const record = await this.revisions.findByRevision(clipId, revision, user.userId);
+    const record = await this.revisions.findByRevision(clipId, revision, clip.userId);
     if (record === null) throw new V1ResourceNotFound();
     return record;
+  }
+
+  // ── B7 — caption seeding from the ContentMap ──────────────────────────────
+
+  /**
+   * Generate caption cues from the clip's source transcript and append them
+   * to revision 0 as `AddCaptionCue` commands (the B2→B7 wiring promise:
+   * `generateCuesFromTranscript` feeds the editor path).
+   *
+   * Semantics:
+   * - `mode = "append"` (default): cues are added after the current document's
+   *   existing cues, skipping ids that already exist (idempotent per cue id).
+   * - `mode = "replace"`: all existing cues are deleted first (D2 — no
+   *   second-segment creation; deletes are explicit `DeleteCaptionCue`s).
+   * - the batch builds on the CURRENT head revision (bootstrap when none is
+   *   stored), so seeding twice is a no-op instead of a revision conflict.
+   */
+  async seedCaptions(
+    user: { userId: string },
+    clipId: string,
+    mode: "append" | "replace",
+  ): Promise<SeedCaptionsResult> {
+    const clip = await loadOwnedClip(this.prisma, this.access, clipId, user.userId, "edit");
+    const segments = await this.loadTranscriptSegments(clip.sourceId);
+    if (segments === null || segments.length === 0) {
+      throw new V1ApiException(
+        "TRANSCRIPT_UNAVAILABLE",
+        "No transcript is available for this clip's source yet.",
+      );
+    }
+
+    // Operate on the CURRENT head document so re-seeding is idempotent
+    // (deterministic cue ids are skipped) instead of colliding on revision 1.
+    const stored = await this.revisions.findByClip(clipId, clip.userId);
+    const head = stored.reduce<EditRevisionRecord | null>(
+      (max, record) => (max === null || record.revision > max.revision ? record : max),
+      null,
+    );
+    const current = head !== null ? this.parseStored(head) : await this.bootstrapDocument(clip);
+    const baseRevision = head !== null ? head.revision : 0;
+    const existingIds = new Set(current.captions.cues.map((cue) => cue.id));
+
+    // Cue times are TIMELINE-relative (invariant I-11: inside [0, duration]),
+    // while the transcript is SOURCE-absolute. Project the transcript into the
+    // head document's segment window before generating, so cues for a clip
+    // that starts at minute 5 land at second 0 of the clip, not at 300 000 ms.
+    const segment = current.video.segments[0];
+    const durationMs = segment.durationMs;
+    const toTimelineSeconds = (sourceSeconds: number): number =>
+      (sourceSeconds * 1000 - segment.sourceStartMs) / 1000;
+    const localSegments = segments
+      .map((seg) => ({
+        ...seg,
+        start: toTimelineSeconds(seg.start),
+        end: toTimelineSeconds(seg.end),
+      }))
+      .filter((seg) => seg.end > 0 && seg.start < durationMs / 1000)
+      .map((seg) => ({
+        ...seg,
+        start: Math.max(0, seg.start),
+        end: Math.min(durationMs / 1000, seg.end),
+      }))
+      .filter((seg) => seg.end > seg.start);
+    if (localSegments.length === 0) {
+      throw new V1ApiException(
+        "TRANSCRIPT_UNAVAILABLE",
+        "Transcript does not overlap this clip's time range.",
+      );
+    }
+
+    const track = generateCuesFromTranscript(localSegments, { maxCues: MAX_TRACK_CUES });
+    if (track.cues.length === 0) {
+      throw new V1ApiException("TRANSCRIPT_UNAVAILABLE", "Transcript produced no caption cues.");
+    }
+    // Dominant language, mirroring the generator's rule: ar wins over en.
+    const cueLanguages = track.cues.map((cue) => cue.language);
+    const language = cueLanguages.includes("ar")
+      ? "ar"
+      : cueLanguages.includes("en")
+        ? "en"
+        : "und";
+
+    const commands: EditCommand[] = [];
+    if (mode === "replace") {
+      for (const cue of current.captions.cues) {
+        commands.push({ type: "DeleteCaptionCue", cueId: cue.id });
+      }
+    }
+    // Append must never produce overlapping cues (invariant I-12): a manual
+    // cue already occupying a window wins over the generated one, which is
+    // skipped and reported rather than silently corrupting the document.
+    const overlapsExisting = (cue: { startMs: number; endMs: number }): boolean =>
+      current.captions.cues.some(
+        (existing) => cue.startMs < existing.endMs && existing.startMs < cue.endMs,
+      );
+    let skipped = 0;
+    let added = 0;
+    for (const cue of track.cues) {
+      if (mode === "append" && (existingIds.has(cue.id) || overlapsExisting(cue))) {
+        skipped += 1;
+        continue;
+      }
+      commands.push({ type: "AddCaptionCue", cue });
+      added += 1;
+    }
+
+    if (commands.length === 0) {
+      return {
+        revision: baseRevision,
+        added: 0,
+        skipped,
+        total: track.cues.length,
+        language,
+        document: current,
+      };
+    }
+
+    // The shared batch cap is 100 commands; seed long transcripts in
+    // deterministic batches, each building on the previous revision.
+    let revision = baseRevision;
+    let document = current;
+    for (let i = 0; i < commands.length; i += MAX_COMMANDS_PER_BATCH) {
+      const batch = commands.slice(i, i + MAX_COMMANDS_PER_BATCH);
+      const applied = await this.createRevision(user, clipId, revision, batch, null);
+      revision = applied.revision;
+      document = applied.document;
+    }
+    return { revision, added, skipped, total: track.cues.length, language, document };
+  }
+
+  /** Read the source's transcript segments, or null when none is usable. */
+  private async loadTranscriptSegments(
+    sourceId: string,
+  ): Promise<readonly import("@spikeclip/shared").TranscriptSegment[] | null> {
+    const contentMap = await this.prisma.contentMap.findFirst({
+      where: { projectSourceId: sourceId },
+      orderBy: { version: "desc" },
+      select: { segments: true },
+    });
+    if (contentMap === null) return null;
+    // Shared zod boundary — the stored payload is untrusted (PROP-01).
+    const parsed = parseStoredTranscript(contentMap.segments);
+    if (!parsed.ok) {
+      this.logger.warn(`ContentMap transcript rejected for source=${sourceId}: ${parsed.error}`);
+      return null;
+    }
+    return parsed.segments;
   }
 
   // ── C-09 — renders ─────────────────────────────────────────────────────────
@@ -263,16 +431,16 @@ export class V1Service {
     revision: number,
     profileId: string | undefined,
   ): Promise<CreateRenderResult> {
-    const clip = await loadOwnedClip(this.prisma, clipId, user.userId);
+    const clip = await loadOwnedClip(this.prisma, this.access, clipId, user.userId, "edit");
     const wanted = profileId ?? DEFAULT_PROFILE_ID;
     const profile = getPublishedProfile(wanted, 1);
     if (profile === null) throw new V1ApiException("DOCUMENT_INVALID", "Profile is not published.");
 
     // Resolve the revision row (bootstrap/persist revision 0 if needed).
-    let revisionRow = await this.revisions.findByRevision(clipId, revision, user.userId);
+    let revisionRow = await this.revisions.findByRevision(clipId, revision, clip.userId);
     if (revisionRow === null) {
       if (revision !== 0) throw new V1ResourceNotFound();
-      revisionRow = await this.ensureBootstrapRevision(clip, user.userId);
+      revisionRow = await this.ensureBootstrapRevision(clip, clip.userId);
     }
     const stored = this.parseStored(revisionRow);
     const recomputed = await hashDocument(stored, DIGEST);
@@ -291,11 +459,11 @@ export class V1Service {
       rendererVersion,
     );
 
-    const before = await this.jobs.findByClip(clipId, user.userId);
+    const before = await this.jobs.findByClip(clipId, clip.userId);
     let record: RenderJobRecord;
     try {
       record = await this.jobs.create({
-        tenantUserId: user.userId,
+        tenantUserId: clip.userId,
         clipId,
         editRevisionId: revisionRow.id,
         dedupeKey,
@@ -313,15 +481,15 @@ export class V1Service {
   }
 
   async getRenderJob(clipId: string, user: { userId: string }, renderId: string): Promise<RenderJobDto> {
-    const clip = await loadOwnedClip(this.prisma, clipId, user.userId);
-    const row = await this.jobs.findRecordById(renderId, user.userId);
+    const clip = await loadOwnedClip(this.prisma, this.access, clipId, user.userId, "view");
+    const row = await this.jobs.findRecordById(renderId, clip.userId);
     if (row === null || row.clipId !== clip.clipId) throw new V1ResourceNotFound();
     return toRenderJobDto(row);
   }
 
   async listRenderJobs(clipId: string, user: { userId: string }): Promise<RenderJobDto[]> {
-    await loadOwnedClip(this.prisma, clipId, user.userId);
-    const rows = await this.jobs.findByClip(clipId, user.userId);
+    const clip = await loadOwnedClip(this.prisma, this.access, clipId, user.userId, "view");
+    const rows = await this.jobs.findByClip(clipId, clip.userId);
     return rows.map(toRenderJobDto);
   }
 
@@ -334,8 +502,8 @@ export class V1Service {
   // ── C-16 — SSE state ──────────────────────────────────────────────────────
 
   async renderEventState(clipId: string, user: { userId: string }, renderId: string): Promise<RenderEventState> {
-    const clip = await loadOwnedClip(this.prisma, clipId, user.userId);
-    const row = await this.jobs.findRecordById(renderId, user.userId);
+    const clip = await loadOwnedClip(this.prisma, this.access, clipId, user.userId, "view");
+    const row = await this.jobs.findRecordById(renderId, clip.userId);
     if (row === null || row.clipId !== clip.clipId) throw new V1ResourceNotFound();
     const updatedAt = row.completedAt ?? row.startedAt ?? row.leaseExpiresAt ?? row.createdAt;
     return {
@@ -355,8 +523,8 @@ export class V1Service {
     user: { userId: string },
     renderId: string,
   ): Promise<ResolvedDownload> {
-    const clip = await loadOwnedClip(this.prisma, clipId, user.userId);
-    const row = await this.jobs.findRecordById(renderId, user.userId);
+    const clip = await loadOwnedClip(this.prisma, this.access, clipId, user.userId, "view");
+    const row = await this.jobs.findRecordById(renderId, clip.userId);
     if (row === null || row.clipId !== clip.clipId) throw new V1ResourceNotFound();
 
     const ready =

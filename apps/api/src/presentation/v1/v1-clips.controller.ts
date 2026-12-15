@@ -22,7 +22,7 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from "@nestjs/swagger";
 import type { Request, Response } from "express";
 import { V1Service } from "./v1.service";
-import { CreateEditRequestDto, CreateRenderRequestDto } from "./v1-dto";
+import { CreateEditRequestDto, CreateRenderRequestDto, SeedCaptionsRequestDto } from "./v1-dto";
 import { V1ProblemDetailsFilter } from "./v1-problem-details.filter";
 import { V1ApiException } from "./v1-exceptions";
 import { encodeContentDisposition, isSafeFilename } from "./v1-filename";
@@ -81,6 +81,57 @@ export class V1ClipsController {
       hash: result.hash,
       document: result.document,
     });
+  }
+
+  @Post(":clipId/captions/seed")
+  @ApiOperation({
+    summary: "Generate caption cues from the source transcript and seed them into revision 0",
+  })
+  @ApiParam({ name: "clipId", description: "Generated clip id" })
+  @ApiResponse({ status: 201, description: "Caption seed revision created" })
+  @ApiResponse({ status: 200, description: "Nothing to seed (all cues already present)" })
+  async seedCaptions(
+    @Req() req: Request,
+    @Param("clipId") clipId: string,
+    @Body() body: SeedCaptionsRequestDto,
+    @Res() res: Response,
+  ): Promise<void> {
+    const result = await this.service.seedCaptions(
+      userOf(req),
+      clipId,
+      body.mode ?? "append",
+    );
+    res.status(result.added > 0 ? 201 : 200).json({
+      revision: result.revision,
+      added: result.added,
+      skipped: result.skipped,
+      total: result.total,
+      language: result.language,
+      document: result.document,
+    });
+  }
+
+  @Get(":clipId/edits")
+  @ApiOperation({ summary: "List stored edit revisions for a clip (newest first)" })
+  @ApiParam({ name: "clipId", description: "Generated clip id" })
+  @ApiResponse({ status: 200, description: "Revision summaries without documents" })
+  async listRevisions(
+    @Req() req: Request,
+    @Param("clipId") clipId: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    const rows = await this.service.listRevisions(clipId, userOf(req));
+    res.json(
+      [...rows]
+        .sort((a, b) => b.revision - a.revision)
+        .map((row) => ({
+          id: row.id,
+          revision: row.revision,
+          hash: row.hash,
+          createdBy: row.createdBy,
+          createdAt: row.createdAt,
+        })),
+    );
   }
 
   @Get(":clipId/edits/:revision")
