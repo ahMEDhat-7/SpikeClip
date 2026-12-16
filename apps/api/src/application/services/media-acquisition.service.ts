@@ -3,6 +3,10 @@ import { execFile } from "child_process";
 import { promisify } from "util";
 import { access, unlink, mkdir } from "fs/promises";
 import { join } from "path";
+import {
+  MAX_SOURCE_DURATION_SECONDS,
+  formatDurationHuman,
+} from "@spikeclip/shared";
 import { YtdlpService } from "../../infrastructure/external/ytdlp.service";
 import { PROJECT_SOURCE_REPOSITORY, type ProjectSourceRepository } from "../../domain/repositories/project-source.repository";
 import { STORAGE_SERVICE, type StorageService } from "../../infrastructure/storage/storage.interface";
@@ -38,6 +42,15 @@ export class YoutubeMediaService {
     await this.sourceRepo.update(sourceId, { mediaStatus: "downloading" });
 
     try {
+      // C3 defence in depth (PRD §16, 3 hours): sources created before the
+      // validation cap existed must still never reach acquisition. The error
+      // message lands in `ProjectSource.errorMessage` for the user.
+      if (source.duration !== null && source.duration > MAX_SOURCE_DURATION_SECONDS) {
+        throw new Error(
+          `Source is ${formatDurationHuman(source.duration)} long; the maximum supported source duration is ` +
+            `${formatDurationHuman(MAX_SOURCE_DURATION_SECONDS)}.`,
+        );
+      }
       await mkdir(TEMP_DIR, { recursive: true });
       const durationMinutes = (source.duration ?? 0) / 60;
 

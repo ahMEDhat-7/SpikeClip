@@ -204,6 +204,10 @@ Store provider and model identifiers on artifacts/executions. Provider adapters 
 - Workers process untrusted media in constrained environments.
 - FFmpeg arguments are constructed from validated typed fields, never concatenated from user/LLM strings.
 - Egress restrictions and URL allowlists protect source acquisition.
+- Uploads are bounded twice: a platform-wide 2 GiB ceiling checked from
+  `Content-Length` before any body parsing (`uploadCapMiddleware`), and a
+  per-endpoint multer `fileSize` limit on every multipart route. Sources are
+  capped at 3 hours at validation and again before acquisition (PRD §16).
 - Object storage is private.
 - Signed links are short-lived.
 - Tenant scope is enforced in repository/service queries.

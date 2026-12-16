@@ -2,10 +2,9 @@ import { Controller, Get, Post, Delete, Param, Req, Body, Res, UseInterceptors, 
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiTags, ApiOperation, ApiBearerAuth } from "@nestjs/swagger";
 import { Request, Response } from "express";
+import { UPLOAD_MAX_SIZE_BYTES } from "@spikeclip/shared";
 import { ClipService } from "./clip.service";
 import { ProjectExportService } from "../../application/services/project-export.service";
-
-const UPLOAD_MAX_SIZE_BYTES = 500 * 1024 * 1024;
 
 interface MulterFile {
   fieldname: string;

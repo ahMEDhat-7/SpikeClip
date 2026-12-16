@@ -501,6 +501,13 @@ A release is not complete until:
     direction, and enforces organization membership on the v1 edit surface:
     404 for non-members, 403 for members without the edit capability
     (FR-010, FR-013, FR-014).
+23. Source and upload caps are enforced server-side (PRD §16): sources over
+    3 hours are rejected with an actionable error at validation and again
+    before acquisition, no upload path can accept more than the 2 GiB
+    platform ceiling (pre-body Content-Length check plus a multer `fileSize`
+    limit on every multipart endpoint), and duration parsing handles both
+    provider shapes (ISO 8601 and seconds) so the cap cannot be bypassed by
+    a different metadata format.
 
 ## 15. Risks and mitigations
 

@@ -165,7 +165,24 @@ export const YTDLP_FORMAT = "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]
 // ── Limits ──────────────────────────────────────────────────────────────────
 export const MAX_SCENES_PER_EXPORT = 25;
 export const FREE_PLAN_MAX_SCENES = 3;
+/**
+ * Per-endpoint product limit for video uploads (memory-buffered by multer).
+ * Always ≤ `MAX_UPLOAD_SIZE_BYTES`; never raise above the platform ceiling.
+ */
 export const UPLOAD_MAX_SIZE_BYTES = 500 * 1024 * 1024;
+/**
+ * Platform-wide upload ceiling (PRD §16 decision record, 2026-12-16):
+ * no acquisition or upload path may accept more than 2 GiB. Enforced
+ * server-side by `UploadCapMiddleware` (Content-Length pre-check) and, on
+ * every multipart endpoint, by a multer `fileSize` limit ≤ this value.
+ */
+export const MAX_UPLOAD_SIZE_BYTES = 2 * 1024 * 1024 * 1024;
+/**
+ * Maximum source duration (PRD §16 decision record): sources longer than
+ * 3 hours are rejected at validation with an actionable error, and refused
+ * again before download as a defence in depth.
+ */
+export const MAX_SOURCE_DURATION_SECONDS = 3 * 60 * 60;
 export const MUSIC_SIGNED_URL_TTL = 600;
 
 // ── Paths ───────────────────────────────────────────────────────────────────
