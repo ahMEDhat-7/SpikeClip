@@ -191,7 +191,9 @@ Create ports/interfaces for:
 - `RetentionSignalProvider`
 - `ObjectStorageProvider`
 - `RendererProvider`
-- `EmailProvider`
+- `EmailProvider` — **implemented (C2)**: `apps/api/src/infrastructure/email/`
+  (Resend in production, log transport in dev/test; zod-validated provider
+  response, API key never surfaced in errors).
 
 Store provider and model identifiers on artifacts/executions. Provider adapters must validate and normalize output into internal contracts.
 

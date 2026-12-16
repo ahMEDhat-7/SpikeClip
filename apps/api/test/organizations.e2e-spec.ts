@@ -25,6 +25,7 @@ import { AppModule } from "../src/app.module";
 import { PrismaService } from "../src/infrastructure/database/prisma.service";
 import { auth } from "../src/infrastructure/auth/better-auth.config";
 import { createSession, destroySession, type TestSession } from "./session.helper";
+import { LOG_EMAIL_OUTBOX } from "../src/infrastructure/email/log-email.provider";
 
 const TAG = `org${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 const ORIGIN = process.env.FRONTEND_URL || "http://localhost:3000";
@@ -187,6 +188,14 @@ describe("Organizations (e2e, FR-002)", () => {
       expect(tokenMatch).not.toBeNull();
       inviteToken = tokenMatch![1];
       expect(inviteToken.length).toBeGreaterThanOrEqual(16);
+
+      // C2 (FR-002): the invitee is emailed the exact same link the inviter
+      // receives — delivery is part of the invitation contract now.
+      const delivered = LOG_EMAIL_OUTBOX.find(
+        (m) => m.to === member.email && m.text.includes(res.body.inviteUrl),
+      );
+      expect(delivered).toBeDefined();
+      expect(delivered!.subject).toContain("invited");
     });
 
     it("lists pending invitations for inviter-capable roles without tokens", async () => {

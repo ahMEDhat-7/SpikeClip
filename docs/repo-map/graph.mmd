@@ -8,6 +8,7 @@ graph TD
   module_api_infra_auth["api/infra/auth"]
   module_api_infra_config["api/infra/config"]
   module_api_infra_database["api/infra/database"]
+  module_api_infra_email["api/infra/email"]
   module_api_infra_external["api/infra/external"]
   module_api_infra_redis["api/infra/redis"]
   module_api_infra_render["api/infra/render"]
@@ -39,6 +40,7 @@ graph TD
   module_api_app_shell --> module_api_infra_auth
   module_api_app_shell --> module_api_infra_config
   module_api_app_shell --> module_api_infra_database
+  module_api_app_shell --> module_api_infra_email
   module_api_app_shell --> module_api_infra_external
   module_api_app_shell --> module_api_infra_redis
   module_api_app_shell --> module_api_infra_sentry
@@ -66,11 +68,13 @@ graph TD
   module_api_application --> module_api_infra_database
   module_api_application --> module_api_domain
   module_api_application --> module_api_infra_workers
+  module_api_application --> module_api_infra_email
   module_api_application --> module_api_infra_external
   module_api_application --> module_api_infra_storage
   module_api_application --> module_api_infra_youtube
   module_api_infra_auth --> module_api_infra_database
   module_api_infra_auth --> module_api_domain
+  module_api_infra_auth --> module_api_infra_email
   module_api_presentation_clips --> module_api_domain
   module_api_presentation_clips --> module_api_infra_database
   module_api_presentation_clips --> module_api_infra_storage
@@ -96,6 +100,7 @@ graph TD
   module_api_presentation_organizations --> module_api_application
   module_api_presentation_organizations --> module_api_domain
   module_api_presentation_organizations --> module_api_infra_database
+  module_api_presentation_organizations --> module_api_infra_email
   module_api_presentation_payments --> module_api_infra_auth
   module_api_presentation_payments --> module_api_domain
   module_api_presentation_projects --> module_api_application

@@ -28,6 +28,7 @@ import {
 } from "../../domain/repositories/organization-invitation.repository";
 import { PROJECT_REPOSITORY, type ProjectRepository } from "../../domain/repositories/project.repository";
 import { USER_REPOSITORY, type UserRepository } from "../../domain/repositories/user.repository";
+import { EMAIL_PROVIDER, type EmailProvider } from "../../infrastructure/email/email-provider.interface";
 import type {
   Organization,
   OrganizationMember,
@@ -69,6 +70,7 @@ export class OrganizationService {
     @Inject(PROJECT_REPOSITORY) private readonly projectRepo: ProjectRepository,
     @Inject(USER_REPOSITORY) private readonly userRepo: UserRepository,
     private readonly audit: AuditService,
+    @Inject(EMAIL_PROVIDER) private readonly email: EmailProvider,
   ) {}
 
   // ---------------------------------------------------------------- org CRUD
@@ -297,6 +299,30 @@ export class OrganizationService {
     });
     // The token exists in exactly two places: this response and the URL the
     // inviter shares. Reads never return it.
+    //
+    // Deliver the same URL to the invitee (FR-002). Best-effort by design: the
+    // invitation row already exists and the inviter holds the link in this
+    // response, so an email outage must never roll the invitation back — the
+    // failure is logged for monitoring instead.
+    try {
+      const org = await this.orgRepo.findById(organizationId);
+      const orgName = org?.name ?? "a SpikeClip organization";
+      await this.email.send({
+        to: input.email,
+        subject: `You've been invited to join ${orgName}`,
+        text: [
+          `You have been invited to join ${orgName} on SpikeClip as ${input.role}.`,
+          "",
+          `Accept the invitation: ${inviteUrl}`,
+          "",
+          `The link expires ${expiresAt.toUTCString()}. If you were not expecting this, ignore this email.`,
+        ].join("\n"),
+      });
+    } catch (err: unknown) {
+      this.logger.warn(
+        `invitation email failed org=${organizationId} email=${input.email} err=${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
     return { invitation: invitation.toPublic(), inviteUrl };
   }
 

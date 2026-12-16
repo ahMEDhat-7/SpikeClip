@@ -21,6 +21,10 @@ import { AppModule } from "../src/app.module";
 import { PrismaService } from "../src/infrastructure/database/prisma.service";
 import { auth } from "../src/infrastructure/auth/better-auth.config";
 import { SESSION_COOKIE_NAME, createSession, destroySession } from "./session.helper";
+import {
+  LOG_EMAIL_OUTBOX,
+  clearLogEmailOutbox,
+} from "../src/infrastructure/email/log-email.provider";
 
 const TAG = `auth${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 const PASSWORD = "e2e-password-1";
@@ -210,6 +214,83 @@ describe("Auth (e2e)", () => {
 
       await destroySession(prisma, session);
       await request(app.getHttpServer()).get("/api/me").set("Cookie", session.cookie).expect(401);
+    });
+  });
+
+  // C2 — FR-001: verification and password-reset emails actually leave the
+  // system (log transport in tests) and their links work end to end against
+  // the real Better Auth endpoints.
+  describe("FR-001 email delivery (C2)", () => {
+    /** Newest captured message to `to` whose subject contains `fragment`. */
+    function latestEmail(to: string, fragment: string) {
+      return [...LOG_EMAIL_OUTBOX]
+        .reverse()
+        .find((m) => m.to === to && m.subject.includes(fragment));
+    }
+
+    function tokenFromEmail(text: string, pattern: RegExp): string {
+      const match = pattern.exec(text);
+      if (match === null) throw new Error("no token found in the email body");
+      return match[1];
+    }
+
+    it("delivers a verification email and verifies the address through the real link", async () => {
+      const actor = await signUp("verify");
+      clearLogEmailOutbox();
+
+      // This endpoint awaits delivery before responding, so the outbox is
+      // deterministic at this point.
+      await request(app.getHttpServer())
+        .post("/api/auth/send-verification-email")
+        .set("Origin", ORIGIN)
+        .set("Cookie", actor.cookie)
+        .send({ email: actor.email })
+        .expect(200);
+
+      const message = latestEmail(actor.email, "Verify");
+      expect(message).toBeDefined();
+      const token = tokenFromEmail(message!.text, /verify-email\?token=([^&\s]+)/);
+
+      await request(app.getHttpServer())
+        .get(`/api/auth/verify-email?token=${encodeURIComponent(token)}`)
+        .expect(200);
+
+      const user = await prisma.user.findUnique({ where: { email: actor.email } });
+      expect(user?.emailVerified).toBe(true);
+    });
+
+    it("sends a reset link, rotates the password and rejects the old one", async () => {
+      const actor = await signUp("resetpw");
+      clearLogEmailOutbox();
+
+      await request(app.getHttpServer())
+        .post("/api/auth/request-password-reset")
+        .set("Origin", ORIGIN)
+        .send({ email: actor.email })
+        .expect(200);
+
+      const message = latestEmail(actor.email, "Reset");
+      expect(message).toBeDefined();
+      const token = tokenFromEmail(message!.text, /\/reset-password\/([^?\s]+)/);
+
+      await request(app.getHttpServer())
+        .post("/api/auth/reset-password")
+        .set("Origin", ORIGIN)
+        .send({ token, newPassword: "rotated-password-9" })
+        .expect(200);
+
+      // The rotated password signs in…
+      await request(app.getHttpServer())
+        .post("/api/auth/sign-in/email")
+        .set("Origin", ORIGIN)
+        .send({ email: actor.email, password: "rotated-password-9" })
+        .expect(200);
+      // …and the original one no longer does.
+      await request(app.getHttpServer())
+        .post("/api/auth/sign-in/email")
+        .set("Origin", ORIGIN)
+        .send({ email: actor.email, password: PASSWORD })
+        .expect(401);
     });
   });
 });

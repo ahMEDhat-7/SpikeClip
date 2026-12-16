@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-15T23:07:52.627Z",
-  "commit": "958186c23d5e747b5f944a198cbb12288e600ab2",
+  "generatedAt": "2026-12-16T11:48:29.188Z",
+  "commit": "e0319135e9a1010d0c0196a04f5eb149828721c9",
   "generator": "scripts/repo-map.ts",
   "notes": [
     "module-level import edges aggregated from dependency-cruiser file-level output",
@@ -13,7 +13,7 @@
       "id": "file:apps/api/src/app.module.ts",
       "kind": "file",
       "path": "apps/api/src/app.module.ts",
-      "loc": 79,
+      "loc": 81,
       "mod": "module:api/app-shell"
     },
     {
@@ -76,7 +76,7 @@
       "id": "file:apps/api/src/application/services/__tests__/organization.service.spec.ts",
       "kind": "file",
       "path": "apps/api/src/application/services/__tests__/organization.service.spec.ts",
-      "loc": 498,
+      "loc": 532,
       "mod": "module:api/application"
     },
     {
@@ -146,7 +146,7 @@
       "id": "file:apps/api/src/application/services/organization.service.ts",
       "kind": "file",
       "path": "apps/api/src/application/services/organization.service.ts",
-      "loc": 484,
+      "loc": 510,
       "mod": "module:api/application"
     },
     {
@@ -559,7 +559,7 @@
       "id": "file:apps/api/src/infrastructure/auth/better-auth.config.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/auth/better-auth.config.ts",
-      "loc": 91,
+      "loc": 148,
       "mod": "module:api/infra/auth"
     },
     {
@@ -799,6 +799,55 @@
       "path": "apps/api/src/infrastructure/database/repositories/prisma-youtube-connection.repository.ts",
       "loc": 54,
       "mod": "module:api/infra/database"
+    },
+    {
+      "id": "file:apps/api/src/infrastructure/email/__tests__/email-provider.spec.ts",
+      "kind": "file",
+      "path": "apps/api/src/infrastructure/email/__tests__/email-provider.spec.ts",
+      "loc": 144,
+      "mod": "module:api/infra/email"
+    },
+    {
+      "id": "file:apps/api/src/infrastructure/email/create-email-provider.ts",
+      "kind": "file",
+      "path": "apps/api/src/infrastructure/email/create-email-provider.ts",
+      "loc": 54,
+      "mod": "module:api/infra/email"
+    },
+    {
+      "id": "file:apps/api/src/infrastructure/email/email-provider.interface.ts",
+      "kind": "file",
+      "path": "apps/api/src/infrastructure/email/email-provider.interface.ts",
+      "loc": 34,
+      "mod": "module:api/infra/email"
+    },
+    {
+      "id": "file:apps/api/src/infrastructure/email/email.module.ts",
+      "kind": "file",
+      "path": "apps/api/src/infrastructure/email/email.module.ts",
+      "loc": 16,
+      "mod": "module:api/infra/email"
+    },
+    {
+      "id": "file:apps/api/src/infrastructure/email/index.ts",
+      "kind": "file",
+      "path": "apps/api/src/infrastructure/email/index.ts",
+      "loc": 4,
+      "mod": "module:api/infra/email"
+    },
+    {
+      "id": "file:apps/api/src/infrastructure/email/log-email.provider.ts",
+      "kind": "file",
+      "path": "apps/api/src/infrastructure/email/log-email.provider.ts",
+      "loc": 39,
+      "mod": "module:api/infra/email"
+    },
+    {
+      "id": "file:apps/api/src/infrastructure/email/resend-email.provider.ts",
+      "kind": "file",
+      "path": "apps/api/src/infrastructure/email/resend-email.provider.ts",
+      "loc": 78,
+      "mod": "module:api/infra/email"
     },
     {
       "id": "file:apps/api/src/infrastructure/external/__tests__/caption-ass.spec.ts",
@@ -1399,7 +1448,7 @@
       "id": "file:apps/api/src/presentation/organizations/organizations.module.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/organizations/organizations.module.ts",
-      "loc": 34,
+      "loc": 35,
       "mod": "module:api/presentation/organizations"
     },
     {
@@ -3279,6 +3328,10 @@
     },
     {
       "id": "module:api/infra/database",
+      "kind": "module"
+    },
+    {
+      "id": "module:api/infra/email",
       "kind": "module"
     },
     {
@@ -5179,6 +5232,41 @@
       "from": "file:apps/api/src/infrastructure/database/repositories/prisma-youtube-connection.repository.ts",
       "to": "table:postgres.YoutubeConnection",
       "type": "reads-writes"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/email/__tests__/email-provider.spec.ts",
+      "to": "module:api/infra/email",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/email/create-email-provider.ts",
+      "to": "module:api/infra/email",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/email/email-provider.interface.ts",
+      "to": "module:api/infra/email",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/email/email.module.ts",
+      "to": "module:api/infra/email",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/email/index.ts",
+      "to": "module:api/infra/email",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/email/log-email.provider.ts",
+      "to": "module:api/infra/email",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/email/resend-email.provider.ts",
+      "to": "module:api/infra/email",
+      "type": "belongs-to"
     },
     {
       "from": "file:apps/api/src/infrastructure/external/__tests__/caption-ass.spec.ts",
@@ -7087,6 +7175,11 @@
     },
     {
       "from": "module:api/app-shell",
+      "to": "module:api/infra/email",
+      "type": "imports"
+    },
+    {
+      "from": "module:api/app-shell",
       "to": "module:api/infra/external",
       "type": "imports"
     },
@@ -7182,6 +7275,11 @@
     },
     {
       "from": "module:api/application",
+      "to": "module:api/infra/email",
+      "type": "imports"
+    },
+    {
+      "from": "module:api/application",
       "to": "module:api/infra/external",
       "type": "imports"
     },
@@ -7208,6 +7306,11 @@
     {
       "from": "module:api/infra/auth",
       "to": "module:api/infra/database",
+      "type": "imports"
+    },
+    {
+      "from": "module:api/infra/auth",
+      "to": "module:api/infra/email",
       "type": "imports"
     },
     {
@@ -7408,6 +7511,11 @@
     {
       "from": "module:api/presentation/organizations",
       "to": "module:api/infra/database",
+      "type": "imports"
+    },
+    {
+      "from": "module:api/presentation/organizations",
+      "to": "module:api/infra/email",
       "type": "imports"
     },
     {
