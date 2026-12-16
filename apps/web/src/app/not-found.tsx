@@ -4,7 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 
 export default function NotFound() {
   return (
-    <main className="flex min-h-[calc(100vh-3.5rem)] flex-col items-center justify-center p-6">
+    <div className="flex min-h-[calc(100vh-3.5rem)] flex-col items-center justify-center p-6">
       <Card className="max-w-md w-full">
         <CardContent className="p-8 text-center space-y-4">
           <div className="text-6xl font-mono font-bold text-primary/20">
@@ -20,6 +20,6 @@ export default function NotFound() {
           </Button>
         </CardContent>
       </Card>
-    </main>
+    </div>
   );
 }

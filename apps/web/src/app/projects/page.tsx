@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2, Plus, FolderOpen, Trash2, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -45,12 +46,12 @@ function ProjectsContent() {
   return (
     <div className="min-h-screen bg-background">
       <div className="mx-auto max-w-6xl space-y-6 p-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-2xl font-bold">Projects</h1>
             <p className="text-muted-foreground">Manage your video clip projects</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {connected ? (
               <Badge variant="default">
                 {channel?.title ?? "Connected"}
@@ -137,7 +138,15 @@ function ProjectsContent() {
                 <CardContent className="p-4">
                   <div className="flex items-start justify-between">
                     <div className="flex-1 min-w-0">
-                      <h3 className="font-medium">{project.name}</h3>
+                      <h3 className="font-medium">
+                        <Link
+                          href={`/projects/${project.id}`}
+                          className="hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {project.name}
+                        </Link>
+                      </h3>
                       {project.description && (
                         <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
                           {project.description}
@@ -151,7 +160,8 @@ function ProjectsContent() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-8 w-8"
+                        className="h-11 w-11 sm:h-8 sm:w-8"
+                        aria-label="Open editor"
                         onClick={(e) => {
                           e.stopPropagation();
                           router.push(`/projects/${project.id}/editor`);
@@ -162,7 +172,8 @@ function ProjectsContent() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-8 w-8"
+                        className="h-11 w-11 sm:h-8 sm:w-8"
+                        aria-label="Delete project"
                         onClick={(e) => {
                           e.stopPropagation();
                           if (confirm("Delete this project?")) {

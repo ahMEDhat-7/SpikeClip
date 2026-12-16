@@ -5,11 +5,11 @@ const isDev = process.env.NODE_ENV === "development";
 
 const cspDirectives = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.youtube.com http://www.youtube.com${isDev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.youtube.com http://www.youtube.com https://va.vercel-scripts.com${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' https://i.ytimg.com https://img.youtube.com data: blob:",
   "font-src 'self' https://fonts.gstatic.com data:",
-  `connect-src 'self'${isDev ? " ws: wss:" : ""} https://*.sentry.io`,
+  `connect-src 'self'${isDev ? " ws: wss:" : ""} https://*.sentry.io https://vitals.vercel-insights.com https://va.vercel-scripts.com`,
   "frame-src 'self' https://www.youtube.com http://www.youtube.com",
 ];
 

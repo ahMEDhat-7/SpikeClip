@@ -64,7 +64,7 @@ export default function ProfilePage() {
 
   if (authLoading) {
     return (
-      <main className="container mx-auto p-4 sm:p-6" aria-busy="true" aria-live="polite">
+      <div className="container mx-auto p-4 sm:p-6" aria-busy="true" aria-live="polite">
         <div className="max-w-2xl mx-auto space-y-6">
           <div className="space-y-2">
             <div className="h-8 w-48 bg-muted rounded animate-pulse" />
@@ -88,14 +88,14 @@ export default function ProfilePage() {
             <div className="h-9 w-32 bg-muted rounded animate-pulse" />
           </div>
         </div>
-      </main>
+      </div>
     );
   }
 
   if (!user) return null;
 
   return (
-    <main className="container mx-auto p-4 sm:p-6">
+    <div className="container mx-auto p-4 sm:p-6">
       <div className="max-w-2xl mx-auto space-y-6">
         <div>
           <h1 className="text-2xl sm:text-3xl font-normal tracking-tight">Profile</h1>
@@ -177,6 +177,6 @@ export default function ProfilePage() {
           </CardContent>
         </Card>
       </div>
-    </main>
+    </div>
   );
 }

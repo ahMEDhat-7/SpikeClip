@@ -226,13 +226,13 @@ export default function OrganizationDetailPage() {
 
   if (authLoading || (user && loading)) {
     return (
-      <main className="container mx-auto p-4 sm:p-6" aria-busy="true" aria-live="polite">
+      <div className="container mx-auto p-4 sm:p-6" aria-busy="true" aria-live="polite">
         <div className="max-w-3xl mx-auto space-y-6">
           <div className="h-8 w-64 bg-muted rounded animate-pulse" />
           <div className="h-40 w-full bg-muted rounded-xl animate-pulse" />
           <div className="h-40 w-full bg-muted rounded-xl animate-pulse" />
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -240,7 +240,7 @@ export default function OrganizationDetailPage() {
 
   if (error && !detail) {
     return (
-      <main className="container mx-auto p-4 sm:p-6">
+      <div className="container mx-auto p-4 sm:p-6">
         <div className="max-w-3xl mx-auto space-y-4">
           <div
             role="alert"
@@ -255,7 +255,7 @@ export default function OrganizationDetailPage() {
             </Link>
           </Button>
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -267,7 +267,7 @@ export default function OrganizationDetailPage() {
   const canDelete = hasCapability(myRole, "deleteOrganization");
 
   return (
-    <main className="container mx-auto p-4 sm:p-6">
+    <div className="container mx-auto p-4 sm:p-6">
       <div className="max-w-3xl mx-auto space-y-6">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -531,6 +531,6 @@ export default function OrganizationDetailPage() {
 
         {canManage && <OrganizationAuditFeed organizationId={detail.id} />}
       </div>
-    </main>
+    </div>
   );
 }

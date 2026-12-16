@@ -19,7 +19,7 @@ const stats = [
 
 export default function HomePage() {
   return (
-    <main>
+    <div>
       {/* Hero Section — Real product UI */}
       <section className="relative overflow-hidden min-h-[85vh] flex flex-col">
         <DotsBackground opacity={0.7} />
@@ -343,6 +343,6 @@ export default function HomePage() {
           </div>
         </section>
       </ScrollReveal>
-    </main>
+    </div>
   );
 }

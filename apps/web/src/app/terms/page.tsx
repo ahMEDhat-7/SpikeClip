@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 export default function TermsPage() {
   return (
-    <main className="relative container mx-auto px-4 sm:px-6 py-section max-w-3xl">
+    <div className="relative container mx-auto px-4 sm:px-6 py-section max-w-3xl">
       <DotsBackground opacity={0.7} />
       <div className="relative z-10">
       <h1 className="text-3xl font-normal tracking-tight mb-6 text-center">Terms of Service</h1>
@@ -73,6 +73,6 @@ export default function TermsPage() {
         </p>
       </div>
       </div>
-    </main>
+    </div>
   );
 }

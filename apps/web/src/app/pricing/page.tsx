@@ -80,7 +80,7 @@ export default function PricingPage() {
   const [billing, setBilling] = useState<"monthly" | "annual">("annual");
 
   return (
-    <main>
+    <div>
       <section className="relative overflow-hidden bg-background pt-section pb-12">
         <DotsBackground opacity={0.7} />
         <div className="container mx-auto px-4 sm:px-6 text-center space-y-4 relative z-10">
@@ -232,6 +232,6 @@ export default function PricingPage() {
         </div>
       </section>
       </ScrollReveal>
-    </main>
+    </div>
   );
 }

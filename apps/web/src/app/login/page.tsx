@@ -112,14 +112,14 @@ function LoginContent() {
 
   if (authLoading || user) {
     return (
-      <main className="container mx-auto p-4 sm:p-6 flex items-center justify-center min-h-[calc(100vh-4.5rem)]">
+      <div className="container mx-auto p-4 sm:p-6 flex items-center justify-center min-h-[calc(100vh-4.5rem)]">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="relative container mx-auto p-4 sm:p-6 flex items-center justify-center min-h-[calc(100vh-4.5rem)]">
+    <div className="relative container mx-auto p-4 sm:p-6 flex items-center justify-center min-h-[calc(100vh-4.5rem)]">
       <DotsBackground opacity={0.7} />
       <GlowOrb className="top-1/4 left-1/4" size={300} />
       <GlowOrb className="bottom-1/4 right-1/4" size={250} color="hsl(210, 80%, 50%)" />
@@ -270,7 +270,7 @@ function LoginContent() {
           </Link>
         </p>
       </div>
-    </main>
+    </div>
   );
 }
 
@@ -278,9 +278,9 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <main className="container mx-auto p-4 sm:p-6 flex items-center justify-center min-h-[calc(100vh-4.5rem)]">
+        <div className="container mx-auto p-4 sm:p-6 flex items-center justify-center min-h-[calc(100vh-4.5rem)]">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        </main>
+        </div>
       }
     >
       <LoginContent />

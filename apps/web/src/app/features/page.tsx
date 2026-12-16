@@ -41,7 +41,7 @@ const steps = [
 
 export default function FeaturesPage() {
   return (
-    <main>
+    <div>
       <section className="relative overflow-hidden bg-background py-section">
         <DotsBackground opacity={0.7} />
         <div className="container mx-auto px-4 sm:px-6 text-center space-y-6 relative z-10">
@@ -132,6 +132,6 @@ export default function FeaturesPage() {
         </div>
       </section>
       </ScrollReveal>
-    </main>
+    </div>
   );
 }

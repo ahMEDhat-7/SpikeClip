@@ -49,12 +49,12 @@ function errorMessage(err: unknown): string {
 
 function EditorLoading() {
   return (
-    <main className="flex min-h-screen items-center justify-center px-4">
+    <div className="flex min-h-screen items-center justify-center px-4">
       <div className="flex items-center gap-2 text-muted-foreground">
         <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
         <span>Loading editor…</span>
       </div>
-    </main>
+    </div>
   );
 }
 
@@ -270,17 +270,17 @@ function EditorContent() {
 
   if (projectError !== null && projectError !== undefined) {
     return (
-      <main className="flex min-h-screen items-center justify-center px-4">
+      <div className="flex min-h-screen items-center justify-center px-4">
         <p className="text-destructive" role="alert">
           {projectError}
         </p>
-      </main>
+      </div>
     );
   }
 
   if (clipId === undefined || clip === undefined) {
     return (
-      <main className="mx-auto max-w-lg px-4 py-16 text-center">
+      <div className="mx-auto max-w-lg px-4 py-16 text-center">
         <h1 className="text-xl font-semibold">No clips yet</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           Generate clips from a scene first, then come back to edit them.
@@ -288,14 +288,14 @@ function EditorContent() {
         <Button asChild className="mt-6">
           <Link href={`/projects/${projectId}`}>Back to project</Link>
         </Button>
-      </main>
+      </div>
     );
   }
 
   const busy = saving || seeding || rendering || docLoading;
 
   return (
-    <main className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-10 border-b border-hairline bg-background/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-3">
           <Button asChild variant="ghost" size="sm">
@@ -620,7 +620,7 @@ function EditorContent() {
           </Card>
         </section>
       </div>
-    </main>
+    </div>
   );
 }
 

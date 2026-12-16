@@ -79,6 +79,7 @@ function RightsIndicator({
     <Button
       variant="ghost"
       size="sm"
+      className="min-h-11"
       disabled={confirmingRightsSourceId === source.id}
       onClick={() => onConfirmRights(source.id)}
     >

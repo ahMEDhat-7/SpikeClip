@@ -83,7 +83,7 @@ const storySections = [
 
 export default function AboutPage() {
   return (
-    <main>
+    <div>
       {/* Hero Section */}
       <section className="relative overflow-hidden bg-background py-section">
         <DotsBackground opacity={0.7} />
@@ -243,6 +243,6 @@ export default function AboutPage() {
         </div>
       </section>
       </ScrollReveal>
-    </main>
+    </div>
   );
 }
