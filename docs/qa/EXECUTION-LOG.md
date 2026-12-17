@@ -81,3 +81,43 @@ For each subsequent run, append:
 - The changes are therefore **committed but not yet execution-verified**.
 - Architecture dependency checks remain intentionally warning-only because the workflow documents known baseline violations; this remains QA-004.
 
+
+
+## Run 002 — CI execution and dependency audit
+
+- **Date:** 2026-12-17
+- **Branch under test:** PR #20 merge ref (audit branch into `feat/tier-c-production-readiness`)
+- **Head commit:** `7fcbe52f60126ab488e62b750631321b0dcaad0a`
+- **GitHub Actions:** push run #140 (`50001691456`) and pull-request run #141 (`50001698297`); both completed with conclusion `failure`.
+
+### Results
+
+| Job/check | Result | Evidence |
+|---|---|---|
+| Shared/API/web unit tests | PASS | Unit Tests job completed successfully; explicit web Jest step passed. |
+| Prisma schema validation | PASS | Prisma validation job completed successfully. |
+| Lint & type check | PASS | `pnpm lint` completed successfully. |
+| Architecture rules | PASS (warning-only gate) | Dependency-cruiser and repo-map steps completed; job remains configured as warn-only. |
+| Dependency security audit | FAIL | `pnpm audit --audit-level=high` exited 1. |
+| Build all packages | SKIPPED | Workflow dependency/security gating prevented this job from running. |
+
+### Security audit detail
+
+- **Total reported findings:** 108.
+- **Severity breakdown:** 11 critical, 34 high, 56 moderate, 7 low.
+- The advisory output includes affected dependency chains involving packages such as Next.js, Sentry, Handlebars, Multer, `effect`, `ws` and `cross-spawn`.
+- These are dependency-tree findings, including transitive paths and potentially duplicate advisory paths. They are not 108 independently confirmed exploitable application vulnerabilities.
+- Reachability, runtime exposure and package ownership still require triage.
+- **Finding opened:** QA-008 in `docs/qa/BUG-REGISTER.md`.
+
+### Interpretation
+
+The CI trigger, web-test inclusion and blocking security gate are now execution-verified. Unit tests, Prisma validation and lint/type-check pass in GitHub Actions. The overall workflow is correctly red because the dependency audit reports high/critical advisories. A complete package build did not run in these workflow runs.
+
+### Next actions
+
+1. Export the full audit output and map every critical/high advisory to package version, workspace and dependency path.
+2. Upgrade direct dependencies first; use targeted overrides only with compatibility evidence.
+3. Rerun the complete test matrix and production build after each dependency batch.
+4. Continue the API/browser/media/billing/retention/security functional test plan in a disposable environment.
+5. Keep the PR draft and do not merge while the security gate is failing.
