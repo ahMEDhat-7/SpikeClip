@@ -407,6 +407,14 @@ describe("Export packages (e2e, FR-017)", () => {
         select: { kind: true, storageKey: true },
       });
       expect(assets.length).toBeGreaterThan(0);
+      const packageKeys = (
+        await prisma.exportPackage.findMany({
+          where: { projectId: owner.projectId },
+          select: { storageKey: true },
+        })
+      )
+        .map((p) => p.storageKey)
+        .filter((key): key is string => key !== null);
 
       // This project carries EditRevision + RenderJob rows, whose FKs to
       // GeneratedClip are onDelete: Restrict — before C3b this DELETE failed
@@ -438,16 +446,20 @@ describe("Export packages (e2e, FR-017)", () => {
       expect(await prisma.mediaAsset.count({ where: { projectId: owner.projectId } })).toBe(0);
       expect(await prisma.projectSource.count({ where: { projectId: owner.projectId } })).toBe(0);
 
-      // The retention snapshot buckets every stored object key: this fixture
-      // only has a render asset, so the render bucket holds it and the
-      // source bucket stays empty (purge runs on the daily sweep, not here).
+      // The retention snapshot buckets every stored object key: render
+      // assets AND any built export-package ZIPs land in the render bucket,
+      // the source bucket stays empty (this fixture stores no source media).
+      // Purge itself runs on the daily sweep, not here.
       const snapshot = await prisma.retentionRecord.findUnique({
         where: { projectId: owner.projectId },
       });
       expect(snapshot).not.toBeNull();
       expect(snapshot?.sourceKeys).toEqual([]);
-      expect(snapshot?.renderKeys).toEqual(
-        assets.filter((a) => a.kind === "render").map((a) => a.storageKey),
+      expect([...(snapshot?.renderKeys ?? [])].sort()).toEqual(
+        [
+          ...assets.filter((a) => a.kind === "render").map((a) => a.storageKey),
+          ...packageKeys,
+        ].sort(),
       );
       expect(snapshot?.purgedAt).toBeNull();
 

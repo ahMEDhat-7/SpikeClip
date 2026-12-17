@@ -40,14 +40,14 @@
 | POST | /api/payments/checkout | PaymentsController.createCheckoutSession | apps/api/src/presentation/payments/payments.controller.ts:29 |
 | POST | /api/payments/portal | PaymentsController.createPortalSession | apps/api/src/presentation/payments/payments.controller.ts:51 |
 | POST | /api/payments/webhook | PaymentsController.handleWebhook | apps/api/src/presentation/payments/payments.controller.ts:66 |
-| GET | /api/projects/:projectId/clips/:clipId/download | ClipController.download | apps/api/src/presentation/projects/clip.controller.ts:87 |
-| DELETE | /api/projects/:projectId/clips/:clipId | ClipController.remove | apps/api/src/presentation/projects/clip.controller.ts:114 |
-| GET | /api/projects/:projectId/clips/:clipId | ClipController.get | apps/api/src/presentation/projects/clip.controller.ts:104 |
-| POST | /api/projects/:projectId/clips/editor-export | ClipController.exportEditorClip | apps/api/src/presentation/projects/clip.controller.ts:72 |
-| POST | /api/projects/:projectId/clips/editor-source | ClipController.prepareEditorSource | apps/api/src/presentation/projects/clip.controller.ts:62 |
-| POST | /api/projects/:projectId/clips/export | ClipController.exportClips | apps/api/src/presentation/projects/clip.controller.ts:47 |
-| GET | /api/projects/:projectId/clips/scene/:sceneId | ClipController.listByScene | apps/api/src/presentation/projects/clip.controller.ts:37 |
-| GET | /api/projects/:projectId/clips | ClipController.list | apps/api/src/presentation/projects/clip.controller.ts:28 |
+| GET | /api/projects/:projectId/clips/:clipId/download | ClipController.download | apps/api/src/presentation/projects/clip.controller.ts:86 |
+| DELETE | /api/projects/:projectId/clips/:clipId | ClipController.remove | apps/api/src/presentation/projects/clip.controller.ts:113 |
+| GET | /api/projects/:projectId/clips/:clipId | ClipController.get | apps/api/src/presentation/projects/clip.controller.ts:103 |
+| POST | /api/projects/:projectId/clips/editor-export | ClipController.exportEditorClip | apps/api/src/presentation/projects/clip.controller.ts:71 |
+| POST | /api/projects/:projectId/clips/editor-source | ClipController.prepareEditorSource | apps/api/src/presentation/projects/clip.controller.ts:61 |
+| POST | /api/projects/:projectId/clips/export | ClipController.exportClips | apps/api/src/presentation/projects/clip.controller.ts:46 |
+| GET | /api/projects/:projectId/clips/scene/:sceneId | ClipController.listByScene | apps/api/src/presentation/projects/clip.controller.ts:36 |
+| GET | /api/projects/:projectId/clips | ClipController.list | apps/api/src/presentation/projects/clip.controller.ts:27 |
 | GET | /api/projects/:projectId/details | ProjectController.getDetails | apps/api/src/presentation/projects/project.controller.ts:61 |
 | POST | /api/projects/:projectId/exports/:exportId/download | ExportPackageController.download | apps/api/src/presentation/exports/export-package.controller.ts:68 |
 | GET | /api/projects/:projectId/exports/:exportId/file | ExportPackageController.file | apps/api/src/presentation/exports/export-package.controller.ts:76 |
@@ -145,5 +145,6 @@
 | export-package | queue.service.ts | export-package.worker.ts |
 | project-export | queue.service.ts | project-export.worker.ts |
 | render | render.worker.ts, v1-render-publisher.ts | render.worker.ts |
+| retention | retention.worker.ts | retention.worker.ts |
 | scene-generation | queue.service.ts | scene-generation.worker.ts |
 | source | queue.service.ts | source.worker.ts |

@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-16T11:48:29.188Z",
-  "commit": "e0319135e9a1010d0c0196a04f5eb149828721c9",
+  "generatedAt": "2026-12-17T07:27:24.770Z",
+  "commit": "601f6b4b7f223402384c956d0f7b415a6fa9ca65",
   "generator": "scripts/repo-map.ts",
   "notes": [
     "module-level import edges aggregated from dependency-cruiser file-level output",
@@ -73,6 +73,13 @@
       "mod": "module:api/application"
     },
     {
+      "id": "file:apps/api/src/application/services/__tests__/media-acquisition.service.spec.ts",
+      "kind": "file",
+      "path": "apps/api/src/application/services/__tests__/media-acquisition.service.spec.ts",
+      "loc": 68,
+      "mod": "module:api/application"
+    },
+    {
       "id": "file:apps/api/src/application/services/__tests__/organization.service.spec.ts",
       "kind": "file",
       "path": "apps/api/src/application/services/__tests__/organization.service.spec.ts",
@@ -139,7 +146,7 @@
       "id": "file:apps/api/src/application/services/media-acquisition.service.ts",
       "kind": "file",
       "path": "apps/api/src/application/services/media-acquisition.service.ts",
-      "loc": 169,
+      "loc": 182,
       "mod": "module:api/application"
     },
     {
@@ -440,7 +447,7 @@
       "id": "file:apps/api/src/domain/repositories/project.repository.ts",
       "kind": "file",
       "path": "apps/api/src/domain/repositories/project.repository.ts",
-      "loc": 26,
+      "loc": 32,
       "mod": "module:api/domain"
     },
     {
@@ -703,6 +710,13 @@
       "mod": "module:api/infra/database"
     },
     {
+      "id": "file:apps/api/src/infrastructure/database/repositories/__tests__/prisma-project.repository.spec.ts",
+      "kind": "file",
+      "path": "apps/api/src/infrastructure/database/repositories/__tests__/prisma-project.repository.spec.ts",
+      "loc": 154,
+      "mod": "module:api/infra/database"
+    },
+    {
       "id": "file:apps/api/src/infrastructure/database/repositories/__tests__/tech13-ownership.spec.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/database/repositories/__tests__/tech13-ownership.spec.ts",
@@ -783,7 +797,7 @@
       "id": "file:apps/api/src/infrastructure/database/repositories/prisma-project.repository.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/database/repositories/prisma-project.repository.ts",
-      "loc": 70,
+      "loc": 157,
       "mod": "module:api/infra/database"
     },
     {
@@ -885,6 +899,13 @@
       "mod": "module:api/infra/external"
     },
     {
+      "id": "file:apps/api/src/infrastructure/external/__tests__/ytdlp-error.spec.ts",
+      "kind": "file",
+      "path": "apps/api/src/infrastructure/external/__tests__/ytdlp-error.spec.ts",
+      "loc": 62,
+      "mod": "module:api/infra/external"
+    },
+    {
       "id": "file:apps/api/src/infrastructure/external/caption-ass.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/external/caption-ass.ts",
@@ -979,7 +1000,7 @@
       "id": "file:apps/api/src/infrastructure/external/ytdlp.service.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/external/ytdlp.service.ts",
-      "loc": 141,
+      "loc": 194,
       "mod": "module:api/infra/external"
     },
     {
@@ -1144,6 +1165,34 @@
       "mod": "module:api/infra/render"
     },
     {
+      "id": "file:apps/api/src/infrastructure/retention/__tests__/retention-config.spec.ts",
+      "kind": "file",
+      "path": "apps/api/src/infrastructure/retention/__tests__/retention-config.spec.ts",
+      "loc": 40,
+      "mod": "module:api/infra/retention"
+    },
+    {
+      "id": "file:apps/api/src/infrastructure/retention/__tests__/retention-sweep.spec.ts",
+      "kind": "file",
+      "path": "apps/api/src/infrastructure/retention/__tests__/retention-sweep.spec.ts",
+      "loc": 278,
+      "mod": "module:api/infra/retention"
+    },
+    {
+      "id": "file:apps/api/src/infrastructure/retention/retention-config.ts",
+      "kind": "file",
+      "path": "apps/api/src/infrastructure/retention/retention-config.ts",
+      "loc": 46,
+      "mod": "module:api/infra/retention"
+    },
+    {
+      "id": "file:apps/api/src/infrastructure/retention/retention-sweep.ts",
+      "kind": "file",
+      "path": "apps/api/src/infrastructure/retention/retention-sweep.ts",
+      "loc": 213,
+      "mod": "module:api/infra/retention"
+    },
+    {
       "id": "file:apps/api/src/infrastructure/sentry/sentry.module.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/sentry/sentry.module.ts",
@@ -1203,7 +1252,7 @@
       "id": "file:apps/api/src/infrastructure/workers/__tests__/worker-classes.spec.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/workers/__tests__/worker-classes.spec.ts",
-      "loc": 137,
+      "loc": 138,
       "mod": "module:api/infra/workers"
     },
     {
@@ -1238,7 +1287,7 @@
       "id": "file:apps/api/src/infrastructure/workers/index.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/workers/index.ts",
-      "loc": 217,
+      "loc": 233,
       "mod": "module:api/infra/workers"
     },
     {
@@ -1246,6 +1295,13 @@
       "kind": "file",
       "path": "apps/api/src/infrastructure/workers/project-export.worker.ts",
       "loc": 157,
+      "mod": "module:api/infra/workers"
+    },
+    {
+      "id": "file:apps/api/src/infrastructure/workers/retention.worker.ts",
+      "kind": "file",
+      "path": "apps/api/src/infrastructure/workers/retention.worker.ts",
+      "loc": 109,
       "mod": "module:api/infra/workers"
     },
     {
@@ -1273,7 +1329,7 @@
       "id": "file:apps/api/src/infrastructure/workers/worker-classes.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/workers/worker-classes.ts",
-      "loc": 153,
+      "loc": 155,
       "mod": "module:api/infra/workers"
     },
     {
@@ -1350,8 +1406,15 @@
       "id": "file:apps/api/src/main.ts",
       "kind": "file",
       "path": "apps/api/src/main.ts",
-      "loc": 134,
+      "loc": 138,
       "mod": "module:api/app-shell"
+    },
+    {
+      "id": "file:apps/api/src/presentation/__tests__/upload-cap.middleware.spec.ts",
+      "kind": "file",
+      "path": "apps/api/src/presentation/__tests__/upload-cap.middleware.spec.ts",
+      "loc": 94,
+      "mod": "module:api/presentation/__tests__"
     },
     {
       "id": "file:apps/api/src/presentation/clips/clips.controller.ts",
@@ -1392,7 +1455,7 @@
       "id": "file:apps/api/src/presentation/filters/exception.filter.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/filters/exception.filter.ts",
-      "loc": 70,
+      "loc": 77,
       "mod": "module:api/presentation/filters"
     },
     {
@@ -1494,10 +1557,17 @@
       "mod": "module:api/presentation/projects"
     },
     {
+      "id": "file:apps/api/src/presentation/projects/__tests__/source.service.spec.ts",
+      "kind": "file",
+      "path": "apps/api/src/presentation/projects/__tests__/source.service.spec.ts",
+      "loc": 153,
+      "mod": "module:api/presentation/projects"
+    },
+    {
       "id": "file:apps/api/src/presentation/projects/clip.controller.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/projects/clip.controller.ts",
-      "loc": 125,
+      "loc": 124,
       "mod": "module:api/presentation/projects"
     },
     {
@@ -1567,7 +1637,7 @@
       "id": "file:apps/api/src/presentation/projects/source.service.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/projects/source.service.ts",
-      "loc": 127,
+      "loc": 155,
       "mod": "module:api/presentation/projects"
     },
     {
@@ -1604,6 +1674,13 @@
       "path": "apps/api/src/presentation/studio/studio.service.ts",
       "loc": 455,
       "mod": "module:api/presentation/studio"
+    },
+    {
+      "id": "file:apps/api/src/presentation/upload-cap.middleware.ts",
+      "kind": "file",
+      "path": "apps/api/src/presentation/upload-cap.middleware.ts",
+      "loc": 43,
+      "mod": "module:api/presentation/upload-cap.middleware.ts"
     },
     {
       "id": "file:apps/api/src/presentation/v1/__tests__/v1-helpers.spec.ts",
@@ -1973,7 +2050,7 @@
       "id": "file:apps/web/src/app/layout.tsx",
       "kind": "file",
       "path": "apps/web/src/app/layout.tsx",
-      "loc": 127,
+      "loc": 128,
       "mod": "module:web/app"
     },
     {
@@ -2071,14 +2148,14 @@
       "id": "file:apps/web/src/app/projects/[projectId]/page.tsx",
       "kind": "file",
       "path": "apps/web/src/app/projects/[projectId]/page.tsx",
-      "loc": 383,
+      "loc": 386,
       "mod": "module:web/app"
     },
     {
       "id": "file:apps/web/src/app/projects/[projectId]/studio/page.tsx",
       "kind": "file",
       "path": "apps/web/src/app/projects/[projectId]/studio/page.tsx",
-      "loc": 136,
+      "loc": 163,
       "mod": "module:web/app"
     },
     {
@@ -2092,7 +2169,7 @@
       "id": "file:apps/web/src/app/projects/page.tsx",
       "kind": "file",
       "path": "apps/web/src/app/projects/page.tsx",
-      "loc": 202,
+      "loc": 213,
       "mod": "module:web/app"
     },
     {
@@ -2645,7 +2722,7 @@
       "id": "file:apps/web/src/presentation/components/projects/SourceList.tsx",
       "kind": "file",
       "path": "apps/web/src/presentation/components/projects/SourceList.tsx",
-      "loc": 259,
+      "loc": 261,
       "mod": "module:web/presentation"
     },
     {
@@ -2946,7 +3023,7 @@
       "id": "file:packages/shared/src/constants.ts",
       "kind": "file",
       "path": "packages/shared/src/constants.ts",
-      "loc": 186,
+      "loc": 205,
       "mod": "module:shared/core"
     },
     {
@@ -3191,7 +3268,7 @@
       "id": "file:packages/shared/src/enums.ts",
       "kind": "file",
       "path": "packages/shared/src/enums.ts",
-      "loc": 43,
+      "loc": 45,
       "mod": "module:shared/core"
     },
     {
@@ -3247,8 +3324,29 @@
       "id": "file:packages/shared/src/index.ts",
       "kind": "file",
       "path": "packages/shared/src/index.ts",
-      "loc": 18,
+      "loc": 19,
       "mod": "module:shared/core"
+    },
+    {
+      "id": "file:packages/shared/src/media/__tests__/duration.test.ts",
+      "kind": "file",
+      "path": "packages/shared/src/media/__tests__/duration.test.ts",
+      "loc": 48,
+      "mod": "module:shared/media"
+    },
+    {
+      "id": "file:packages/shared/src/media/duration.ts",
+      "kind": "file",
+      "path": "packages/shared/src/media/duration.ts",
+      "loc": 65,
+      "mod": "module:shared/media"
+    },
+    {
+      "id": "file:packages/shared/src/media/index.ts",
+      "kind": "file",
+      "path": "packages/shared/src/media/index.ts",
+      "loc": 2,
+      "mod": "module:shared/media"
     },
     {
       "id": "file:packages/shared/src/organization/__tests__/roles.test.ts",
@@ -3347,6 +3445,10 @@
       "kind": "module"
     },
     {
+      "id": "module:api/infra/retention",
+      "kind": "module"
+    },
+    {
       "id": "module:api/infra/sentry",
       "kind": "module"
     },
@@ -3360,6 +3462,10 @@
     },
     {
       "id": "module:api/infra/youtube",
+      "kind": "module"
+    },
+    {
+      "id": "module:api/presentation/__tests__",
       "kind": "module"
     },
     {
@@ -3403,6 +3509,10 @@
       "kind": "module"
     },
     {
+      "id": "module:api/presentation/upload-cap.middleware.ts",
+      "kind": "module"
+    },
+    {
       "id": "module:api/presentation/v1",
       "kind": "module"
     },
@@ -3428,6 +3538,10 @@
     },
     {
       "id": "module:shared/export",
+      "kind": "module"
+    },
+    {
+      "id": "module:shared/media",
       "kind": "module"
     },
     {
@@ -3492,6 +3606,10 @@
     },
     {
       "id": "queue:render",
+      "kind": "queue"
+    },
+    {
+      "id": "queue:retention",
       "kind": "queue"
     },
     {
@@ -4482,6 +4600,11 @@
       "store": "postgres"
     },
     {
+      "id": "table:postgres.RetentionRecord",
+      "kind": "table",
+      "store": "postgres"
+    },
+    {
       "id": "table:postgres.Session",
       "kind": "table",
       "store": "postgres"
@@ -4550,6 +4673,11 @@
     },
     {
       "from": "file:apps/api/src/application/services/__tests__/export-package.service.spec.ts",
+      "to": "module:api/application",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/application/services/__tests__/media-acquisition.service.spec.ts",
       "to": "module:api/application",
       "type": "belongs-to"
     },
@@ -5084,6 +5212,11 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:apps/api/src/infrastructure/database/repositories/__tests__/prisma-project.repository.spec.ts",
+      "to": "module:api/infra/database",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:apps/api/src/infrastructure/database/repositories/__tests__/tech13-ownership.spec.ts",
       "to": "module:api/infra/database",
       "type": "belongs-to"
@@ -5290,6 +5423,11 @@
     },
     {
       "from": "file:apps/api/src/infrastructure/external/__tests__/prompt-translation.service.spec.ts",
+      "to": "module:api/infra/external",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/external/__tests__/ytdlp-error.spec.ts",
       "to": "module:api/infra/external",
       "type": "belongs-to"
     },
@@ -5524,6 +5662,26 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:apps/api/src/infrastructure/retention/__tests__/retention-config.spec.ts",
+      "to": "module:api/infra/retention",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/retention/__tests__/retention-sweep.spec.ts",
+      "to": "module:api/infra/retention",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/retention/retention-config.ts",
+      "to": "module:api/infra/retention",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/retention/retention-sweep.ts",
+      "to": "module:api/infra/retention",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:apps/api/src/infrastructure/sentry/sentry.module.ts",
       "to": "module:api/infra/sentry",
       "type": "belongs-to"
@@ -5634,6 +5792,21 @@
       "type": "consumes"
     },
     {
+      "from": "file:apps/api/src/infrastructure/workers/retention.worker.ts",
+      "to": "module:api/infra/workers",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/workers/retention.worker.ts",
+      "to": "queue:retention",
+      "type": "consumes"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/workers/retention.worker.ts",
+      "to": "queue:retention",
+      "type": "publishes"
+    },
+    {
       "from": "file:apps/api/src/infrastructure/workers/scene-generation.worker.ts",
       "to": "module:api/infra/workers",
       "type": "belongs-to"
@@ -5721,6 +5894,11 @@
     {
       "from": "file:apps/api/src/main.ts",
       "to": "module:api/app-shell",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/presentation/__tests__/upload-cap.middleware.spec.ts",
+      "to": "module:api/presentation/__tests__",
       "type": "belongs-to"
     },
     {
@@ -5824,6 +6002,11 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:apps/api/src/presentation/projects/__tests__/source.service.spec.ts",
+      "to": "module:api/presentation/projects",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:apps/api/src/presentation/projects/clip.controller.ts",
       "to": "module:api/presentation/projects",
       "type": "belongs-to"
@@ -5912,6 +6095,11 @@
       "from": "file:apps/api/src/presentation/studio/studio.service.ts",
       "to": "table:postgres.Clip",
       "type": "reads-writes"
+    },
+    {
+      "from": "file:apps/api/src/presentation/upload-cap.middleware.ts",
+      "to": "module:api/presentation/upload-cap.middleware.ts",
+      "type": "belongs-to"
     },
     {
       "from": "file:apps/api/src/presentation/v1/__tests__/v1-helpers.spec.ts",
@@ -7114,6 +7302,21 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:packages/shared/src/media/__tests__/duration.test.ts",
+      "to": "module:shared/media",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:packages/shared/src/media/duration.ts",
+      "to": "module:shared/media",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:packages/shared/src/media/index.ts",
+      "to": "module:shared/media",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:packages/shared/src/organization/__tests__/roles.test.ts",
       "to": "module:shared/organization",
       "type": "belongs-to"
@@ -7255,6 +7458,11 @@
     },
     {
       "from": "module:api/app-shell",
+      "to": "module:api/presentation/upload-cap.middleware.ts",
+      "type": "imports"
+    },
+    {
+      "from": "module:api/app-shell",
       "to": "module:api/presentation/v1",
       "type": "imports"
     },
@@ -7376,6 +7584,11 @@
     {
       "from": "module:api/infra/workers",
       "to": "module:api/infra/render",
+      "type": "imports"
+    },
+    {
+      "from": "module:api/infra/workers",
+      "to": "module:api/infra/retention",
       "type": "imports"
     },
     {
@@ -7656,6 +7869,11 @@
     {
       "from": "module:shared/core",
       "to": "module:shared/export",
+      "type": "imports"
+    },
+    {
+      "from": "module:shared/core",
+      "to": "module:shared/media",
       "type": "imports"
     },
     {
