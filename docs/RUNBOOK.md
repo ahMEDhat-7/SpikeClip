@@ -166,8 +166,35 @@ kept on failure (path printed).
 
 ## 5. Deployments
 
-Current path (until C6 adds the CD deploy step): merge to `develop`, pull on
-the VPS, rebuild, migrate, restart:
+**Automated (C6):** every push to `develop`/`main` that passes the CI checks
+runs the `deploy-vps` job in `.github/workflows/cd.yml`. It SSHes to the VPS
+and runs `scripts/deploy-vps.sh`, which executes the procedure below against
+one commit SHA — `git fetch` → checkout SHA → `pnpm install --frozen-lockfile`
+→ shared build → `prisma migrate deploy` → `pnpm build` →
+`systemctl restart spikeclips-api spikeclips-web` → health gate (polls
+`/api/health` until `"status":"ok"`, default 60 s).
+
+- **Secrets to activate it** (job is a green no-op until both required ones
+  exist): `VPS_HOST` and `VPS_SSH_KEY` (OpenSSH/PEM private key, real
+  newlines); optional `VPS_USER` (default `root`), `VPS_PORT` (default 22),
+  `VPS_DEPLOY_DIR` (default `/opt/SpikeClip`), `VPS_ENV_FILE` (env file
+  sourced on the server before `migrate deploy` — must provide
+  `DATABASE_URL`), `VPS_HEALTH_URL` (default
+  `http://127.0.0.1:3001/api/health`). The SSH user must be root or have
+  passwordless `sudo` for `systemctl`.
+- **Automatic rollback:** any failure after the checkout — install, migrate,
+  build, restart, or a health gate that never turns `ok` — resets the repo to
+  the previous SHA, rebuilds and restarts it, and re-gates health. Exit 1 =
+  rolled back cleanly; exit 2 = rollback *also* unhealthy → manual
+  intervention (job fails either way and dumps `systemctl`/`journalctl`
+  output). The DB stays migrated: migrations are additive (expand/contract),
+  so the previous release runs against the new schema.
+- Run it by hand the same way:
+  `DEPLOY_HOST=… DEPLOY_SHA=$(git rev-parse HEAD) scripts/deploy-vps.sh`
+  (the deploy directory must be a pristine checkout — deploys use
+  `checkout --force`).
+
+Manual procedure (fallback, first-time setup, rollback drill):
 
 ```bash
 git pull

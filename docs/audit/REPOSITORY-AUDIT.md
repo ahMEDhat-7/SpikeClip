@@ -266,8 +266,11 @@ schema + per-table row-count diff against the migrated database),
 CI now; no suite gates only on a dev machine anymore.
 
 **CD (`cd.yml`):** `docker-base` → `docker-build` → `docker-connectivity` →
-`docker-push` (GHCR, `latest` on default branch). **No deploy step exists** —
-nothing SSHs or applies migrations to a server. → **C6**.
+`docker-push` (Docker Hub, `latest` on `main`), plus **`deploy-vps` (C6)**:
+SSHes to the VPS and runs `scripts/deploy-vps.sh` (fetch → checkout SHA →
+install → shared build → `prisma migrate deploy` → build → restart →
+`/api/health` gate) with automatic rollback to the previous SHA on any
+failure. Green no-op until the `VPS_*` secrets are configured (RUNBOOK §5).
 
 **Known quirks:** single-file e2e jest runs can hang (full runs are reliable);
 Redis eviction is now `noeviction` in compose (C5) — recreate the container
@@ -282,7 +285,7 @@ Redis eviction is now `noeviction` in compose (C5) — recreate the container
 | S-3  | No retention/purge policy for media, renders or deleted projects (only org-delete project transfer exists, FR-002)                                                          | P0 (§16)          | C3                                                                    |
 | S-4  | ~~CI does not gate on web/e2e/Playwright suites~~ **resolved (C4): web jest in `test`, plus `e2e` + `e2e-ui` jobs on every PR**                                             | P0 (quality gate) | C4                                                                    |
 | S-5  | ~~No runbooks; no `/metrics`; no verified backup/restore~~ \*\*resolved (C5): `docs/RUNBOOK.md`, token-gated `/api/metrics` (RED + queue-depth metrics), `scripts/backup-db | restore-db        | backup-drill.sh`with a CI`backup-drill` job\*\*                       | P0 (criterion 18) | C5  |
-| S-6  | CD has no deploy/migrate/rollback step                                                                                                                                      | P0                | C6                                                                    |
+| S-6  | ~~CD has no deploy/migrate/rollback step~~ \*\*resolved (C6): `deploy-vps` job runs `scripts/deploy-vps.sh` over SSH — install → `prisma migrate deploy` → build → restart → health gate, auto-rollback to the previous SHA (exit 1) and loud manual-intervention failure (exit 2); activates when `VPS_*` secrets are set\*\*                        | P0                | C6                                                                    |
 | S-7  | README claims WebCodecs/WebGPU browser rendering that does not exist                                                                                                        | doc drift         | C1 (this doc) + README fix in C7                                      |
 | S-8  | Performance targets (PRD §12) never benchmarked                                                                                                                             | P0 (§16)          | C7                                                                    |
 | S-9  | depcruise: 143 warnings, 5 module-level cycles (baseline, warn-only)                                                                                                        | debt              | tracked in repo-map/HOTSPOTS                                          |
