@@ -28,6 +28,7 @@ import { SceneGenerationModule } from "../../application/services/scene-generati
 import { ProjectExportModule } from "../../application/services/project-export.module";
 import { AccessModule } from "../../application/services/access.module";
 import { AuditModule } from "../../application/services/audit.module";
+import { BudgetModule } from "../../application/services/budget.module";
 
 @Module({
   imports: [
@@ -40,6 +41,8 @@ import { AuditModule } from "../../application/services/audit.module";
     AccessModule,
     // Provides AuditService (rights-confirmation + project-deletion events).
     AuditModule,
+    // Provides BudgetService — the PRD §16 fail-closed monthly cost cap.
+    BudgetModule,
   ],
   controllers: [
     ProjectController,

@@ -13,8 +13,9 @@
  *   set on the response header `x-trace-id` and returned in the body.
  * - `detail` is sanitized: no stderr, filesystem paths, storage keys or
  *   signed URLs (H-10, I-28).
- * - Closed `code` set (19 values); anything not recognised → `INTERNAL`.
+ * - Closed `code` set (21 values); anything not recognised → `INTERNAL`.
  * - `ThrottlerException` → `RATE_LIMITED` + `Retry-After`.
+ * - `BudgetExceededError` (C3c, PRD §16) → `BUDGET_EXCEEDED` + 402.
  */
 import {
   ArgumentsHost,
@@ -27,6 +28,7 @@ import {
 import { ThrottlerException } from "@nestjs/throttler";
 import { Request, Response } from "express";
 import { randomUUID } from "node:crypto";
+import { BudgetExceededError } from "../../domain/exceptions/budget-exceeded.exception";
 import {
   V1ApiException,
   V1ResourceNotFound,
@@ -59,6 +61,7 @@ interface ProblemBody {
 const TITLES: Record<number, string> = {
   400: "Bad request",
   401: "Unauthorized",
+  402: "Payment required",
   403: "Forbidden",
   404: "Not found",
   409: "Conflict",
@@ -102,6 +105,12 @@ export class V1ProblemDetailsFilter implements ExceptionFilter {
       // existence leak either way).
       status = HttpStatus.NOT_FOUND;
       code = this.codeForStatus(status);
+      detail = sanitizeDetail(exception.message);
+    } else if (exception instanceof BudgetExceededError) {
+      // C3c — PRD §16 monthly cost cap: 402 with the closed code, so a
+      // client can distinguish "over budget" from any other failure.
+      status = HttpStatus.PAYMENT_REQUIRED;
+      code = "BUDGET_EXCEEDED";
       detail = sanitizeDetail(exception.message);
     } else if (exception instanceof ThrottlerException) {
       status = HttpStatus.TOO_MANY_REQUESTS;
@@ -162,7 +171,7 @@ export class V1ProblemDetailsFilter implements ExceptionFilter {
 
   /**
    * Status → code for exceptions not carrying a v1 code (guard failures,
-   * Nest defaults). All 19 codes keep their fixed mapping; status 4xx/5xx
+   * Nest defaults). All 21 codes keep their fixed mapping; status 4xx/5xx
    * that no closed code owns map to the closest stable code so the body
    * always carries a closed-code value.
    */
@@ -172,6 +181,8 @@ export class V1ProblemDetailsFilter implements ExceptionFilter {
         return "INVALID_IDENTIFIER";
       case 401:
         return "INTERNAL";
+      case 402:
+        return "BUDGET_EXCEEDED";
       case 403:
         return "INTERNAL";
       case 404:

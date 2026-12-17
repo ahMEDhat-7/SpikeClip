@@ -545,7 +545,7 @@ A release is not complete until:
 |---|---|---|
 | Email delivery provider | **Resend API** behind an `EmailProvider` port (ARCHITECTURE §9); log-only transport in dev/tests | C2 |
 | Retention/deletion policy | Source media + proxies: purged **30 days** after project deletion; rendered clips: **90 days**; audit events: **1 year** (append-only, never purged early). All windows env-configurable (`RETENTION_*_DAYS`) | C3 |
-| AI/ASR/vision providers + budgets | **OpenAI-compatible transcription adapter** (OpenAI / Deepgram / Groq selected by base URL + key, no code change) and **Mimo LLM** for language tasks; monthly spend capped by `MAX_MONTHLY_COST_USD` enforced fail-closed against B6 usage accounting | C3 |
+| AI/ASR/vision providers + budgets | **OpenAI-compatible transcription adapter** (OpenAI / Deepgram / Groq selected by base URL + key, no code change) and **Mimo LLM** for language tasks; monthly spend capped by `MAX_MONTHLY_COST_USD` enforced fail-closed against B6 usage accounting (**enforced — C3c**: 402 `BUDGET_EXCEEDED` at every spend-initiating enqueue point) | C3 (cap: C3c) |
 | Maximum source size/duration | **3 hours** max source duration, **2 GiB** max upload, enforced server-side on every acquisition and upload path with actionable errors | C3 |
 
 **Resolved by implementation** (verified against code, `docs/audit/REPOSITORY-AUDIT.md`):

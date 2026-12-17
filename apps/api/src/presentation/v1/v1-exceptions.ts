@@ -2,10 +2,11 @@
  * M1-10 — v1 API closed error taxonomy (EDIT-DOCUMENT.md §14.1).
  *
  * Every v1 error is a `V1ApiException` carrying a `code` from the CLOSED
- * 19-value M1 set. The `V1ProblemDetailsFilter` is the ONLY place these
- * are serialized (C-17): `application/problem+json`, `traceId` set on the
- * response header and returned in the body, `detail` sanitized (no
- * stderr, paths, storage keys or signed URLs — H-10, I-28).
+ * 21-value set (19 M1 codes + `TRANSCRIPT_UNAVAILABLE` + `BUDGET_EXCEEDED`).
+ * The `V1ProblemDetailsFilter` is the ONLY place these are serialized
+ * (C-17): `application/problem+json`, `traceId` set on the response header
+ * and returned in the body, `detail` sanitized (no stderr, paths, storage
+ * keys or signed URLs — H-10, I-28).
  */
 export type V1ProblemCode =
   | "REVISION_CONFLICT"
@@ -27,6 +28,8 @@ export type V1ProblemCode =
   | "DOWNLOAD_URL_EXPIRED"
   | "PAYLOAD_TOO_LARGE"
   | "INVALID_COMMAND_BATCH"
+  /// C3c — PRD §16 monthly cost cap reached (HTTP 402).
+  | "BUDGET_EXCEEDED"
   | "INTERNAL";
 
 /** Status mapping for every closed code (M1-10 spec). */
@@ -51,6 +54,7 @@ export const V1_CODE_STATUS: Record<V1ProblemCode, number> = {
   DOWNLOAD_URL_EXPIRED: 410,
   PAYLOAD_TOO_LARGE: 413,
   INVALID_COMMAND_BATCH: 422,
+  BUDGET_EXCEEDED: 402,
   INTERNAL: 500,
 };
 

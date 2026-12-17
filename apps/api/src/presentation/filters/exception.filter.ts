@@ -10,6 +10,7 @@ import { ThrottlerException } from "@nestjs/throttler";
 import { Request, Response } from "express";
 import { JobNotFoundException } from "../../domain/exceptions/job-not-found.exception";
 import { InvalidUrlException } from "../../domain/exceptions/invalid-url.exception";
+import { BudgetExceededError } from "../../domain/exceptions/budget-exceeded.exception";
 
 const isProduction = process.env.NODE_ENV === "production";
 
@@ -54,6 +55,11 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       message = exception.message;
     } else if (exception instanceof InvalidUrlException) {
       status = HttpStatus.BAD_REQUEST;
+      message = exception.message;
+    } else if (exception instanceof BudgetExceededError) {
+      // C3c — PRD §16 monthly cost cap: 402 with a deliberately user-safe
+      // message (no env names or internals) in every environment.
+      status = HttpStatus.PAYMENT_REQUIRED;
       message = exception.message;
     } else if (!isProduction && exception instanceof Error) {
       message = exception.message;

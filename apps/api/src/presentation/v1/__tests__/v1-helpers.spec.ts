@@ -10,6 +10,7 @@ import {
 import { v1BodyCapMiddleware, V1_MAX_BODY_BYTES } from "../v1-body-cap.middleware";
 import { V1ProblemDetailsFilter } from "../v1-problem-details.filter";
 import { V1ApiException, V1_CODE_STATUS, type V1ProblemCode } from "../v1-exceptions";
+import { BudgetExceededError } from "../../../domain/exceptions/budget-exceeded.exception";
 
 describe("v1 filename encoder (TECH-11)", () => {
   it("rejects CRLF, NUL, quote and control chars", () => {
@@ -165,12 +166,32 @@ describe("v1 problem-details filter (C-17)", () => {
 
   it("keeps every closed code to its fixed status", () => {
     const codes = Object.keys(V1_CODE_STATUS) as V1ProblemCode[];
-    expect(codes).toHaveLength(20);
+    expect(codes).toHaveLength(21);
     for (const code of codes) {
       const h = host();
       filter.catch(new V1ApiException(code, "detail"), h.host);
       expect((h.res as { statusCode: number }).statusCode).toBe(V1_CODE_STATUS[code]);
       expect((h.res.body as { code: string }).code).toBe(code);
     }
+  });
+
+  it("maps BudgetExceededError to 402 with the closed BUDGET_EXCEEDED code (C3c)", () => {
+    const h = host();
+    filter.catch(new BudgetExceededError("over-budget"), h.host);
+
+    expect((h.res as { statusCode: number }).statusCode).toBe(402);
+    const body = h.res.body as { code: string; title: string; detail: string };
+    expect(body.code).toBe("BUDGET_EXCEEDED");
+    expect(body.title).toBe("Payment required");
+    expect(body.detail).toBe(new BudgetExceededError("over-budget").message);
+    // The cap is an operator setting: never echoed back to a client.
+    expect(body.detail).not.toContain("MAX_MONTHLY_COST_USD");
+  });
+
+  it("maps a bare 402 HttpException onto the closed budget code", () => {
+    const h = host();
+    filter.catch(new HttpException("Payment required", 402), h.host);
+    expect((h.res as { statusCode: number }).statusCode).toBe(402);
+    expect((h.res.body as { code: string }).code).toBe("BUDGET_EXCEEDED");
   });
 });

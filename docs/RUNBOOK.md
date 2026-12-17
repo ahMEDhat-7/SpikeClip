@@ -274,6 +274,27 @@ docker compose exec redis redis-cli CONFIG GET maxmemory-policy
   with the provider error (zod-validated at the boundary — malformed provider
   output is rejected, not trusted).
 
+### Budget exhausted — HTTP 402 `BUDGET_EXCEEDED` (C3c)
+
+- **Symptom:** transcription requests, scene generation and render creation
+  return `402` (`code: BUDGET_EXCEEDED` on `/api/v1/**`, `message` on legacy
+  routes). No job is enqueued; nothing is broken.
+- **Cause:** month-to-date estimated spend (FR-019 cost table) has reached
+  `MAX_MONTHLY_COST_USD`, OR the value is invalid, OR the usage ledger could
+  not be read — all three deny by design (fail-closed), never "unlimited".
+- **Fix:** raise `MAX_MONTHLY_COST_USD` and restart the API, or wait for the
+  reset (1st of each UTC month), or check `USAGE_COST_TABLE_JSON` if the
+  estimate itself looks wrong. A `misconfigured` denial means the env value
+  is not a finite non-negative dollar amount — correct it and restart.
+- **Verify:** restart the API, re-issue the request, and confirm it returns
+  200/201/202 again; the API log line
+  `Monthly budget reached: <used>/<cap> micros` states the exact numbers
+  that caused the denial.
+- **Rates** live in `packages/shared/src/usage/cost-estimate.ts`
+  (versioned, overridable via `USAGE_COST_TABLE_JSON`); the cap compares
+  against the same table the usage report shows, so
+  `GET /api/projects/:id/usage` and the cap can never disagree.
+
 ---
 
 ## 7. Secret rotation
