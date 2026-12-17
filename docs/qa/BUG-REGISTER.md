@@ -17,37 +17,37 @@
 
 ## Findings
 
-### QA-001 — CI does not run for the requested feature branch
+### QA-001 — CI did not run for the requested feature branch
 
-- **State:** Reproduced by workflow configuration inspection
+- **State:** Fix committed to audit branch; workflow execution pending
 - **Severity:** P1 (verification gap)
 - **Area:** `.github/workflows/ci.yml`
 - **Evidence:** Push trigger lists only `main` and `develop`; pull-request trigger targets only `main` and `develop`. No workflow run was returned for `feat/tier-c-production-readiness` at audit start.
 - **Impact:** Commits on this feature branch can change without the repository's CI workflow executing. A PR targeting another base branch also does not match the current PR trigger.
 - **Expected:** CI should run on all supported development branches and pull requests targeting supported release branches.
-- **Proposed remediation:** Add an explicit supported-branch pattern or use a carefully scoped branch filter; ensure pull requests to the actual integration base are included. Validate workflow permissions and concurrency.
+- **Remediation committed:** Push triggers now include `feat/**` and `qa/**`; pull-request trigger targets all branches. Commit: `df2b2a2a9e892cc548aa9ad0193c778631dae684`.
 - **Verification:** Push a harmless QA commit to the audit branch and confirm a run starts; inspect every job result.
 
-### QA-002 — Web Jest suite is not explicitly run in the CI test job
+### QA-002 — Web Jest suite was not explicitly run in the CI test job
 
-- **State:** Reproduced by workflow inspection
+- **State:** Fix committed to audit branch; workflow execution pending
 - **Severity:** P1 (test coverage gap)
 - **Area:** `.github/workflows/ci.yml`, `apps/web/package.json`
 - **Evidence:** CI test job invokes shared and API Jest commands. It does not invoke `pnpm --filter @spikeclip/web test` or root `pnpm test`. The web workspace defines a Jest test script and contains frontend tests.
 - **Impact:** Frontend unit/integration regressions may not be caught by CI even though the web workspace is type-checked/built elsewhere.
 - **Expected:** Web Jest tests run in CI with retained failure output and an appropriate coverage policy.
-- **Proposed remediation:** Add a web test step or a dedicated frontend test job; avoid accidentally duplicating all API/shared tests if using root `pnpm test`.
+- **Remediation committed:** Added an explicit web Jest coverage step to the CI unit-test job. Commit: `df2b2a2a9e892cc548aa9ad0193c778631dae684`.
 - **Verification:** Confirm CI reports the web suite and fails on a deliberately failing isolated test in a temporary test branch.
 
-### QA-003 — Dependency audit is non-blocking even for high-severity findings
+### QA-003 — Dependency audit was non-blocking even for high-severity findings
 
-- **State:** Reproduced by workflow inspection
+- **State:** Fix committed to audit branch; workflow execution pending
 - **Severity:** P1 (security gate gap)
 - **Area:** `.github/workflows/ci.yml`
 - **Evidence:** Security job executes `pnpm audit --audit-level=high || true`.
 - **Impact:** The command's non-zero exit is ignored; known high/critical dependency vulnerabilities cannot fail the workflow.
 - **Expected:** High/critical findings fail the security gate, with documented exceptions and expiry dates.
-- **Proposed remediation:** Remove unconditional `|| true`; if temporary exceptions are required, use an explicit reviewed allowlist with owner, reason and expiry.
+- **Remediation committed:** Removed unconditional `|| true`; high-severity audit findings now return a failing CI exit code. Commit: `df2b2a2a9e892cc548aa9ad0193c778631dae684`.
 - **Verification:** Use a controlled vulnerable fixture or mock command result to confirm the job fails as intended.
 
 ### QA-004 — Architecture/dependency gate is warning-only
