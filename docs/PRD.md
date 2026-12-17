@@ -478,7 +478,9 @@ A release is not complete until:
 15. Pipeline can recover from a failed worker without repeating successful stages.
 16. Tenant/resource access tests prevent cross-user and cross-organization access.
 17. Arabic and English caption rendering tests pass.
-18. Documentation, telemetry and operational runbooks are delivered.
+18. Documentation, telemetry and operational runbooks are delivered
+    (C5: `docs/RUNBOOK.md`, token-gated `/api/metrics` Prometheus endpoint,
+    and a backup→restore→verify drill proven locally and in CI).
 19. Organization membership is enforced server-side: cross-tenant access
     returns 404, the role matrix is applied to invitations, role changes,
     member removal and organization deletion, the last owner is protected,

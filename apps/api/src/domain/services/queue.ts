@@ -78,4 +78,14 @@ export interface QueueService {
     export: { waiting: number; active: number; completed: number; failed: number };
     source: { waiting: number; active: number; completed: number; failed: number };
   }>;
+  /**
+   * C5 (audit S-5): job counts for EVERY queue this process constructs,
+   * keyed by queue name — the /api/metrics scrape exports these as
+   * `spikeclip_queue_jobs` depth gauges. Unlike `getJobCounts()` (the
+   * health-check subset), this covers all API-side queues so render/
+   * packaging/retention backlogs are visible to Prometheus.
+   */
+  getAllJobCounts(): Promise<
+    Record<string, { waiting: number; active: number; completed: number; failed: number }>
+  >;
 }

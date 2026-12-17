@@ -15,10 +15,10 @@ migration impact.
 
 pnpm workspace (`pnpm-workspace.yaml`): `apps/*`, `packages/*`.
 
-| Package | Path | Role |
-|---|---|---|
-| `@spikeclip/api` | `apps/api` | NestJS 11 backend, Prisma 6 + PostgreSQL 18, BullMQ/Redis 8, MinIO, workers |
-| `@spikeclip/web` | `apps/web` | Next.js 16 (App Router) + React 19 frontend |
+| Package             | Path              | Role                                                                                                                   |
+| ------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `@spikeclip/api`    | `apps/api`        | NestJS 11 backend, Prisma 6 + PostgreSQL 18, BullMQ/Redis 8, MinIO, workers                                            |
+| `@spikeclip/web`    | `apps/web`        | Next.js 16 (App Router) + React 19 frontend                                                                            |
 | `@spikeclip/shared` | `packages/shared` | Domain constants, algorithm (spike merge), edit-document model, captions generator, studio/timeline types, usage types |
 
 Root scripts (real, verified in `package.json`): `dev`, `build`, `lint`, `test`,
@@ -84,12 +84,12 @@ Infrastructure:
 
 Workers / queues by workload class (B8, `worker-classes.ts`):
 
-| Class | Queues | Workers |
-|---|---|---|
+| Class     | Queues                                        | Workers                                |
+| --------- | --------------------------------------------- | -------------------------------------- |
 | `network` | `source`, `analysis`, `content-understanding` | source, heatmap, content-understanding |
-| `compute` | `export`, `scene-generation` | clip, scene-generation |
-| `render` | `render` | render (concurrency 1) |
-| `package` | `export-package`, `project-export` | export-package, project-export |
+| `compute` | `export`, `scene-generation`                  | clip, scene-generation                 |
+| `render`  | `render`                                      | render (concurrency 1)                 |
+| `package` | `export-package`, `project-export`            | export-package, project-export         |
 
 `WORKER_CLASSES` env selects classes per process; unknown token fails startup.
 
@@ -109,6 +109,7 @@ init → oauth+scene → pattern_preset → edit_document_tables → rights_conf
 ```
 
 Key constraints relied on by Tier B/C:
+
 - `EditRevision @@unique([clipId, revision])` — per-clip version history
 - `Project.organizationId` — personal **or** org, never both
 - `ContentMap.projectSourceId` + `segments Json` (not `sourceId`/`transcript`)
@@ -132,7 +133,7 @@ they must be added additively (expand-only).
   partially delivered: password reset and email verification cannot actually
   be sent. → **Tier C C2**.
 - Organization authorization: `ProjectAccessService.resolve/requireView/
-  requireCapability` — personal project = creator only; org project = membership
+requireCapability` — personal project = creator only; org project = membership
   role (owner/admin/editor/viewer), 404 for non-members, 403 for capability
   failures. Consumed by v1 (B7) and project-scoped services (B5/B6).
 - Google OAuth token vault encrypts tokens (`TOKEN_ENCRYPTION_KEY`,
@@ -245,20 +246,21 @@ production env (C5/C6).
 
 ## 12. Test coverage, CI and deployment topology
 
-| Suite | Scope | Count (at `454a3f0`) |
-|---|---|---|
-| `@spikeclip/shared` | algorithm, edit-document, captions, usage | 24 suites / 357 pass (360 incl. 3 skip) |
-| `@spikeclip/api` unit | services, repos, workers, v1, auth | 40 suites / 381 pass |
-| `@spikeclip/web` (jest) | hooks, components, routes, editor | 27 suites / 160 pass |
-| API e2e (`test:e2e`) | full HTTP surface incl. v1, orgs, export | 12 suites / 116 pass |
-| Playwright (`test:ui`, `apps/web/e2e/`) | browser auth/projects/smoke | CI-gated since C4 (`e2e-ui` job) |
+| Suite                                   | Scope                                     | Count (at `454a3f0`)                    |
+| --------------------------------------- | ----------------------------------------- | --------------------------------------- |
+| `@spikeclip/shared`                     | algorithm, edit-document, captions, usage | 24 suites / 357 pass (360 incl. 3 skip) |
+| `@spikeclip/api` unit                   | services, repos, workers, v1, auth        | 40 suites / 381 pass                    |
+| `@spikeclip/web` (jest)                 | hooks, components, routes, editor         | 27 suites / 160 pass                    |
+| API e2e (`test:e2e`)                    | full HTTP surface incl. v1, orgs, export  | 12 suites / 116 pass                    |
+| Playwright (`test:ui`, `apps/web/e2e/`) | browser auth/projects/smoke               | CI-gated since C4 (`e2e-ui` job)        |
 
 **CI (`ci.yml`):** `lint`, `prisma-validate`, `test` (shared + API + web with
 coverage; Postgres + Redis service containers; FFmpeg installed; both DBs
 migrated), `e2e` (API integration suites against service containers with
 ephemeral secrets), `e2e-ui` (Playwright against dev servers started by
-`webServer`; traces uploaded on failure), `repo-map-check` (warn-only),
-`security-audit`, `build`.
+`webServer`; traces uploaded on failure), `backup-drill` (pg_dump → restore →
+schema + per-table row-count diff against the migrated database),
+`repo-map-check` (warn-only), `security-audit`, `build`.
 
 **CI gaps:** closed by **C4** — web jest, API e2e and Playwright all run in
 CI now; no suite gates only on a dev machine anymore.
@@ -268,23 +270,24 @@ CI now; no suite gates only on a dev machine anymore.
 nothing SSHs or applies migrations to a server. → **C6**.
 
 **Known quirks:** single-file e2e jest runs can hang (full runs are reliable);
-Redis `allkeys-lru` eviction warning in e2e logs (ops config, C5).
+Redis eviction is now `noeviction` in compose (C5) — recreate the container
+(`docker compose up -d redis`) to clear the old `allkeys-lru` warning.
 
 ## 13. Technical debt and security findings
 
-| # | Finding | Severity | Disposition |
-|---|---|---|---|
-| S-1 | No email transport: verification/reset/invites cannot be delivered; `requireEmailVerification: false` | **P0 (FR-001)** | C2 |
-| S-2 | No source duration/size cap on the acquisition path (studio upload has `UPLOAD_MAX_SIZE_BYTES`, source path does not) | P0 (PRD §10/§16) | C3 |
-| S-3 | No retention/purge policy for media, renders or deleted projects (only org-delete project transfer exists, FR-002) | P0 (§16) | C3 |
-| S-4 | CI does not gate on web/e2e/Playwright suites | P0 (quality gate) | C4 |
-| S-5 | No runbooks; no `/metrics`; no verified backup/restore | P0 (criterion 18) | C5 |
-| S-6 | CD has no deploy/migrate/rollback step | P0 | C6 |
-| S-7 | README claims WebCodecs/WebGPU browser rendering that does not exist | doc drift | C1 (this doc) + README fix in C7 |
-| S-8 | Performance targets (PRD §12) never benchmarked | P0 (§16) | C7 |
-| S-9 | depcruise: 143 warnings, 5 module-level cycles (baseline, warn-only) | debt | tracked in repo-map/HOTSPOTS |
-| S-10 | Legacy `StudioAction` duplicate of `timeline` (already `@deprecated`) | debt | refactor later |
-| S-11 | Single-file e2e jest hang; Redis eviction policy warning | minor | documented; ops config in C5 |
+| #    | Finding                                                                                                                                                                     | Severity          | Disposition                                                           |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | --------------------------------------------------------------------- | ----------------- | --- |
+| S-1  | No email transport: verification/reset/invites cannot be delivered; `requireEmailVerification: false`                                                                       | **P0 (FR-001)**   | C2                                                                    |
+| S-2  | No source duration/size cap on the acquisition path (studio upload has `UPLOAD_MAX_SIZE_BYTES`, source path does not)                                                       | P0 (PRD §10/§16)  | C3                                                                    |
+| S-3  | No retention/purge policy for media, renders or deleted projects (only org-delete project transfer exists, FR-002)                                                          | P0 (§16)          | C3                                                                    |
+| S-4  | ~~CI does not gate on web/e2e/Playwright suites~~ **resolved (C4): web jest in `test`, plus `e2e` + `e2e-ui` jobs on every PR**                                             | P0 (quality gate) | C4                                                                    |
+| S-5  | ~~No runbooks; no `/metrics`; no verified backup/restore~~ \*\*resolved (C5): `docs/RUNBOOK.md`, token-gated `/api/metrics` (RED + queue-depth metrics), `scripts/backup-db | restore-db        | backup-drill.sh`with a CI`backup-drill` job\*\*                       | P0 (criterion 18) | C5  |
+| S-6  | CD has no deploy/migrate/rollback step                                                                                                                                      | P0                | C6                                                                    |
+| S-7  | README claims WebCodecs/WebGPU browser rendering that does not exist                                                                                                        | doc drift         | C1 (this doc) + README fix in C7                                      |
+| S-8  | Performance targets (PRD §12) never benchmarked                                                                                                                             | P0 (§16)          | C7                                                                    |
+| S-9  | depcruise: 143 warnings, 5 module-level cycles (baseline, warn-only)                                                                                                        | debt              | tracked in repo-map/HOTSPOTS                                          |
+| S-10 | Legacy `StudioAction` duplicate of `timeline` (already `@deprecated`)                                                                                                       | debt              | refactor later                                                        |
+| S-11 | Single-file e2e jest hang; Redis eviction policy warning                                                                                                                    | minor             | documented; eviction fixed in compose (`noeviction`, C5) + RUNBOOK §6 |
 
 **Security posture (verified working):** Better Auth sessions; server-side
 authorization on every resource op (404/403 matrix + cross-tenant e2e tests in
@@ -296,27 +299,27 @@ secrets from env (`.env` gitignored, never committed); append-only audit trail
 
 ## 14. Preserve / extend / refactor / replace decisions
 
-| Subsystem | Decision | Notes |
-|---|---|---|
-| Spike-merge algorithm + heatmap discovery | **Preserve** | §6; benchmark before any replacement |
-| Multi-signal discovery (B3) | **Preserve** | semantic/audio/visual/heatmap provenance |
-| Edit-document model + `EditRevision` (B7) | **Preserve** | immutable, versioned, zod-validated |
-| Native editor UI | **Extend** | timeline, undo/redo, autosave are documented gaps (P1) |
-| FFmpeg render path + `FilterGraphBuilder` | **Preserve** | primary renderer; browser path deferred |
-| Acquisition via `YtdlpService` | **Extend** | add duration/size caps + policy errors (C3) |
-| Better Auth | **Extend** | add email transport (C2); keep Google conditional |
-| `ProjectAccessService` | **Preserve** | single authorization decision point |
-| MinIO storage + HMAC signers | **Preserve** | verify prod TTL/secrets (C5/C6) |
-| Queue/retry/idempotency + worker classes | **Preserve** | B8 isolation is production-ready |
-| Legacy `StudioAction`/`Job.studioEdits` | **Refactor** | translation layer already in place → `timeline` |
-| Legacy `Clip` vs `GeneratedClip` | **Strangler** | migrate callers gradually; no big-bang rewrite |
-| README WebCodecs claim | **Replace (docs)** | state the FFmpeg reality; browser render = P2 |
-| CI/CD | **Extend** | e2e + Playwright gates (C4), deploy step (C6) |
-| Retention/purge | **New** | scheduled worker, env-configurable (C3) |
-| Email delivery | **New** | `EmailProvider` port + Resend adapter (C2) |
+| Subsystem                                 | Decision           | Notes                                                  |
+| ----------------------------------------- | ------------------ | ------------------------------------------------------ |
+| Spike-merge algorithm + heatmap discovery | **Preserve**       | §6; benchmark before any replacement                   |
+| Multi-signal discovery (B3)               | **Preserve**       | semantic/audio/visual/heatmap provenance               |
+| Edit-document model + `EditRevision` (B7) | **Preserve**       | immutable, versioned, zod-validated                    |
+| Native editor UI                          | **Extend**         | timeline, undo/redo, autosave are documented gaps (P1) |
+| FFmpeg render path + `FilterGraphBuilder` | **Preserve**       | primary renderer; browser path deferred                |
+| Acquisition via `YtdlpService`            | **Extend**         | add duration/size caps + policy errors (C3)            |
+| Better Auth                               | **Extend**         | add email transport (C2); keep Google conditional      |
+| `ProjectAccessService`                    | **Preserve**       | single authorization decision point                    |
+| MinIO storage + HMAC signers              | **Preserve**       | verify prod TTL/secrets (C5/C6)                        |
+| Queue/retry/idempotency + worker classes  | **Preserve**       | B8 isolation is production-ready                       |
+| Legacy `StudioAction`/`Job.studioEdits`   | **Refactor**       | translation layer already in place → `timeline`        |
+| Legacy `Clip` vs `GeneratedClip`          | **Strangler**      | migrate callers gradually; no big-bang rewrite         |
+| README WebCodecs claim                    | **Replace (docs)** | state the FFmpeg reality; browser render = P2          |
+| CI/CD                                     | **Extend**         | e2e + Playwright gates (C4), deploy step (C6)          |
+| Retention/purge                           | **New**            | scheduled worker, env-configurable (C3)                |
+| Email delivery                            | **New**            | `EmailProvider` port + Resend adapter (C2)             |
 
 ---
 
-*Produced by the Tier C audit pass. Any implementation task that touches a
+_Produced by the Tier C audit pass. Any implementation task that touches a
 subsystem above must cite its decision row; changes to this table require a
-follow-up audit note.*
+follow-up audit note._

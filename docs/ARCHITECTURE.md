@@ -172,6 +172,9 @@ Suggested resource groups:
 - `/api/v1/renders`
 - `/api/v1/exports`
 - `/api/v1/brand-kits`
+- `/api/metrics` (Prometheus exposition — C5; bearer `METRICS_TOKEN`
+  required when configured and fail-closed 403 in production, see
+  `docs/RUNBOOK.md` §3)
 
 ## 8. Realtime progress
 

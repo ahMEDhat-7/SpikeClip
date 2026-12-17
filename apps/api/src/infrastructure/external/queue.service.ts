@@ -173,6 +173,45 @@ export class BullMQQueueService implements QueueService, OnModuleDestroy {
     };
   }
 
+  /**
+   * C5: every queue this service constructs, for the /api/metrics scrape.
+   * Fails soft per queue — a Redis blip on one queue must not take the whole
+   * metrics endpoint down (the scrape keeps the last gauge value instead).
+   */
+  async getAllJobCounts(): Promise<
+    Record<string, { waiting: number; active: number; completed: number; failed: number }>
+  > {
+    const queues: Record<string, Queue> = {
+      [QueueName.ANALYSIS]: this.analysisQueue,
+      [QueueName.EXPORT]: this.exportQueue,
+      [QueueName.SOURCE]: this.sourceQueue,
+      [QueueName.SCENE_GENERATION]: this.sceneGenerationQueue,
+      [QueueName.PROJECT_EXPORT]: this.projectExportQueue,
+      [QueueName.CONTENT_UNDERSTANDING]: this.contentUnderstandingQueue,
+      [QueueName.EXPORT_PACKAGE]: this.exportPackageQueue,
+    };
+    const results = await Promise.allSettled(
+      Object.entries(queues).map(async ([name, queue]) => {
+        const counts = (await queue.getJobCounts(
+          "waiting",
+          "active",
+          "completed",
+          "failed"
+        )) as { waiting: number; active: number; completed: number; failed: number };
+        return [name, counts] as const;
+      })
+    );
+    const out: Record<string, { waiting: number; active: number; completed: number; failed: number }> = {};
+    for (const result of results) {
+      if (result.status === "fulfilled") {
+        out[result.value[0]] = result.value[1];
+      } else {
+        this.logger.warn(`getAllJobCounts: skipping queue after error: ${result.reason}`);
+      }
+    }
+    return out;
+  }
+
   async onModuleDestroy() {
     try {
       await this.analysisQueue.close();

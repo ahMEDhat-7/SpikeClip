@@ -20,6 +20,7 @@ import { OrganizationsModule } from "./presentation/organizations/organizations.
 import { EmailModule } from "./infrastructure/email/email.module";
 import { ExportsModule } from "./presentation/exports/exports.module";
 import { V1Module } from "./presentation/v1/v1.module";
+import { MetricsModule } from "./metrics/metrics.module";
 import { BetterAuthGuard } from "./infrastructure/auth/better-auth.guard";
 import { RolesGuard } from "./infrastructure/auth/roles.guard";
 import { ThrottlerGuard } from "@nestjs/throttler";
@@ -43,6 +44,7 @@ import { ThrottlerGuard } from "@nestjs/throttler";
     EmailModule,
     ExportsModule,
     V1Module,
+    MetricsModule,
     RedisModule,
     SentryModule.forRoot({
       dsn: process.env.SENTRY_DSN || "",

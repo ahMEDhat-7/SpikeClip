@@ -307,6 +307,54 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  # C5 (audit S-5): backup/restore is VERIFIED, not just documented.
+  # Scripts/backup-drill.sh dumps the migrated database, restores it into a
+  # throwaway *_restore_drill database, and diffs public table lists plus
+  # per-table row counts — a red job means backups cannot be trusted.
+  backup-drill:
+    name: Backup & Restore Drill
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: spikeclips
+          POSTGRES_PASSWORD: spikeclips_dev
+          POSTGRES_DB: spikeclips
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U spikeclips"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://spikeclips:spikeclips_dev@localhost:5432/spikeclips
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          submodules: recursive
+      - uses: pnpm/action-setup@v6.1.0
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The drill must round-trip a REAL schema, not an empty database.
+      - name: Migrate database
+        run: pnpm --filter @spikeclip/api exec prisma migrate deploy
+      # The scripts prefer docker-exec (container pg_dump matches the server
+      # major version); CI's service container has no fixed name, so resolve
+      # its ID and pass it as PG_CONTAINER.
+      - name: Resolve Postgres container
+        run: echo "PG_CONTAINER=$(docker ps -q --filter ancestor=postgres:18-alpine | head -1)" >> "$GITHUB_ENV"
+      - name: Run backup → restore → verify drill
+        run: bash scripts/backup-drill.sh
+
   # WARN-ONLY architecture gate: dependency-cruiser rules (circular imports,
   # domain purity, layering) + repo-map regeneration check.
   # continue-on-error so current known violations surface as a failing badge
