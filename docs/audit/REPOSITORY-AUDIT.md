@@ -251,14 +251,17 @@ production env (C5/C6).
 | `@spikeclip/api` unit | services, repos, workers, v1, auth | 40 suites / 381 pass |
 | `@spikeclip/web` (jest) | hooks, components, routes, editor | 27 suites / 160 pass |
 | API e2e (`test:e2e`) | full HTTP surface incl. v1, orgs, export | 12 suites / 116 pass |
-| Playwright (`test:ui`, `apps/web/e2e/`) | browser auth/projects/smoke | local-only today |
+| Playwright (`test:ui`, `apps/web/e2e/`) | browser auth/projects/smoke | CI-gated since C4 (`e2e-ui` job) |
 
-**CI (`ci.yml`):** `lint`, `prisma-validate`, `test` (shared + API with
+**CI (`ci.yml`):** `lint`, `prisma-validate`, `test` (shared + API + web with
 coverage; Postgres + Redis service containers; FFmpeg installed; both DBs
-migrated), `repo-map-check` (warn-only), `security-audit`, `build`.
+migrated), `e2e` (API integration suites against service containers with
+ephemeral secrets), `e2e-ui` (Playwright against dev servers started by
+`webServer`; traces uploaded on failure), `repo-map-check` (warn-only),
+`security-audit`, `build`.
 
-**CI gaps (confirmed):** web jest tests, API e2e, and Playwright do **not** run
-in CI — they only gate locally. → **C4**.
+**CI gaps:** closed by **C4** — web jest, API e2e and Playwright all run in
+CI now; no suite gates only on a dev machine anymore.
 
 **CD (`cd.yml`):** `docker-base` → `docker-build` → `docker-connectivity` →
 `docker-push` (GHCR, `latest` on default branch). **No deploy step exists** —
