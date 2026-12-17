@@ -60,3 +60,24 @@ For each subsequent run, append:
 - Evidence/artifact links (redacted).
 - Fix commits and regression results.
 - Remaining blockers and next action.
+
+
+## Run 001 — CI gate improvements committed
+
+- **Date:** 2026-12-17
+- **Branch:** `qa/tier-c-full-audit`
+- **Commit:** `df2b2a2a9e892cc548aa9ad0193c778631dae684`
+- **File changed:** `.github/workflows/ci.yml`
+
+### Changes
+- Push CI now includes `feat/**` and `qa/**` branches.
+- Pull-request CI now targets all base branches.
+- Web Jest tests are explicitly included in the CI test job.
+- High-severity dependency audit is now blocking; removed unconditional `|| true`.
+
+### Verification status
+- Workflow source updated and committed.
+- No Actions run or check-run evidence was available immediately after the API commit.
+- The changes are therefore **committed but not yet execution-verified**.
+- Architecture dependency checks remain intentionally warning-only because the workflow documents known baseline violations; this remains QA-004.
+
