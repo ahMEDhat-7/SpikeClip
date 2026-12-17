@@ -10,7 +10,7 @@
 
 | Category | Count |
 |---|---:|
-| Verified CI / QA coverage gaps | 5 |
+| Verified CI / QA coverage gaps | 6 |
 | Verified branch integration risk | 1 |
 | Runtime defects reproduced in this audit | 0 |
 | Runtime defects pending execution | Not yet assessed |
@@ -41,14 +41,25 @@
 
 ### QA-003 — Dependency audit was non-blocking even for high-severity findings
 
-- **State:** Fix committed to audit branch; workflow execution pending
+- **State:** CI fix verified; security gate now correctly fails on current dependency findings
 - **Severity:** P1 (security gate gap)
 - **Area:** `.github/workflows/ci.yml`
 - **Evidence:** Security job executes `pnpm audit --audit-level=high || true`.
 - **Impact:** The command's non-zero exit is ignored; known high/critical dependency vulnerabilities cannot fail the workflow.
 - **Expected:** High/critical findings fail the security gate, with documented exceptions and expiry dates.
 - **Remediation committed:** Removed unconditional `|| true`; high-severity audit findings now return a failing CI exit code. Commit: `df2b2a2a9e892cc548aa9ad0193c778631dae684`.
-- **Verification:** Use a controlled vulnerable fixture or mock command result to confirm the job fails as intended.
+- **Verification:** Verified on both push run #140 and PR run #141: `pnpm audit --audit-level=high` exits 1 and blocks the workflow. The audit reported 108 vulnerabilities (7 low, 56 moderate, 34 high, 11 critical).
+
+### QA-008 — Dependency tree contains 45 high/critical vulnerability findings
+
+- **State:** Confirmed by GitHub Actions security audit; remediation not yet started
+- **Severity:** P0 (security release blocker until triaged)
+- **Area:** Root lockfile and transitive dependencies across API/web workspaces
+- **Evidence:** CI run #140 (push) and #141 (pull request), security audit job, on 2026-12-17. `pnpm audit --audit-level=high` exited 1 and reported 108 total findings: 11 critical, 34 high, 56 moderate and 7 low. The advisory output includes critical findings affecting dependency chains containing Next.js, Sentry, Handlebars and other packages; high findings include `effect`, `ws` and `cross-spawn`. Some findings are transitive and appear through multiple dependency paths, so do not equate advisory count with unique exploitable flaws.
+- **Impact:** Known vulnerable dependency versions are present in the resolved dependency tree. Actual exploitability depends on the affected version, code path, configuration and exposure; this audit alone does not prove a reachable exploit.
+- **Expected:** Every high/critical advisory is mapped to its resolved package/version, direct/transitive parent, affected workspace and reachability; patched versions are applied where compatible; documented exceptions have compensating controls and expiry dates.
+- **Proposed remediation:** Generate a full machine-readable audit report; use `pnpm why` for each critical/high package; upgrade direct dependencies and/or use narrowly scoped pnpm overrides only after compatibility checks; rerun unit, API E2E, web, build and audit jobs. Do not blindly run `pnpm audit --fix` or blanket-upgrade the lockfile.
+- **Verification:** Both workflow runs fail only at the security audit job; unit tests, Prisma validation, lint/type-check and architecture checks pass. Re-run audit after remediation and require zero critical/high findings or explicit approved exceptions.
 
 ### QA-004 — Architecture/dependency gate is warning-only
 
