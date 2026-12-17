@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, 'feat/**', 'qa/**']
   pull_request:
-    branches: [main, develop]
+    branches: ['**']
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -144,6 +144,8 @@ jobs:
         run: pnpm --filter @spikeclip/shared test -- --coverage
       - name: Run API tests
         run: pnpm --filter @spikeclip/api test -- --coverage --passWithNoTests
+      - name: Run web tests
+        run: pnpm --filter @spikeclip/web test -- --coverage --passWithNoTests
 
   # WARN-ONLY architecture gate: dependency-cruiser rules (circular imports,
   # domain purity, layering) + repo-map regeneration check.
@@ -201,7 +203,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Audit for known vulnerabilities
-        run: pnpm audit --audit-level=high || true
+        run: pnpm audit --audit-level=high
 
   build:
     name: Build All Packages
