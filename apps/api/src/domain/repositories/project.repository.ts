@@ -15,6 +15,12 @@ export interface ProjectRepository {
     organizationId?: string;
   }): Promise<Project>;
   update(id: string, data: Partial<{ name: string; description: string; status: string }>): Promise<Project>;
+  /**
+   * C3b: deletes the project with ALL child rows in one FK-safe transaction
+   * and snapshots its object keys into `RetentionRecord` for the daily
+   * retention sweep (PRD §16 windows). Never a bare `project.delete` —
+   * RenderJob/EditRevision reference GeneratedClip with `onDelete: Restrict`.
+   */
   delete(id: string): Promise<void>;
   /**
    * Organization deletion (FR-002): every project the organization owned

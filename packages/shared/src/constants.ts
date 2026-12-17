@@ -119,6 +119,8 @@ export const QueueName = {
   RENDER: "render",
   /** B4 export packaging queue (FR-017; one job = one ExportPackage id). */
   EXPORT_PACKAGE: "export-package",
+  /** C3b retention sweep queue (PRD §16; one job = one daily purge pass). */
+  RETENTION: "retention",
 } as const;
 export type QueueNameValue = (typeof QueueName)[keyof typeof QueueName];
 

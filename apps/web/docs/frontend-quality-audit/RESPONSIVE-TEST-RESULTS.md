@@ -1,6 +1,6 @@
 # Responsive Test Results
 
-Evidence date: 2026-12-16. Tooling: Playwright MCP (real browser navigation/resize/evaluate/screenshots) + Chrome DevTools MCP. Dev server: Next.js 16.3.5 Turbopack (`pnpm dev:web`) on http://localhost:3000 with local API running.
+Evidence date: 2026-12-16. Tooling: Playwright MCP (real browser navigation/resize/evaluate/screenshots) + Chrome DevTools MCP. Dev server: Next.js 16.3.5 Turbopack (`pnpm dev:web`) on http://localhost:3000 with local API running. Screenshots were captured during the session but intentionally removed from the repository; all PASS rows below are written records of live browser probes, not claims backed by retained image artifacts.
 
 ## Viewport matrix (public routes)
 

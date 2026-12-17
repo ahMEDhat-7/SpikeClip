@@ -320,17 +320,19 @@ function ProjectDetailContent() {
                 {data.clips.map((clip) => (
                   <div
                     key={clip.id}
-                    className="flex items-center gap-3 rounded-md border p-3"
+                    className="flex flex-col gap-3 rounded-md border p-3 sm:flex-row sm:items-center"
                   >
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium truncate">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">
                         Clip {clip.id.slice(0, 8)}
                       </p>
                       {clip.errorMessage && (
-                        <p className="text-xs text-destructive truncate">{clip.errorMessage}</p>
+                        <p className="mt-1 break-words whitespace-pre-wrap text-xs text-destructive">
+                          {clip.errorMessage}
+                        </p>
                       )}
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 self-start sm:self-auto">
                       <Badge variant={
                         clip.status === "completed" ? "default" :
                         clip.status === "failed" ? "destructive" :
@@ -343,15 +345,16 @@ function ProjectDetailContent() {
                           variant="outline"
                           size="sm"
                           onClick={() => handleDownloadClip(clip.id)}
+                          aria-label={`Download clip ${clip.id.slice(0, 8)}`}
                         >
                           <Download className="h-3 w-3" />
                         </Button>
                       )}
                       {clip.status === "failed" && (
-                        <XCircle className="h-4 w-4 text-destructive" />
+                        <XCircle className="h-4 w-4 text-destructive" aria-hidden="true" />
                       )}
                       {clip.status === "completed" && (
-                        <CheckCircle2 className="h-4 w-4 text-green-500" />
+                        <CheckCircle2 className="h-4 w-4 text-green-500" aria-hidden="true" />
                       )}
                     </div>
                   </div>

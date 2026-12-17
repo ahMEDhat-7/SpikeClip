@@ -508,6 +508,15 @@ A release is not complete until:
     limit on every multipart endpoint), and duration parsing handles both
     provider shapes (ISO 8601 and seconds) so the cap cannot be bypassed by
     a different metadata format.
+24. Retention is enforced, not just documented (PRD §16): deleting a project
+    snapshots every object key it owned into a `RetentionRecord` inside the
+    same FK-safe transaction (a processed project with edit revisions and
+    renders now deletes cleanly — the `Restrict` child order is covered by
+    unit and e2e tests), a daily queue sweep purges source media/proxies at
+    `RETENTION_SOURCE_DAYS` (default 30) and renders/packages at
+    `RETENTION_RENDER_DAYS` (default 90), the sweep is idempotent per bucket
+    and fail-soft per record, audit events age out at `RETENTION_AUDIT_DAYS`
+    (default 365), and an invalid retention window fails startup.
 
 ## 15. Risks and mitigations
 

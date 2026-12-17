@@ -1,4 +1,9 @@
-import { Injectable, Logger, RequestTimeoutException } from "@nestjs/common";
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  RequestTimeoutException,
+} from "@nestjs/common";
 import { execFile } from "child_process";
 import { promisify } from "util";
 import { access } from "fs/promises";
@@ -13,6 +18,37 @@ import Redis from "ioredis";
 const execFileAsync = promisify(execFile);
 const YTDLP_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
 const METADATA_CACHE_TTL = 3600; // 1 hour
+const YTDLP_ERROR_CAP = 200;
+
+/**
+ * Convert raw yt-dlp stderr into an actionable, non-sensitive message.
+ *
+ * stderr can contain signed media URLs, local paths and the full command
+ * line, so it must never be returned to a client or persisted as-is.
+ */
+export function sanitizeYtdlpError(error: unknown): BadRequestException {
+  if (error instanceof BadRequestException) return error;
+
+  const raw = error instanceof Error ? error.message : String(error ?? "");
+  let message: string;
+
+  if (/\b403\b|HTTP error 403/i.test(raw)) {
+    message =
+      "YouTube denied media access (HTTP 403). Check that the video is available and that your account or network is authorized to access it.";
+  } else if (/\b404\b|video unavailable|private video|removed/i.test(raw)) {
+    message =
+      "YouTube source is unavailable, private or removed. Check the URL and your access permissions.";
+  } else if (/not available in your country|region/i.test(raw)) {
+    message = "YouTube source is region-restricted in this environment.";
+  } else if (/timeout/i.test(raw)) {
+    message = "YouTube media operation timed out. Retry later.";
+  } else {
+    message =
+      "YouTube media operation failed. Check source availability and authorization; provider details were redacted.";
+  }
+
+  return new BadRequestException(message.slice(0, YTDLP_ERROR_CAP));
+}
 
 @Injectable()
 export class YtdlpService implements VideoExtractor {
@@ -60,11 +96,23 @@ export class YtdlpService implements VideoExtractor {
 
     this.logger.log(`Extracting metadata for: ${url}`);
 
-    const { stdout } = await withTimeout(
-      execFileAsync("yt-dlp", ["--js-runtimes", "node", "-j", "--write-info-json", "--no-download", url]),
-      YTDLP_TIMEOUT_MS,
-      "yt-dlp metadata extraction"
-    );
+    let stdout: string;
+    try {
+      ({ stdout } = await withTimeout(
+        execFileAsync("yt-dlp", [
+          "--js-runtimes",
+          "node",
+          "-j",
+          "--write-info-json",
+          "--no-download",
+          url,
+        ]),
+        YTDLP_TIMEOUT_MS,
+        "yt-dlp metadata extraction"
+      ));
+    } catch (error) {
+      throw sanitizeYtdlpError(error);
+    }
 
     const metadata = JSON.parse(stdout);
 
@@ -115,21 +163,26 @@ export class YtdlpService implements VideoExtractor {
       `Downloading section ${startTime}-${endTime} from: ${url}`
     );
 
-    await withTimeout(
-      execFileAsync("yt-dlp", [
-        "--js-runtimes", "node",
-        "-f",
-        "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]",
-        `--download-sections`,
-        `*${startTime}-${endTime}`,
-        "--force-keyframes-at-cuts",
-        "-o",
-        outputPath,
-        url,
-      ]),
-      YTDLP_TIMEOUT_MS,
-      "yt-dlp section download"
-    );
+    try {
+      await withTimeout(
+        execFileAsync("yt-dlp", [
+          "--js-runtimes",
+          "node",
+          "-f",
+          "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]",
+          "--download-sections",
+          `*${startTime}-${endTime}`,
+          "--force-keyframes-at-cuts",
+          "-o",
+          outputPath,
+          url,
+        ]),
+        YTDLP_TIMEOUT_MS,
+        "yt-dlp section download"
+      );
+    } catch (error) {
+      throw sanitizeYtdlpError(error);
+    }
   }
 
   async destroy(): Promise<void> {

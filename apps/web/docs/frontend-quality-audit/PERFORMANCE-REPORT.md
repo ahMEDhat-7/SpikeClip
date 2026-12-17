@@ -8,8 +8,8 @@
 
 | Page | Trace | LCP | CLS | TTFB | Render delay | Notes |
 |---|---|---:|---:|---:|---:|---|
-| `/` (desktop reload trace) | `artifacts/frontend-audit/reports/home-perf-trace.json.gz` (local) | 786 ms | 0.00 | 157 ms | 629 ms | Good LCP/CLS in dev trace. |
-| `/projects` (desktop reload trace) | `artifacts/frontend-audit/reports/projects-perf-trace.json.gz` (local) | 508 ms | 0.00 | 39 ms | 469 ms | Good LCP/CLS in dev trace. |
+| `/` (desktop reload trace) | Captured in session; trace file intentionally removed from repo | 786 ms | 0.00 | 157 ms | 629 ms | Good LCP/CLS in dev trace; value documented, not reproducible from a retained artifact. |
+| `/projects` (desktop reload trace) | Captured in session; trace file intentionally removed from repo | 508 ms | 0.00 | 39 ms | 469 ms | Good LCP/CLS in dev trace; value documented, not reproducible from a retained artifact. |
 
 Insight summaries (from DevTools): LCP breakdown shows render delay dominant (no server-response throttling in trace). CLS stable (0.00).
 

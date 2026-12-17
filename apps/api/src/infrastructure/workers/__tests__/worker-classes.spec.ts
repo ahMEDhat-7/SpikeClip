@@ -94,6 +94,7 @@ describe("class profiles (ARCHITECTURE.md §4)", () => {
         "heatmap",
         "projectExport",
         "render",
+        "retention",
         "sceneGeneration",
         "source",
       ].sort(),
@@ -117,7 +118,7 @@ describe("class profiles (ARCHITECTURE.md §4)", () => {
 describe("queuesForClasses", () => {
   it("unions the queues of the selected classes", () => {
     expect([...queuesForClasses(["render", "package"])].sort()).toEqual(
-      [QueueName.RENDER, QueueName.EXPORT_PACKAGE, QueueName.PROJECT_EXPORT].sort(),
+      [QueueName.RENDER, QueueName.EXPORT_PACKAGE, QueueName.PROJECT_EXPORT, QueueName.RETENTION].sort(),
     );
     expect(queuesForClasses([]).size).toBe(0);
     expect(queuesForClasses(allWorkerClasses()).size).toBe(

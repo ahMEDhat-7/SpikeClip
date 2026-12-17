@@ -71,7 +71,7 @@ unit-tested):
 | `network` | acquisition / AI orchestration | `source`, `analysis`, `content-understanding` | source, heatmap, content-understanding | `SOURCE_WORKER_CONCURRENCY`, `HEATMAP_WORKER_CONCURRENCY`, `CONTENT_WORKER_CONCURRENCY` |
 | `compute` | preparation (CPU/disk) | `export`, `scene-generation` | clip, scene-generation | `CLIP_WORKER_CONCURRENCY`, `SCENE_WORKER_CONCURRENCY` |
 | `render` | render lane (OD-4 concurrency fixed at 1) | `render` | render | fixed at 1; cross-replica bound is the DB slot |
-| `package` | packaging (disk/storage) | `export-package`, `project-export` | export-package, project-export | `PROJECT_EXPORT_WORKER_CONCURRENCY` (export-package fixed at 1) |
+| `package` | packaging (disk/storage) | `export-package`, `project-export`, `retention` | export-package, project-export, retention | `PROJECT_EXPORT_WORKER_CONCURRENCY` (export-package and retention fixed at 1) |
 
 `WORKER_CLASSES` selects which classes a process runs:
 
@@ -97,6 +97,8 @@ PostgreSQL:
 - clips and EDL versions.
 - render jobs and QA reports.
 - export packages and audit events.
+- retention records: per-deleted-project object-key snapshots written in the
+  project-delete transaction, consumed by the daily `retention` sweep.
 
 MinIO:
 - original acquired media.
@@ -105,6 +107,11 @@ MinIO:
 - rendered outputs.
 - brand assets.
 - export archives.
+- purged on schedule: the daily `retention` worker deletes source media and
+  proxies `RETENTION_SOURCE_DAYS` (default 30) after project deletion and
+  renders + export packages after `RETENTION_RENDER_DAYS` (default 90);
+  the sweep is idempotent (per-bucket purge timestamps) and fail-soft per
+  record (`attempts`/`lastError` on the snapshot row).
 
 Redis:
 - BullMQ queues and job coordination.

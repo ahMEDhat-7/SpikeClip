@@ -12,6 +12,7 @@ import { createSceneGenerationWorker } from "./scene-generation.worker";
 import { createProjectExportWorker } from "./project-export.worker";
 import { createContentUnderstandingWorker } from "./content-understanding.worker";
 import { createExportPackageWorker } from "./export-package.worker";
+import { createRetentionWorker, type StartedRetentionWorker } from "./retention.worker";
 import { OpenAiCompatibleTranscriptionProvider } from "../external/transcription/openai-compatible-transcription.provider";
 import { createRenderWorker, type StartedRenderWorker } from "../render/render.worker";
 import { closeProgressPublisher } from "../redis/progress-publisher";
@@ -32,6 +33,8 @@ let sceneGenerationWorker: Worker | null = null;
 let projectExportWorker: Worker | null = null;
 let contentUnderstandingWorker: Worker | null = null;
 let exportPackageWorker: Worker | null = null;
+// C3b retention sweep (PRD §16): worker + its scheduler queue, closed together.
+let retentionWorker: StartedRetentionWorker | null = null;
 // M1-08 render worker (D-R06): additive. May be null when the DB-backed
 // global slot cannot be configured (fail-closed) — that must NOT block
 // the legacy workers, which is why it is started in its own try/catch.
@@ -80,6 +83,9 @@ function tryStartWorkers(
     }
     if (isEnabled("exportPackage")) {
       exportPackageWorker = createExportPackageWorker({ prisma, storage });
+    }
+    if (isEnabled("retention")) {
+      retentionWorker = createRetentionWorker({ prisma, storage });
     }
     logger.log(`Workers started (classes: ${enabledClasses.join(", ")})`);
     return true;
@@ -199,6 +205,16 @@ export async function stopWorkers(): Promise<void> {
   if (exportPackageWorker) {
     await exportPackageWorker.close();
     exportPackageWorker = null;
+  }
+  if (retentionWorker) {
+    // Best-effort per handle (mirrors render): one close failure must not
+    // block the rest of the shutdown.
+    try {
+      await retentionWorker.close();
+    } catch (error) {
+      logger.warn("Retention worker close error (continuing shutdown):", error);
+    }
+    retentionWorker = null;
   }
   if (renderWorker) {
     // Close the BullMQ worker + queue, then the slot client's dedicated

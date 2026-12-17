@@ -14,7 +14,7 @@ Authenticated (real account): `/projects`, `/projects/:id`, `/projects/:id/studi
 States observed: loading/signed-out redirect (protected routes), login validation UI, project empty state, project create flow, editor empty state, mobile nav open/closed.
 
 ## Viewports
-Overflow/responsive matrix: 320x568, 375x812, 390x844, 430x932, 640x960, 768x1024, 1024x1366, 1280x720, 1440x900, 1920x1080 (public pages) and key authenticated pages at 320/390/1440. Baseline screenshots: `artifacts/frontend-audit/baseline/{desktop,tablet,mobile}/`.
+Overflow/responsive matrix: 320x568, 375x812, 390x844, 430x932, 640x960, 768x1024, 1024x1366, 1280x720, 1440x900, 1920x1080 (public pages) and key authenticated pages at 320/390/1440. Baseline and after-fix screenshots were captured during the browser session but deliberately removed from the repository; only written measurements remain.
 
 ## Overall findings
 - No horizontal overflow detected across the audited matrix (automated DOM probe). 
@@ -29,11 +29,12 @@ Overflow/responsive matrix: 320x568, 375x812, 390x844, 430x932, 640x960, 768x102
 4. **Action accessibility:** aria-labels and larger hit areas for icon actions; project cards keyboard-activatable.
 5. **Responsive:** projects header wraps on small screens.
 
-## Evidence
-- Baseline screenshots: `artifacts/frontend-audit/baseline/desktop|tablet|mobile/`.
-- After-fix screenshots: `artifacts/frontend-audit/after-fixes/mobile/home-320-menu.png`, `after-fixes/mobile/home-menu-open.png`.
-- Perf traces (local): `artifacts/frontend-audit/reports/home-perf-trace.json.gz`, `projects-perf-trace.json.gz`.
-- Code/verification details: `ISSUES-AND-FIXES.md`.
+## Evidence provenance
+- Classification: fixes verified in the live browser session (landmark count, CSP console output, touch-target measurements, overflow probes) are **reproduced findings from that session**, not claims based only on source inspection. Items marked "documented only" below were observed once but cannot be re-opened because their artifacts were removed.
+- Screenshots and DevTools traces were captured during the live browser session and then intentionally removed; they are not available in the repository and cannot be reopened as artifacts.
+- Measurements recorded at the time (landmark count, touch-target sizes, overflow probes, console counts and trace metrics) remain in this report and the companion reports.
+- Post-fix DOM/console/responsive results were observed in that live session; they are documented, not reproducible from retained image files.
+- Code changes and verification commands: `ISSUES-AND-FIXES.md`.
 
 ## Remaining issues / blockers
 - Contrast token follow-up needed (primary/accent/muted on some dark surfaces) — design decision (see ACCESSIBILITY-REPORT).

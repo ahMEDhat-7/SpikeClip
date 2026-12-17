@@ -40,8 +40,15 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     } else if (exception instanceof HttpException) {
       status = exception.getStatus();
       const res = exception.getResponse();
-      const rawMessage = typeof res === "string" ? res : (res as { message?: string }).message ?? exception.message;
-      message = FRIENDLY_MESSAGES[status] ?? rawMessage;
+      const raw = typeof res === "string" ? res : (res as { message?: string | string[] }).message;
+      const rawMessage = Array.isArray(raw) ? raw.join(", ") : raw ?? exception.message;
+      // Preserve explicit 400 messages (they are server-controlled and often actionable);
+      // keep friendly defaults for other statuses to avoid leaking internals.
+      if (status === HttpStatus.BAD_REQUEST && rawMessage) {
+        message = rawMessage;
+      } else {
+        message = FRIENDLY_MESSAGES[status] ?? rawMessage;
+      }
     } else if (exception instanceof JobNotFoundException) {
       status = HttpStatus.NOT_FOUND;
       message = exception.message;

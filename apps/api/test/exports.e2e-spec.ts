@@ -68,6 +68,7 @@ describe("Export packages (e2e, FR-017)", () => {
     try {
       await exportQueue?.close();
       const projectIds = [owner?.projectId, foreign?.projectId].filter((id): id is string => typeof id === "string");
+      await prisma?.retentionRecord.deleteMany({ where: { projectId: { in: projectIds } } });
       await prisma?.exportPackage.deleteMany({ where: { projectId: { in: projectIds } } });
       const clipIds = [owner?.clipId, foreign?.clipId].filter((id): id is string => typeof id === "string");
       await prisma?.renderJob.deleteMany({ where: { clipId: { in: clipIds } } });
@@ -394,6 +395,68 @@ describe("Export packages (e2e, FR-017)", () => {
       const url = new URL(res.body.url);
       const wrongProject = url.pathname.replace(owner.projectId, foreign.projectId) + url.search;
       await request(app.getHttpServer()).get(wrongProject).expect(404);
+    });
+  });
+
+  // Must stay the LAST describe: it deletes the owner's project fixture.
+  describe("project deletion with full child tree (C3b retention)", () => {
+    it("deletes a fully-processed project and snapshots its object keys", async () => {
+      // Capture what the retention snapshot must contain BEFORE deletion.
+      const assets = await prisma.mediaAsset.findMany({
+        where: { projectId: owner.projectId },
+        select: { kind: true, storageKey: true },
+      });
+      expect(assets.length).toBeGreaterThan(0);
+
+      // This project carries EditRevision + RenderJob rows, whose FKs to
+      // GeneratedClip are onDelete: Restrict — before C3b this DELETE failed
+      // with a FK violation for exactly this shape of project.
+      const renderJobs = await prisma.renderJob.count({
+        where: { clip: { projectId: owner.projectId } },
+      });
+      const revisions = await prisma.editRevision.count({
+        where: { clip: { projectId: owner.projectId } },
+      });
+      expect(renderJobs).toBeGreaterThan(0);
+      expect(revisions).toBeGreaterThan(0);
+
+      await request(app.getHttpServer())
+        .delete(`/api/projects/${owner.projectId}`)
+        .set("Cookie", owner.cookie)
+        .expect(200);
+
+      // Project + every child row are gone in one transaction.
+      expect(await prisma.project.findUnique({ where: { id: owner.projectId } })).toBeNull();
+      expect(
+        await prisma.renderJob.count({ where: { clip: { projectId: owner.projectId } } }),
+      ).toBe(0);
+      expect(
+        await prisma.editRevision.count({ where: { clip: { projectId: owner.projectId } } }),
+      ).toBe(0);
+      expect(await prisma.generatedClip.count({ where: { projectId: owner.projectId } })).toBe(0);
+      expect(await prisma.exportPackage.count({ where: { projectId: owner.projectId } })).toBe(0);
+      expect(await prisma.mediaAsset.count({ where: { projectId: owner.projectId } })).toBe(0);
+      expect(await prisma.projectSource.count({ where: { projectId: owner.projectId } })).toBe(0);
+
+      // The retention snapshot buckets every stored object key: this fixture
+      // only has a render asset, so the render bucket holds it and the
+      // source bucket stays empty (purge runs on the daily sweep, not here).
+      const snapshot = await prisma.retentionRecord.findUnique({
+        where: { projectId: owner.projectId },
+      });
+      expect(snapshot).not.toBeNull();
+      expect(snapshot?.sourceKeys).toEqual([]);
+      expect(snapshot?.renderKeys).toEqual(
+        assets.filter((a) => a.kind === "render").map((a) => a.storageKey),
+      );
+      expect(snapshot?.purgedAt).toBeNull();
+
+      // The audit trail survives the project (no FK by design).
+      const audit = await prisma.auditEvent.findFirst({
+        where: { action: "project.deleted", targetId: owner.projectId },
+      });
+      expect(audit).not.toBeNull();
+      await prisma.auditEvent.deleteMany({ where: { targetId: owner.projectId } });
     });
   });
 });
