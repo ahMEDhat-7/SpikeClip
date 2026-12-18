@@ -18,6 +18,29 @@ Better Auth (`better-auth@1.7.30`) is the authentication framework, implemented 
 
 Guard order in `app.module.ts`: `ThrottlerGuard` → `BetterAuthGuard` → `RolesGuard`.
 
+### Rate limits (fixed in C7, audit S-8)
+
+Two independent limiters cover different surfaces:
+
+- **Nest `ThrottlerGuard`** (all `/api/*` except `/api/auth/*`): a single
+  tier of **100 requests/min per route per IP** (`ThrottlerModule.forRoot`
+  entry named `default` — the name matters: `@Throttle({ default: … })`
+  overrides and `@SkipThrottle()` bind by entry name). Per-route overrides:
+  studio upload/generate 30 and 15/min, job create/process 20/min, job
+  export 10/min; the Stripe webhook is `@SkipThrottle()` (Stripe drops
+  events on 429). Until C7 the entries were named `global`+`auth`, so both
+  tiers applied to every route (effective 20/min everywhere) while every
+  override above was silently inert — regression-tested in the `health`,
+  `jobs` and `payments` e2e suites.
+- **Better Auth's built-in limiter** (`/api/auth/*` only — Express middleware,
+  never reaches the Nest guard): enabled automatically when
+  `NODE_ENV=production` (`rateLimit.enabled ?? isProduction`); defaults are
+  100 requests/10 s general and **3 requests/10 s on sign-in, sign-up,
+  change-password and change-email**, 3/60 s on password-reset and
+  verification-email sends. Memory-backed (no `secondaryStorage`), so it is
+  per-process — acceptable at one API process; revisit if the API is ever
+  scaled to multiple replicas behind a plain IP.
+
 Authentication is not authorization:
 
 - Authentication: who is the user? — resolved by `BetterAuthGuard`.

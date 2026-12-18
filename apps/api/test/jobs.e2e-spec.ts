@@ -54,4 +54,20 @@ describe("Jobs (e2e)", () => {
         .expect(401);
     });
   });
+
+  // C7 (audit S-8): @Throttle({ default: … }) overrides actually bind now —
+  // the forRoot entry is named "default", matching the decorator. Export is
+  // capped at 10 req/min: the first 10 requests pass the guard (401 from the
+  // auth guard behind it), the 11th is rejected by the throttler itself.
+  // Under the old config (no "default" entry) these overrides were inert.
+  describe("POST /api/jobs/:id/export throttle override (C7)", () => {
+    it("rejects the 11th request within a minute at the route's 10/min @Throttle limit", async () => {
+      const url = "/api/jobs/00000000-0000-4000-8000-000000000000/export";
+      for (let i = 0; i < 10; i++) {
+        const res = await request(app.getHttpServer()).post(url);
+        expect(res.status).not.toBe(429);
+      }
+      await request(app.getHttpServer()).post(url).expect(429);
+    });
+  });
 });

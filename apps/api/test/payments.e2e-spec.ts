@@ -50,6 +50,21 @@ describe("Payments (e2e)", () => {
           expect([200, 400]).toContain(res.status);
         });
     });
+
+    // C7 (audit S-8): @SkipThrottle binds now (the forRoot entry is named
+    // "default", which the decorator defaults to). Stripe drops events when
+    // it receives 429s, so the webhook must never be throttled — 105 rapid
+    // requests exceed the default 100/min tier without a single 429. Under
+    // the old config @SkipThrottle was inert and this capped at 20/min.
+    it("is never rate-limited (@SkipThrottle holds past the default 100/min tier)", async () => {
+      for (let i = 0; i < 105; i++) {
+        const res = await request(app.getHttpServer())
+          .post("/api/payments/webhook")
+          .set("stripe-signature", "fake-signature")
+          .send({ type: "checkout.session.completed" });
+        expect(res.status).not.toBe(429);
+      }
+    });
   });
 
   describe("POST /api/payments/portal", () => {

@@ -52,15 +52,22 @@ import { ThrottlerGuard } from "@nestjs/throttler";
       tracesSampleRate: process.env.NODE_ENV === "production" ? 0.2 : 1.0,
     }),
     ThrottlerModule.forRoot([
+      // C7 (audit S-8): exactly ONE tier, and its name MUST be "default" —
+      // @Throttle({ default: … }) overrides and @SkipThrottle() throughout
+      // this codebase key off the entry name, which the guard matches
+      // literally (throttler v6: every forRoot entry is enforced on every
+      // route; decorators only bind when the name matches). The previous
+      // [{name:"global",limit:100},{name:"auth",limit:20}] pair therefore
+      // applied BOTH tiers to every route — an effective 20 req/min cap on
+      // everything — while every per-route override (studio, jobs) and the
+      // Stripe webhook's @SkipThrottle were silently inert. /api/auth/* is
+      // Express middleware and never passed through this guard anyway:
+      // Better Auth's built-in limiter protects it in production (3/10 s on
+      // sign-in/sign-up, 100/10 s general).
       {
-        name: "global",
+        name: "default",
         ttl: 60_000,
         limit: 100,
-      },
-      {
-        name: "auth",
-        ttl: 60_000,
-        limit: 20,
       },
     ]),
   ],

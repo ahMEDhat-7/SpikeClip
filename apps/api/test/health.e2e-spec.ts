@@ -59,4 +59,15 @@ describe("Health Check (e2e)", () => {
       delete process.env.METRICS_TOKEN;
     }
   });
+
+  // C7 (audit S-8, found by scripts/bench-api.sh): the throttler's default
+  // tier is 100 req/min per route. A leaked stricter tier used to cap EVERY
+  // route at 20/min because both forRoot entries applied to all routes, while
+  // no entry was named "default" — so every @Throttle/@SkipThrottle override
+  // was inert. 25 rapid requests to one route must all succeed.
+  it("rate-limits a normal route at the default 100/min tier, not a leaked 20/min (C7)", async () => {
+    for (let i = 0; i < 25; i++) {
+      await request(app.getHttpServer()).get("/api/health").expect(200);
+    }
+  });
 });

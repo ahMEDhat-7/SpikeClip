@@ -413,6 +413,10 @@ Initial targets are **proposed**, to be validated on a defined hardware baseline
 - A 60-minute source should be processed asynchronously; no fixed end-to-end SLA until benchmark data exists.
 - Render throughput and concurrency must be measured per worker hardware.
 
+**Status (C7):** first baseline measured — project creation p95 **111.7 ms**
+(dev hardware, target met); per-target status, method and the staging
+re-run procedure are in `docs/BENCHMARKS.md`.
+
 ### Scalability
 - Stateless API instances where possible.
 - Separate queue worker pools by workload type.
@@ -552,7 +556,8 @@ A release is not complete until:
 
 - *YouTube acquisition mechanism:* `YtdlpService` section-download behind the
   media-acquisition service; rights confirmation recorded per source
-  (FR-004). Legal/policy sign-off is a launch-checklist item for C7 go/no-go.
+  (FR-004). Legal/policy sign-off is a launch-checklist item for the C7
+  go/no-go — tracked in `docs/GO-LIVE-CHECKLIST.md` §5.
 - *Direct upload:* **P0** — upload endpoints already ship
   (`studio.controller`, `clip.service`) with `UPLOAD_MAX_SIZE_BYTES`.
 - *Google OAuth:* optional — enabled automatically when credentials are
