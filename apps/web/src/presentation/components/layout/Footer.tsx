@@ -32,17 +32,17 @@ export function Footer() {
             </h4>
             <ul className="space-y-2">
               <li>
-                <Link href="/features" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                <Link href="/features" className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground transition-colors">
                   Features
                 </Link>
               </li>
               <li>
-                <Link href="/pricing" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                <Link href="/pricing" className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground transition-colors">
                   Pricing
                 </Link>
               </li>
               <li>
-                <Link href="/projects" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                <Link href="/projects" className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground transition-colors">
                   Projects
                 </Link>
               </li>
@@ -56,7 +56,7 @@ export function Footer() {
             </h4>
             <ul className="space-y-2">
               <li>
-                <Link href="/about" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                <Link href="/about" className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground transition-colors">
                   About
                 </Link>
               </li>
@@ -85,12 +85,12 @@ export function Footer() {
             </h4>
             <ul className="space-y-2">
               <li>
-                <Link href="/terms" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                <Link href="/terms" className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground transition-colors">
                   Terms
                 </Link>
               </li>
               <li>
-                <Link href="/privacy" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                <Link href="/privacy" className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground transition-colors">
                   Privacy
                 </Link>
               </li>
@@ -101,12 +101,12 @@ export function Footer() {
               </h4>
               <ul className="space-y-2">
                 <li>
-                  <a href="https://github.com" target="_blank" rel="noopener noreferrer" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                  <a href="https://github.com" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground transition-colors">
                     GitHub
                   </a>
                 </li>
                 <li>
-                  <a href="https://twitter.com" target="_blank" rel="noopener noreferrer" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                  <a href="https://twitter.com" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground transition-colors">
                     Twitter / X
                   </a>
                 </li>
@@ -120,13 +120,13 @@ export function Footer() {
             &copy; {new Date().getFullYear()} SpikeClip. All rights reserved.
           </p>
           <div className="flex items-center gap-4">
-            <Link href="/features" className="text-xs text-muted-foreground hover:text-foreground transition-colors">
+            <Link href="/features" className="inline-flex min-h-11 items-center text-xs text-muted-foreground hover:text-foreground transition-colors">
               Features
             </Link>
-            <Link href="/pricing" className="text-xs text-muted-foreground hover:text-foreground transition-colors">
+            <Link href="/pricing" className="inline-flex min-h-11 items-center text-xs text-muted-foreground hover:text-foreground transition-colors">
               Pricing
             </Link>
-            <Link href="/about" className="text-xs text-muted-foreground hover:text-foreground transition-colors">
+            <Link href="/about" className="inline-flex min-h-11 items-center text-xs text-muted-foreground hover:text-foreground transition-colors">
               About
             </Link>
           </div>

@@ -32,7 +32,9 @@ services:
     image: redis:8-alpine
     container_name: spikeclips-redis
     restart: unless-stopped
-    command: redis-server --requirepass ${REDIS_PASSWORD:-spikeclips_dev_redis} --maxmemory 256mb --maxmemory-policy allkeys-lru
+    # C5: BullMQ requires noeviction — with allkeys-lru Redis silently drops
+    # queue/scheduler keys under memory pressure (jobs vanish). Runbook §6.
+    command: redis-server --requirepass ${REDIS_PASSWORD:-spikeclips_dev_redis} --maxmemory 256mb --maxmemory-policy noeviction
     volumes:
       - redis_data:/data
     networks:

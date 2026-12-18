@@ -413,6 +413,10 @@ Initial targets are **proposed**, to be validated on a defined hardware baseline
 - A 60-minute source should be processed asynchronously; no fixed end-to-end SLA until benchmark data exists.
 - Render throughput and concurrency must be measured per worker hardware.
 
+**Status (C7):** first baseline measured — project creation p95 **111.7 ms**
+(dev hardware, target met); per-target status, method and the staging
+re-run procedure are in `docs/BENCHMARKS.md`.
+
 ### Scalability
 - Stateless API instances where possible.
 - Separate queue worker pools by workload type.
@@ -478,7 +482,9 @@ A release is not complete until:
 15. Pipeline can recover from a failed worker without repeating successful stages.
 16. Tenant/resource access tests prevent cross-user and cross-organization access.
 17. Arabic and English caption rendering tests pass.
-18. Documentation, telemetry and operational runbooks are delivered.
+18. Documentation, telemetry and operational runbooks are delivered
+    (C5: `docs/RUNBOOK.md`, token-gated `/api/metrics` Prometheus endpoint,
+    and a backup→restore→verify drill proven locally and in CI).
 19. Organization membership is enforced server-side: cross-tenant access
     returns 404, the role matrix is applied to invitations, role changes,
     member removal and organization deletion, the last owner is protected,
@@ -501,6 +507,22 @@ A release is not complete until:
     direction, and enforces organization membership on the v1 edit surface:
     404 for non-members, 403 for members without the edit capability
     (FR-010, FR-013, FR-014).
+23. Source and upload caps are enforced server-side (PRD §16): sources over
+    3 hours are rejected with an actionable error at validation and again
+    before acquisition, no upload path can accept more than the 2 GiB
+    platform ceiling (pre-body Content-Length check plus a multer `fileSize`
+    limit on every multipart endpoint), and duration parsing handles both
+    provider shapes (ISO 8601 and seconds) so the cap cannot be bypassed by
+    a different metadata format.
+24. Retention is enforced, not just documented (PRD §16): deleting a project
+    snapshots every object key it owned into a `RetentionRecord` inside the
+    same FK-safe transaction (a processed project with edit revisions and
+    renders now deletes cleanly — the `Restrict` child order is covered by
+    unit and e2e tests), a daily queue sweep purges source media/proxies at
+    `RETENTION_SOURCE_DAYS` (default 30) and renders/packages at
+    `RETENTION_RENDER_DAYS` (default 90), the sweep is idempotent per bucket
+    and fail-soft per record, audit events age out at `RETENTION_AUDIT_DAYS`
+    (default 365), and an invalid retention window fails startup.
 
 ## 15. Risks and mitigations
 
@@ -519,18 +541,35 @@ A release is not complete until:
 | Model/provider drift | Store model versions and benchmark fixtures |
 | Figma-to-code mismatch | Design tokens, component contracts and visual regression tests |
 
-## 16. Open decisions
+## 16. Decision record (formerly open decisions)
 
-The following must be resolved before implementation of the affected area:
-- Exact authorized YouTube acquisition mechanism and policy review.
-- Whether direct upload is included in P0 or P1.
-- Email delivery provider for verification and password reset.
-- Whether Google OAuth is P0.
-- Whether organizations are P0 or P1.
-- Maximum upload/source size and duration based on hosting capacity.
-- Retention and deletion policy for original media and generated clips.
-- Initial AI/ASR/diarization/vision providers and budgets.
-- Whether browser rendering or server FFmpeg is the primary path for each operation.
-- UI language localization scope beyond Arabic/English video captions.
-- Brand kit and advanced composition priorities.
-- Whether generated titles/hashtags are included in P0 export package.
+**Resolved in Tier C (C1), 2026-12-16** — values locked with the product owner:
+
+| Decision | Resolution | Delivered by |
+|---|---|---|
+| Email delivery provider | **Resend API** behind an `EmailProvider` port (ARCHITECTURE §9); log-only transport in dev/tests | C2 |
+| Retention/deletion policy | Source media + proxies: purged **30 days** after project deletion; rendered clips: **90 days**; audit events: **1 year** (append-only, never purged early). All windows env-configurable (`RETENTION_*_DAYS`) | C3 |
+| AI/ASR/vision providers + budgets | **OpenAI-compatible transcription adapter** (OpenAI / Deepgram / Groq selected by base URL + key, no code change) and **Mimo LLM** for language tasks; monthly spend capped by `MAX_MONTHLY_COST_USD` enforced fail-closed against B6 usage accounting (**enforced — C3c**: 402 `BUDGET_EXCEEDED` at every spend-initiating enqueue point) | C3 (cap: C3c) |
+| Maximum source size/duration | **3 hours** max source duration, **2 GiB** max upload, enforced server-side on every acquisition and upload path with actionable errors | C3 |
+
+**Resolved by implementation** (verified against code, `docs/audit/REPOSITORY-AUDIT.md`):
+
+- *YouTube acquisition mechanism:* `YtdlpService` section-download behind the
+  media-acquisition service; rights confirmation recorded per source
+  (FR-004). Legal/policy sign-off is a launch-checklist item for the C7
+  go/no-go — tracked in `docs/GO-LIVE-CHECKLIST.md` §5.
+- *Direct upload:* **P0** — upload endpoints already ship
+  (`studio.controller`, `clip.service`) with `UPLOAD_MAX_SIZE_BYTES`.
+- *Google OAuth:* optional — enabled automatically when credentials are
+  configured; not a launch blocker.
+- *Organizations:* **P0** — shipped in B5 with the full role matrix.
+- *Browser vs server rendering:* **server FFmpeg is the primary path for every
+  render operation**; browser WebCodecs/WebGPU is deferred to P2 (the README
+  claim is doc drift — audit §9/S-7).
+
+**Still open — explicitly not blocking initial production:**
+
+- UI language localization scope beyond Arabic/English video captions
+  (captions remain mandatory in both languages either way).
+- Brand kit and advanced composition priorities (FR-018 stays P1).
+- Whether generated titles/hashtags are included in the export package (P2).

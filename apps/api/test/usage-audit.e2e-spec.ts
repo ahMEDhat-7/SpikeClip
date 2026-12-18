@@ -305,6 +305,8 @@ describe("Usage + Audit (e2e, FR-019 / SECURITY-AUTH §12)", () => {
       expect(project).toBeNull();
 
       await prisma.auditEvent.deleteMany({ where: { targetId: doomed.body.id } });
+      // C3b: deletion snapshots a RetentionRecord; drop the fixture row too.
+      await prisma.retentionRecord.deleteMany({ where: { projectId: doomed.body.id } });
     });
   });
 });

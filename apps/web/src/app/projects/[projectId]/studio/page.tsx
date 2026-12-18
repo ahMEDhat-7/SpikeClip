@@ -30,7 +30,16 @@ function StudioContent() {
   const [prepareError, setPrepareError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!data || !sceneId) return;
+    if (!sceneId) {
+      setPrepareError("Scene not specified");
+      setPreparing(false);
+      return;
+    }
+    if (loading) return;
+    if (error || !data) {
+      setPreparing(false);
+      return;
+    }
 
     const foundScene = data.scenes.find((s: SceneData) => s.id === sceneId);
     if (!foundScene) {
@@ -41,6 +50,7 @@ function StudioContent() {
 
     setScene(foundScene);
 
+    let cancelled = false;
     const prepareSource = async () => {
       try {
         const res = await fetch(`/api/projects/${projectId}/clips/editor-source`, {
@@ -60,25 +70,28 @@ function StudioContent() {
         }
 
         const result = (await res.json()) as { url: string };
-        setSourceUrl(result.url);
+        if (!cancelled) setSourceUrl(result.url);
       } catch (err) {
-        setPrepareError(err instanceof Error ? err.message : "Failed to prepare source");
+        if (!cancelled) {
+          setPrepareError(err instanceof Error ? err.message : "Failed to prepare source");
+        }
       } finally {
-        setPreparing(false);
+        if (!cancelled) setPreparing(false);
       }
     };
 
-    prepareSource();
-  }, [data, sceneId, projectId]);
+    void prepareSource();
+    return () => {
+      cancelled = true;
+    };
+  }, [data, sceneId, projectId, loading, error]);
 
-  if (loading || preparing) {
+  if (loading) {
     return (
       <div className="flex h-screen items-center justify-center">
         <div className="flex flex-col items-center gap-3">
           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">
-            {preparing ? "Preparing source video..." : "Loading project..."}
-          </p>
+          <p className="text-sm text-muted-foreground">Loading project...</p>
         </div>
       </div>
     );
@@ -86,8 +99,8 @@ function StudioContent() {
 
   if (error || !data) {
     return (
-      <div className="flex h-screen flex-col items-center justify-center gap-4">
-        <p className="text-muted-foreground">{error ?? "Project not found"}</p>
+      <div className="flex h-screen flex-col items-center justify-center gap-4 px-4 text-center">
+        <p className="max-w-lg break-words text-sm text-muted-foreground">{error ?? "Project not found"}</p>
         <Button variant="outline" onClick={() => router.push("/projects")}>
           Back to Projects
         </Button>
@@ -95,13 +108,27 @@ function StudioContent() {
     );
   }
 
+  if (preparing) {
+    return (
+      <div className="flex h-screen items-center justify-center px-4">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          <p className="text-sm text-muted-foreground">Preparing source video...</p>
+          <p className="max-w-sm text-xs text-muted-foreground">This can take a moment while the source segment is prepared.</p>
+        </div>
+      </div>
+    );
+  }
+
   if (prepareError || !scene || !sourceUrl) {
     return (
-      <div className="flex h-screen flex-col items-center justify-center gap-4">
-        <p className="text-muted-foreground">{prepareError ?? "Could not prepare source video"}</p>
-        <Button variant="outline" onClick={() => router.push(`/projects/${projectId}`)}>
-          Back to Project
-        </Button>
+      <div className="flex h-screen flex-col items-center justify-center gap-4 px-4 text-center">
+        <p className="max-w-lg break-words text-sm text-muted-foreground">{prepareError ?? "Could not prepare source video"}</p>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={() => router.push(`/projects/${projectId}`)}>
+            Back to Project
+          </Button>
+        </div>
       </div>
     );
   }

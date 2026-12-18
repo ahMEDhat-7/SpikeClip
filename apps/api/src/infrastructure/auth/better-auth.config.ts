@@ -1,6 +1,8 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { PrismaClient } from "@prisma/client";
+import { Logger } from "@nestjs/common";
+import { createEmailProvider } from "../email/create-email-provider";
 
 /**
  * Better Auth server instance (SECURITY-AUTH.md §1 / FR-001).
@@ -46,6 +48,25 @@ const googleCallbackURL = `${baseURL.replace(/\/$/, "")}/api/auth/callback/googl
 const googleClientId = process.env.GOOGLE_CLIENT_ID;
 const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
 
+// ── Email delivery (FR-001, Tier C C2) ───────────────────────────────────────
+// One transport for every product email: Resend in production, the log
+// transport in dev/tests (PRD §16 decision record). Handlers never throw —
+// Better Auth already treats delivery as best-effort in its background hooks,
+// and a provider outage must not fail sign-up or password reset. Failures are
+// logged at error level so monitoring can alert on them (runbook: DEPLOY).
+const emailLogger = new Logger("BetterAuthEmail");
+const emailProvider = createEmailProvider();
+
+const deliverOrLog = async (kind: string, to: string, send: () => Promise<void>): Promise<void> => {
+  try {
+    await send();
+  } catch (err: unknown) {
+    emailLogger.error(
+      `${kind} email delivery failed to=${to} err=${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+};
+
 export const auth = betterAuth({
   database: prismaAdapter(prisma, { provider: "postgresql" }),
   secret,
@@ -64,8 +85,44 @@ export const auth = betterAuth({
   },
   emailAndPassword: {
     enabled: true,
-    requireEmailVerification: false, // P0: verification email provider is an open decision (PRD §16)
+    // Enforced only when a real delivery transport exists: with RESEND_API_KEY
+    // set (production) sign-in is blocked until the address is verified; in
+    // dev/tests the log transport keeps sign-up frictionless. FR-001.
+    requireEmailVerification: Boolean(process.env.RESEND_API_KEY?.trim()),
     minPasswordLength: 8,
+    sendResetPassword: async ({ user, url }) =>
+      deliverOrLog("reset-password", user.email, () =>
+        emailProvider.send({
+          to: user.email,
+          subject: "Reset your SpikeClip password",
+          text: [
+            "Someone asked to reset the password for your SpikeClip account.",
+            "",
+            `Open this link to choose a new password: ${url}`,
+            "",
+            "The link expires shortly. If you did not request this, you can safely ignore this email — your password stays unchanged.",
+          ].join("\n"),
+        }),
+      ),
+  },
+  emailVerification: {
+    // Send on every sign-up so the flow works whether or not verification is
+    // enforced (see requireEmailVerification above).
+    sendOnSignUp: true,
+    sendVerificationEmail: async ({ user, url }) =>
+      deliverOrLog("verification", user.email, () =>
+        emailProvider.send({
+          to: user.email,
+          subject: "Verify your SpikeClip email",
+          text: [
+            "Welcome to SpikeClip — confirm this address to secure your account.",
+            "",
+            `Verify your email: ${url}`,
+            "",
+            "If you did not create a SpikeClip account, ignore this email.",
+          ].join("\n"),
+        }),
+      ),
   },
   socialProviders: {
     ...(googleClientId && googleClientSecret

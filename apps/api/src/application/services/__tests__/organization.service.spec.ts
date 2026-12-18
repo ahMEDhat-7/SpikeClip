@@ -7,6 +7,7 @@ import {
 } from "@nestjs/common";
 import { OrganizationService } from "../organization.service";
 import type { AuditService } from "../audit.service";
+import type { EmailProvider } from "../../../infrastructure/email/email-provider.interface";
 import {
   createOrganization,
   createOrganizationInvitation,
@@ -199,8 +200,9 @@ function makeService(state: FakeOrgState) {
   } as unknown as UserRepository;
 
   const audit = { record: jest.fn(async () => undefined) } as unknown as AuditService;
-  const service = new OrganizationService(orgRepo, invitationRepo, projectRepo, userRepo, audit);
-  return { service, state };
+  const email = { send: jest.fn(async () => undefined) } as unknown as EmailProvider;
+  const service = new OrganizationService(orgRepo, invitationRepo, projectRepo, userRepo, audit, email);
+  return { service, state, email };
 }
 
 describe("OrganizationService (FR-002)", () => {
@@ -329,6 +331,38 @@ describe("OrganizationService (FR-002)", () => {
       const forOwner = (await service.listInvitations(OWNER, ORG)) as Array<Record<string, unknown>>;
       expect(forOwner).toHaveLength(1);
       expect(JSON.stringify(forOwner)).not.toContain(stored.token);
+    });
+
+    it("emails the invitee the accept link (FR-002 delivery)", async () => {
+      const { service, email } = makeService(makeState());
+
+      const invited = (await service.invite(ADMIN, ORG, { email: "new@example.test" })) as {
+        inviteUrl: string;
+      };
+
+      expect(email.send).toHaveBeenCalledTimes(1);
+      const message = (email.send as jest.Mock).mock.calls[0][0] as {
+        to: string;
+        subject: string;
+        text: string;
+      };
+      expect(message.to).toBe("new@example.test");
+      expect(message.text).toContain(invited.inviteUrl);
+      // The credential itself must never ride in the subject line.
+      expect(message.subject).not.toContain("/invite/");
+    });
+
+    it("keeps the invitation when email delivery fails (best-effort)", async () => {
+      const { service, email } = makeService(makeState());
+      (email.send as jest.Mock).mockRejectedValueOnce(new Error("provider down"));
+
+      const invited = (await service.invite(ADMIN, ORG, { email: "resilient@example.test" })) as {
+        invitation: Record<string, unknown>;
+        inviteUrl: string;
+      };
+
+      expect(invited.inviteUrl).toContain("/invite/");
+      expect(invited.invitation).toBeDefined();
     });
 
     it("refuses invites from editors and duplicates (member or pending)", async () => {

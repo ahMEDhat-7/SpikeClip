@@ -171,11 +171,17 @@ Each operation:
 
 ## 7. Rendering
 
-Two execution paths:
-- Browser rendering using WebCodecs/WebGPU for compatible preview and export scenarios.
-- Server FFmpeg for heavy transcodes, unsupported effects, reliability fallback and controlled production rendering.
+**Implemented (verified, C7):** server FFmpeg is the primary — currently the
+only — execution path for every render operation (PRD §16 decision record,
+audit §9/S-7). Renders run on the render worker queue, never inside an HTTP
+request.
 
-Do not assume all browser environments support every codec/API. Capability detection is mandatory. Use server fallback when unsupported or unreliable.
+**Deferred to P2:** browser rendering using WebCodecs/WebGPU for compatible
+preview and export scenarios. No browser rendering code exists in the
+repository today; do not present it as a working capability. When it is
+implemented, capability detection is mandatory (not all browser environments
+support every codec/API) and the server path must remain the fallback when
+the browser environment is unsupported or unreliable.
 
 Initial export profile proposal:
 - MP4.

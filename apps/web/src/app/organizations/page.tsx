@@ -69,20 +69,20 @@ export default function OrganizationsPage() {
 
   if (authLoading || (user && loading)) {
     return (
-      <main className="container mx-auto p-4 sm:p-6" aria-busy="true" aria-live="polite">
+      <div className="container mx-auto p-4 sm:p-6" aria-busy="true" aria-live="polite">
         <div className="max-w-3xl mx-auto space-y-6">
           <div className="h-8 w-56 bg-muted rounded animate-pulse" />
           <div className="h-28 w-full bg-muted rounded-xl animate-pulse" />
           <div className="h-28 w-full bg-muted rounded-xl animate-pulse" />
         </div>
-      </main>
+      </div>
     );
   }
 
   if (!user) return null;
 
   return (
-    <main className="container mx-auto p-4 sm:p-6">
+    <div className="container mx-auto p-4 sm:p-6">
       <div className="max-w-3xl mx-auto space-y-6">
         <div>
           <h1 className="text-2xl sm:text-3xl font-normal tracking-tight">Organizations</h1>
@@ -179,6 +179,6 @@ export default function OrganizationsPage() {
           </CardContent>
         </Card>
       </div>
-    </main>
+    </div>
   );
 }

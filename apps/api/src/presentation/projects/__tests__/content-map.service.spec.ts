@@ -1,12 +1,20 @@
 import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { ContentMapService } from "../content-map.service";
 import { ProjectAccessService } from "../../../application/services/project-access.service";
+import { BudgetExceededError } from "../../../domain/exceptions/budget-exceeded.exception";
 
 function createProjectRepo(
   project: unknown = { id: "project-1", userId: "user-1", organizationId: null },
 ) {
   return {
     findById: jest.fn().mockResolvedValue(project),
+  };
+}
+
+/** Budget gate stub — allows spend unless a test overrides it. */
+function createBudget() {
+  return {
+    assertWithinBudget: jest.fn().mockResolvedValue(undefined),
   };
 }
 
@@ -51,6 +59,7 @@ describe("ContentMapService", () => {
         queue as never,
         createPrisma() as never,
         createAccess(createProjectRepo()) as never,
+        createBudget() as never,
       );
 
       const result = await service.requestTranscription("user-1", "project-1", "source-1");
@@ -69,6 +78,7 @@ describe("ContentMapService", () => {
         queue as never,
         createPrisma() as never,
         createAccess(createProjectRepo({ id: "project-1", userId: "other-user", organizationId: null })) as never,
+        createBudget() as never,
       );
 
       await expect(service.requestTranscription("user-1", "project-1", "source-1")).rejects.toBeInstanceOf(
@@ -84,6 +94,7 @@ describe("ContentMapService", () => {
         queue as never,
         createPrisma() as never,
         createAccess(createProjectRepo()) as never,
+        createBudget() as never,
       );
 
       await expect(service.requestTranscription("user-1", "project-1", "source-1")).rejects.toBeInstanceOf(
@@ -99,6 +110,7 @@ describe("ContentMapService", () => {
         queue as never,
         createPrisma() as never,
         createAccess(createProjectRepo()) as never,
+        createBudget() as never,
       );
 
       await expect(service.requestTranscription("user-1", "project-1", "missing")).rejects.toBeInstanceOf(
@@ -114,11 +126,50 @@ describe("ContentMapService", () => {
         queue as never,
         createPrisma() as never,
         createAccess(createProjectRepo()) as never,
+        createBudget() as never,
       );
 
       await expect(service.requestTranscription("user-1", "project-1", "source-1")).rejects.toBeInstanceOf(
         BadRequestException,
       );
+      expect(queue.addTranscriptionJob).not.toHaveBeenCalled();
+    });
+
+    it("does not enqueue when the monthly budget is exhausted (C3c, PRD §16)", async () => {
+      const queue = createQueueService();
+      const budget = {
+        assertWithinBudget: jest.fn().mockRejectedValue(new BudgetExceededError("over-budget")),
+      };
+      const service = new ContentMapService(
+        createSourceRepo(CONFIRMED_SOURCE) as never,
+        queue as never,
+        createPrisma() as never,
+        createAccess(createProjectRepo()) as never,
+        budget as never,
+      );
+
+      await expect(service.requestTranscription("user-1", "project-1", "source-1")).rejects.toBeInstanceOf(
+        BudgetExceededError,
+      );
+      expect(budget.assertWithinBudget).toHaveBeenCalledTimes(1);
+      expect(queue.addTranscriptionJob).not.toHaveBeenCalled();
+    });
+
+    it("denies cross-tenant requests before the budget gate is even consulted", async () => {
+      const queue = createQueueService();
+      const budget = createBudget();
+      const service = new ContentMapService(
+        createSourceRepo(CONFIRMED_SOURCE) as never,
+        queue as never,
+        createPrisma() as never,
+        createAccess(createProjectRepo({ id: "project-1", userId: "other-user", organizationId: null })) as never,
+        budget as never,
+      );
+
+      await expect(service.requestTranscription("user-1", "project-1", "source-1")).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(budget.assertWithinBudget).not.toHaveBeenCalled();
       expect(queue.addTranscriptionJob).not.toHaveBeenCalled();
     });
   });
@@ -144,6 +195,7 @@ describe("ContentMapService", () => {
         createQueueService() as never,
         prisma as never,
         createAccess(createProjectRepo()) as never,
+        createBudget() as never,
       );
 
       const result = await service.getContentMap("user-1", "project-1", "source-1");
@@ -162,6 +214,7 @@ describe("ContentMapService", () => {
         createQueueService() as never,
         createPrisma(null) as never,
         createAccess(createProjectRepo()) as never,
+        createBudget() as never,
       );
 
       await expect(service.getContentMap("user-1", "project-1", "source-1")).rejects.toBeInstanceOf(
@@ -176,6 +229,7 @@ describe("ContentMapService", () => {
         createQueueService() as never,
         prisma as never,
         createAccess(createProjectRepo({ id: "project-1", userId: "other-user", organizationId: null })) as never,
+        createBudget() as never,
       );
 
       await expect(service.getContentMap("user-1", "project-1", "source-1")).rejects.toBeInstanceOf(

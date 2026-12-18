@@ -79,6 +79,7 @@ function RightsIndicator({
     <Button
       variant="ghost"
       size="sm"
+      className="min-h-11"
       disabled={confirmingRightsSourceId === source.id}
       onClick={() => onConfirmRights(source.id)}
     >
@@ -178,25 +179,25 @@ export function SourceList({ sources, onRemove, onGenerateScenes, onConfirmRight
       {sources.map((source) => (
         <Card key={source.id}>
           <CardContent className="p-4">
-            <div className="flex gap-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:gap-4">
               {source.thumbnailUrl ? (
                 <img
                   src={source.thumbnailUrl}
                   alt={source.title ?? "Video"}
-                  className="h-24 w-40 rounded object-cover"
+                  className="h-36 w-full rounded object-cover sm:h-24 sm:w-40 sm:shrink-0"
                 />
               ) : (
-                <div className="flex h-24 w-40 items-center justify-center rounded bg-muted">
+                <div className="flex h-36 w-full items-center justify-center rounded bg-muted sm:h-24 sm:w-40 sm:shrink-0">
                   <Play className="h-8 w-8 text-muted-foreground" />
                 </div>
               )}
-              <div className="flex-1 min-w-0">
+              <div className="min-w-0 flex-1">
                 <h3 className="line-clamp-2 text-sm font-medium">{source.title ?? "Untitled"}</h3>
-                <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                   <span>{formatDuration(source.duration)}</span>
                   <span>{formatCount(source.viewCount)} views</span>
                 </div>
-                <div className="mt-2 flex items-center gap-2">
+                <div className="mt-2 flex flex-wrap items-center gap-2">
                   {getStatusBadge(source.mediaStatus)}
                   <RightsIndicator
                     source={source}
@@ -232,9 +233,9 @@ export function SourceList({ sources, onRemove, onGenerateScenes, onConfirmRight
                   )}
                 </div>
               </div>
-              <div className="flex flex-col gap-1">
+              <div className="flex gap-1 sm:flex-col">
                 <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
-                  <a href={source.youtubeUrl} target="_blank" rel="noopener noreferrer">
+                  <a href={source.youtubeUrl} target="_blank" rel="noopener noreferrer" aria-label="Open source on YouTube">
                     <ExternalLink className="h-4 w-4" />
                   </a>
                 </Button>
@@ -244,6 +245,7 @@ export function SourceList({ sources, onRemove, onGenerateScenes, onConfirmRight
                     size="icon"
                     className="h-8 w-8"
                     onClick={() => onRemove(source.id)}
+                    aria-label={`Remove source ${source.title ?? ""}`.trim()}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>

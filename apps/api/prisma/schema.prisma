@@ -469,6 +469,35 @@ model Artifact {
   @@index([hash])
 }
 
+/// C3b — retention snapshot (PRD §16 decision record: source media + proxies
+/// purged 30 days after project deletion, rendered clips 90 days). When a
+/// project is deleted, every object key it owned is copied here in the SAME
+/// transaction as the child deletes, so the daily retention sweep can purge
+/// storage after the window expires — the project row (and its FK scoping)
+/// is already gone at that point. Purge timestamps make the sweep idempotent:
+/// a crashed sweep resumes exactly where it stopped.
+model RetentionRecord {
+  id             String    @id @default(uuid())
+  projectId      String    @unique
+  deletedAt      DateTime  @default(now())
+  /// Object keys belonging to source media and its derivatives (proxies,
+  /// audio, thumbnails): purged after RETENTION_SOURCE_DAYS.
+  sourceKeys     String[]
+  /// Object keys of rendered clips and export packages: purged after
+  /// RETENTION_RENDER_DAYS.
+  renderKeys     String[]
+  sourcePurgedAt DateTime?
+  renderPurgedAt DateTime?
+  /// Set once both buckets are purged; the record is then a no-op forever.
+  purgedAt       DateTime?
+  /// Failed-purge bookkeeping (bounded retries by age, never a hot loop).
+  attempts       Int       @default(0)
+  lastError      String?
+  createdAt      DateTime  @default(now())
+
+  @@index([purgedAt, deletedAt])
+}
+
 model EditRevision {
   id             String        @id @default(uuid())
   clipId         String

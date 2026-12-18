@@ -23,7 +23,7 @@ function NavLink({ href, active, children }: { href: string; active?: boolean; c
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`text-sm font-medium transition-colors ${
+      className={`inline-flex min-h-[44px] items-center text-sm font-medium transition-colors ${
         active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
       }`}
     >
@@ -163,7 +163,7 @@ export function Header() {
                 aria-expanded={dropdownOpen}
                 aria-haspopup="true"
                 aria-label="User menu"
-                className="flex items-center gap-2 rounded-full transition-all hover:ring-2 hover:ring-primary/30 focus:outline-none focus:ring-2 focus:ring-primary/50"
+                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full transition-all hover:ring-2 hover:ring-primary/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
               >
                 <UserAvatar name={user.name || user.email} className="h-8 w-8 text-xs" />
               </button>
@@ -256,7 +256,7 @@ export function Header() {
             <Button
               variant="ghost"
               size="icon"
-              className="h-8 w-8 cursor-pointer"
+              className="h-11 w-11 min-h-[44px] min-w-[44px] cursor-pointer"
               onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
               aria-label="Toggle theme"
             >
@@ -272,7 +272,7 @@ export function Header() {
             ref={mobileMenuBtnRef}
             variant="ghost"
             size="icon"
-            className="md:hidden h-8 w-8"
+            className="md:hidden h-11 w-11 min-h-[44px] min-w-[44px]"
             onClick={() => setMobileOpen(!mobileOpen)}
             aria-label="Toggle menu"
             aria-expanded={mobileOpen}
@@ -290,7 +290,7 @@ export function Header() {
       <nav
         ref={mobileNavRef}
         className={`md:hidden mt-2 glass-nav rounded-2xl overflow-hidden transition-all duration-200 ease-out ${
-          mobileOpen ? "max-h-[80vh] opacity-100" : "max-h-0 opacity-0 pointer-events-none"
+          mobileOpen ? "max-h-[80vh] overflow-y-auto opacity-100" : "max-h-0 opacity-0 pointer-events-none"
         }`}
         aria-label="Mobile navigation"
         aria-hidden={!mobileOpen}
@@ -299,7 +299,7 @@ export function Header() {
         <div className="px-4 py-3 space-y-1">
           <Link
             href="/features"
-            className={`block px-3 py-2 text-sm font-medium rounded-xl transition-colors ${
+            className={`flex min-h-[44px] items-center px-3 py-2 text-sm font-medium rounded-xl transition-colors ${
               isActive("/features") ? "text-foreground bg-muted" : "text-muted-foreground hover:text-foreground hover:bg-muted"
             }`}
             onClick={() => setMobileOpen(false)}
@@ -308,7 +308,7 @@ export function Header() {
           </Link>
           <Link
             href="/pricing"
-            className={`block px-3 py-2 text-sm font-medium rounded-xl transition-colors ${
+            className={`flex min-h-[44px] items-center px-3 py-2 text-sm font-medium rounded-xl transition-colors ${
               isActive("/pricing") ? "text-foreground bg-muted" : "text-muted-foreground hover:text-foreground hover:bg-muted"
             }`}
             onClick={() => setMobileOpen(false)}
@@ -317,7 +317,7 @@ export function Header() {
           </Link>
           <Link
             href="/about"
-            className={`block px-3 py-2 text-sm font-medium rounded-xl transition-colors ${
+            className={`flex min-h-[44px] items-center px-3 py-2 text-sm font-medium rounded-xl transition-colors ${
               isActive("/about") ? "text-foreground bg-muted" : "text-muted-foreground hover:text-foreground hover:bg-muted"
             }`}
             onClick={() => setMobileOpen(false)}
@@ -336,7 +336,7 @@ export function Header() {
               </div>
               <Link
                 href="/projects"
-                className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted rounded-xl transition-colors"
+                className="flex min-h-[44px] items-center gap-2 px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted rounded-xl transition-colors"
                 onClick={() => setMobileOpen(false)}
               >
                 <FolderKanban className="h-4 w-4" />
@@ -344,7 +344,7 @@ export function Header() {
               </Link>
               <Link
                 href="/organizations"
-                className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted rounded-xl transition-colors"
+                className="flex min-h-[44px] items-center gap-2 px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted rounded-xl transition-colors"
                 onClick={() => setMobileOpen(false)}
               >
                 <Users className="h-4 w-4" />
@@ -353,7 +353,7 @@ export function Header() {
               {user.plan === "free" && (
                 <Link
                   href="/pricing"
-                  className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-primary hover:bg-primary/5 rounded-xl transition-colors"
+                  className="flex min-h-[44px] items-center gap-2 px-3 py-2 text-sm font-medium text-primary hover:bg-primary/5 rounded-xl transition-colors"
                   onClick={() => setMobileOpen(false)}
                 >
                   Upgrade Plan
@@ -361,7 +361,7 @@ export function Header() {
               )}
               <Link
                 href="/profile"
-                className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted rounded-xl transition-colors"
+                className="flex min-h-[44px] items-center gap-2 px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted rounded-xl transition-colors"
                 onClick={() => setMobileOpen(false)}
               >
                 <User className="h-4 w-4" />
@@ -377,7 +377,7 @@ export function Header() {
               <Button
                 variant="ghost"
                 size="sm"
-                className="w-full justify-start text-destructive"
+                className="min-h-[44px] h-auto w-full justify-start text-destructive"
                 onClick={() => {
                   logout();
                   setMobileOpen(false);
@@ -419,7 +419,7 @@ export function Header() {
             <Button
               variant="ghost"
               size="sm"
-              className="w-full justify-start"
+              className="min-h-[44px] h-auto w-full justify-start"
               onClick={() => {
                 setTheme(theme === "dark" ? "light" : "dark");
                 setMobileOpen(false);

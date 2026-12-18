@@ -3,6 +3,7 @@ import { PROJECT_SCENE_REPOSITORY, type ProjectSceneRepository } from "../../dom
 import { PROJECT_SOURCE_REPOSITORY, type ProjectSourceRepository } from "../../domain/repositories/project-source.repository";
 import { QUEUE_SERVICE, type QueueService } from "../../domain/services/queue";
 import { ProjectAccessService } from "../../application/services/project-access.service";
+import { BudgetService } from "../../application/services/budget.service";
 
 @Injectable()
 export class SceneService {
@@ -13,6 +14,7 @@ export class SceneService {
     @Inject(PROJECT_SOURCE_REPOSITORY) private readonly sourceRepo: ProjectSourceRepository,
     @Inject(QUEUE_SERVICE) private readonly queueService: QueueService,
     private readonly access: ProjectAccessService,
+    private readonly budget: BudgetService,
   ) {}
 
   async list(userId: string, projectId: string) {
@@ -38,6 +40,11 @@ export class SceneService {
     if (source.sourceStatus === "analyzing") {
       return { status: "already_running" as const, message: "Scene generation already in progress" };
     }
+
+    // C3c — PRD §16 fail-closed monthly cap: after authz, before the
+    // provider spend this job initiates (an already-running source spends
+    // nothing new, so it is answered before the gate).
+    await this.budget.assertWithinBudget();
 
     const bullJobId = await this.queueService.addSceneGenerationJob({
       sourceId,

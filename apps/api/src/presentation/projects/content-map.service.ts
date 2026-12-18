@@ -2,6 +2,7 @@ import { Injectable, Inject, Logger, NotFoundException, BadRequestException } fr
 import { PROJECT_SOURCE_REPOSITORY, type ProjectSourceRepository } from "../../domain/repositories/project-source.repository";
 import { QUEUE_SERVICE, type QueueService } from "../../domain/services/queue";
 import { ProjectAccessService } from "../../application/services/project-access.service";
+import { BudgetService } from "../../application/services/budget.service";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
 
 export interface ContentMapResponse {
@@ -31,6 +32,7 @@ export class ContentMapService {
     @Inject(QUEUE_SERVICE) private readonly queueService: QueueService,
     private readonly prisma: PrismaService,
     private readonly access: ProjectAccessService,
+    private readonly budget: BudgetService,
   ) {}
 
   async requestTranscription(userId: string, projectId: string, sourceId: string): Promise<{ jobId: string; status: "queued" }> {
@@ -39,6 +41,9 @@ export class ContentMapService {
     if (!source.rightsConfirmed) {
       throw new BadRequestException("Source rights must be confirmed before transcription");
     }
+    // C3c — PRD §16 fail-closed monthly cap: after authz, before the ASR
+    // spend this job initiates.
+    await this.budget.assertWithinBudget();
     const jobId = await this.queueService.addTranscriptionJob({ projectId, sourceId });
     this.logger.log(`Queued transcription for source ${sourceId} (job ${jobId})`);
     return { jobId, status: "queued" };

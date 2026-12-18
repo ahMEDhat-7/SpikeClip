@@ -1,5 +1,6 @@
 import { SceneService } from "../scene.service";
 import { ProjectAccessService } from "../../../application/services/project-access.service";
+import { BudgetExceededError } from "../../../domain/exceptions/budget-exceeded.exception";
 
 function createMockSceneRepo(scenes: unknown[] = []) {
   return {
@@ -52,12 +53,20 @@ function createMockQueueService() {
   };
 }
 
+/** Budget gate stub — allows spend unless a test overrides it. */
+function createBudget() {
+  return {
+    assertWithinBudget: jest.fn().mockResolvedValue(undefined),
+  };
+}
+
 /** Access service over a project repo stub; no organization memberships. */
 function createService(
   sceneRepo: ReturnType<typeof createMockSceneRepo>,
   sourceRepo: ReturnType<typeof createMockSourceRepo>,
   project: unknown = { id: "project-1", userId: "user-1", organizationId: null },
   queue: ReturnType<typeof createMockQueueService>,
+  budget: ReturnType<typeof createBudget> = createBudget(),
 ) {
   const projectRepo = createMockProjectRepo(project);
   const organizationRepo = { findMember: jest.fn().mockResolvedValue(null) };
@@ -67,6 +76,7 @@ function createService(
     sourceRepo as never,
     queue as never,
     access as never,
+    budget as never,
   );
 }
 
@@ -138,6 +148,45 @@ describe("SceneService", () => {
       );
 
       await expect(service.generateScenes("user-1", "project-1", "missing")).rejects.toThrow("Source not found");
+    });
+
+    it("does not enqueue when the monthly budget is exhausted (C3c, PRD §16)", async () => {
+      const source = { id: "source-1", projectId: "project-1", sourceStatus: "ready" };
+      const queueService = createMockQueueService();
+      const budget = {
+        assertWithinBudget: jest.fn().mockRejectedValue(new BudgetExceededError("over-budget")),
+      };
+      const service = createService(
+        createMockSceneRepo(),
+        createMockSourceRepo(source),
+        undefined,
+        queueService,
+        budget,
+      );
+
+      await expect(service.generateScenes("user-1", "project-1", "source-1")).rejects.toBeInstanceOf(
+        BudgetExceededError,
+      );
+      expect(budget.assertWithinBudget).toHaveBeenCalledTimes(1);
+      expect(queueService.addSceneGenerationJob).not.toHaveBeenCalled();
+    });
+
+    it("answers already_running without consulting the budget (no new spend)", async () => {
+      const source = { id: "source-1", projectId: "project-1", sourceStatus: "analyzing" };
+      const queueService = createMockQueueService();
+      const budget = createBudget();
+      const service = createService(
+        createMockSceneRepo(),
+        createMockSourceRepo(source),
+        undefined,
+        queueService,
+        budget,
+      );
+
+      const result = await service.generateScenes("user-1", "project-1", "source-1");
+      expect(result.status).toBe("already_running");
+      expect(budget.assertWithinBudget).not.toHaveBeenCalled();
+      expect(queueService.addSceneGenerationJob).not.toHaveBeenCalled();
     });
   });
 

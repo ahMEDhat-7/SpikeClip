@@ -71,7 +71,7 @@ unit-tested):
 | `network` | acquisition / AI orchestration | `source`, `analysis`, `content-understanding` | source, heatmap, content-understanding | `SOURCE_WORKER_CONCURRENCY`, `HEATMAP_WORKER_CONCURRENCY`, `CONTENT_WORKER_CONCURRENCY` |
 | `compute` | preparation (CPU/disk) | `export`, `scene-generation` | clip, scene-generation | `CLIP_WORKER_CONCURRENCY`, `SCENE_WORKER_CONCURRENCY` |
 | `render` | render lane (OD-4 concurrency fixed at 1) | `render` | render | fixed at 1; cross-replica bound is the DB slot |
-| `package` | packaging (disk/storage) | `export-package`, `project-export` | export-package, project-export | `PROJECT_EXPORT_WORKER_CONCURRENCY` (export-package fixed at 1) |
+| `package` | packaging (disk/storage) | `export-package`, `project-export`, `retention` | export-package, project-export, retention | `PROJECT_EXPORT_WORKER_CONCURRENCY` (export-package and retention fixed at 1) |
 
 `WORKER_CLASSES` selects which classes a process runs:
 
@@ -97,6 +97,8 @@ PostgreSQL:
 - clips and EDL versions.
 - render jobs and QA reports.
 - export packages and audit events.
+- retention records: per-deleted-project object-key snapshots written in the
+  project-delete transaction, consumed by the daily `retention` sweep.
 
 MinIO:
 - original acquired media.
@@ -105,6 +107,11 @@ MinIO:
 - rendered outputs.
 - brand assets.
 - export archives.
+- purged on schedule: the daily `retention` worker deletes source media and
+  proxies `RETENTION_SOURCE_DAYS` (default 30) after project deletion and
+  renders + export packages after `RETENTION_RENDER_DAYS` (default 90);
+  the sweep is idempotent (per-bucket purge timestamps) and fail-soft per
+  record (`attempts`/`lastError` on the snapshot row).
 
 Redis:
 - BullMQ queues and job coordination.
@@ -165,6 +172,9 @@ Suggested resource groups:
 - `/api/v1/renders`
 - `/api/v1/exports`
 - `/api/v1/brand-kits`
+- `/api/metrics` (Prometheus exposition — C5; bearer `METRICS_TOKEN`
+  required when configured and fail-closed 403 in production, see
+  `docs/RUNBOOK.md` §3)
 
 ## 8. Realtime progress
 
@@ -191,7 +201,9 @@ Create ports/interfaces for:
 - `RetentionSignalProvider`
 - `ObjectStorageProvider`
 - `RendererProvider`
-- `EmailProvider`
+- `EmailProvider` — **implemented (C2)**: `apps/api/src/infrastructure/email/`
+  (Resend in production, log transport in dev/test; zod-validated provider
+  response, API key never surfaced in errors).
 
 Store provider and model identifiers on artifacts/executions. Provider adapters must validate and normalize output into internal contracts.
 
@@ -202,6 +214,10 @@ Store provider and model identifiers on artifacts/executions. Provider adapters 
 - Workers process untrusted media in constrained environments.
 - FFmpeg arguments are constructed from validated typed fields, never concatenated from user/LLM strings.
 - Egress restrictions and URL allowlists protect source acquisition.
+- Uploads are bounded twice: a platform-wide 2 GiB ceiling checked from
+  `Content-Length` before any body parsing (`uploadCapMiddleware`), and a
+  per-endpoint multer `fileSize` limit on every multipart route. Sources are
+  capped at 3 hours at validation and again before acquisition (PRD §16).
 - Object storage is private.
 - Signed links are short-lived.
 - Tenant scope is enforced in repository/service queries.

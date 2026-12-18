@@ -8,6 +8,9 @@ import { AppModule } from "./app.module";
 import { auth } from "./infrastructure/auth/better-auth.config";
 import { GlobalExceptionFilter } from "./presentation/filters/exception.filter";
 import { v1BodyCapMiddleware } from "./presentation/v1/v1-body-cap.middleware";
+import { uploadCapMiddleware } from "./presentation/upload-cap.middleware";
+import { createMetricsMiddleware } from "./metrics/metrics.middleware";
+import { MetricsService } from "./metrics/metrics.service";
 import { LoggingInterceptor } from "./presentation/interceptors/logging.interceptor";
 import { SentryModule } from "./infrastructure/sentry/sentry.module";
 import { startWorkers, stopWorkers } from "./infrastructure/workers";
@@ -35,6 +38,13 @@ async function bootstrap() {
   // M1-10: v1-only 1 MiB body cap, registered BEFORE Nest's JSON parser so
   // oversized v1 bodies are rejected with 413 before parsing.
   app.use(v1BodyCapMiddleware);
+  // C3: platform-wide 2 GiB upload ceiling (PRD §16), also before body
+  // parsing so an oversized upload costs zero buffering.
+  app.use(uploadCapMiddleware);
+  // C5: HTTP RED metrics for every response (Nest routes, Better Auth,
+  // Express 404s). Observation only; the service is resolved lazily because
+  // providers instantiate during app.init(), which listen() triggers later.
+  app.use(createMetricsMiddleware(() => app.get(MetricsService)));
 
   // Better Auth owns /api/auth/* (sign-up, sign-in, sign-out, session, Google).
   // It reads the RAW request body itself, so this MUST be registered before

@@ -425,7 +425,7 @@ describe("v1 API (e2e)", () => {
     let orgId = "";
 
     beforeAll(async () => {
-      orgId = (await prisma.organization.create({ data: { name: `${TAG}-org` })).id;
+      orgId = (await prisma.organization.create({ data: { name: `${TAG}-org` } })).id;
       await prisma.project.update({
         where: { id: userA.projectId },
         data: { organizationId: orgId },
@@ -468,6 +468,19 @@ describe("v1 API (e2e)", () => {
         .post(`/api/v1/clips/${userA.clipId}/captions/seed`)
         .set("Cookie", outsider.cookie)
         .expect(404);
+    });
+
+    // Restore the pre-org world: later describes (RENDERS, AUTHZ) treat
+    // userB as a stranger again. Deleting the organization cascades its
+    // members and invitations and SET NULLs the project's organizationId.
+    afterAll(async () => {
+      if (orgId !== "") {
+        await prisma.organization.deleteMany({ where: { id: orgId } });
+      }
+      await prisma.project.update({
+        where: { id: userA.projectId },
+        data: { organizationId: null },
+      });
     });
   });
 

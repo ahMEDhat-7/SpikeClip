@@ -1,4 +1,9 @@
 import { Injectable, Inject, Logger, NotFoundException, BadRequestException } from "@nestjs/common";
+import {
+  MAX_SOURCE_DURATION_SECONDS,
+  formatDurationHuman,
+  parseSourceDuration,
+} from "@spikeclip/shared";
 import { PROJECT_SOURCE_REPOSITORY, type ProjectSourceRepository } from "../../domain/repositories/project-source.repository";
 import { YOUTUBE_STUDIO_PROVIDER, type YoutubeStudioProvider } from "../../domain/ports/youtube-studio.provider";
 import { ProjectAccessService } from "../../application/services/project-access.service";
@@ -31,6 +36,10 @@ export class SourceService {
     }
 
     const video = await this.youtubeProvider.getVideo(videoId);
+    // YouTube reports ISO 8601 ("PT1H2M"); parse both provider shapes so the
+    // C3 duration cap (PRD §16, 3 hours) sees a real number on this path too.
+    const durationSeconds = parseSourceDuration(video.duration) ?? 0;
+    this.assertSourceDurationWithinLimit(durationSeconds);
     const source = await this.sourceRepo.create({
       projectId,
       youtubeVideoId: videoId,
@@ -38,7 +47,7 @@ export class SourceService {
       title: video.title,
       description: video.description,
       thumbnailUrl: video.thumbnailUrl,
-      duration: parseFloat(video.duration) || 0,
+      duration: durationSeconds,
       publishedAt: video.publishedAt,
       viewCount: parseInt(video.viewCount) || 0,
       likeCount: parseInt(video.likeCount) || 0,
@@ -64,13 +73,17 @@ export class SourceService {
 
     const metadata = await this.ytdlpService.extractMetadata(url);
 
+    // yt-dlp reports seconds; validate before persisting (C3, PRD §16).
+    const durationSeconds = parseSourceDuration(metadata.duration) ?? 0;
+    this.assertSourceDurationWithinLimit(durationSeconds);
+
     const source = await this.sourceRepo.create({
       projectId,
       youtubeVideoId: videoId,
       youtubeUrl: `https://www.youtube.com/watch?v=${videoId}`,
       title: metadata.title,
       thumbnailUrl: metadata.thumbnail,
-      duration: metadata.duration,
+      duration: durationSeconds,
       publishedAt: metadata.uploadDate,
       viewCount: metadata.viewCount ?? 0,
       metadataJson: { channelName: metadata.channelName },
@@ -87,6 +100,21 @@ export class SourceService {
       if (m) return m[1];
     }
     return null;
+  }
+
+  /**
+   * C3 — source duration cap (PRD §16 decision record: 3 hours maximum).
+   * Runs at validation, before the source row exists, so an over-long video
+   * never reaches acquisition or the pipeline. The message states the actual
+   * and allowed durations so the user can act on it.
+   */
+  private assertSourceDurationWithinLimit(durationSeconds: number): void {
+    if (durationSeconds > MAX_SOURCE_DURATION_SECONDS) {
+      throw new BadRequestException(
+        `This source is ${formatDurationHuman(durationSeconds)} long; the maximum supported source duration is ` +
+          `${formatDurationHuman(MAX_SOURCE_DURATION_SECONDS)}. Please choose a shorter source.`,
+      );
+    }
   }
 
   async remove(userId: string, projectId: string, sourceId: string) {

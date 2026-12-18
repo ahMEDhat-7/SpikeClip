@@ -27,7 +27,8 @@ export type WorkerKey =
   | "sceneGeneration"
   | "render"
   | "exportPackage"
-  | "projectExport";
+  | "projectExport"
+  | "retention";
 
 export interface WorkerClassProfile {
   readonly name: WorkerClass;
@@ -80,9 +81,10 @@ export const WORKER_CLASS_PROFILES: Record<WorkerClass, WorkerClassProfile> = {
   package: {
     name: "package",
     profile: "disk and storage bound (packaging)",
-    queues: [QueueName.EXPORT_PACKAGE, QueueName.PROJECT_EXPORT],
-    workers: ["exportPackage", "projectExport"],
+    queues: [QueueName.EXPORT_PACKAGE, QueueName.PROJECT_EXPORT, QueueName.RETENTION],
+    workers: ["exportPackage", "projectExport", "retention"],
     // export-package is fixed at 1 concurrency by design; project-export is tunable.
+    // retention is a once-a-day sequential purge — concurrency 1 by design (no env).
     concurrencyEnvVars: ["PROJECT_EXPORT_WORKER_CONCURRENCY"],
   },
 };

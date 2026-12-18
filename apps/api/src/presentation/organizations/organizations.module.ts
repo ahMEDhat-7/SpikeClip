@@ -12,6 +12,7 @@ import { InvitationsController } from "./invitations.controller";
 import { OrganizationService } from "../../application/services/organization.service";
 import { AccessModule } from "../../application/services/access.module";
 import { AuditModule } from "../../application/services/audit.module";
+import { EmailModule } from "../../infrastructure/email/email.module";
 import { PrismaOrganizationRepository } from "../../infrastructure/database/repositories/prisma-organization.repository";
 import { PrismaOrganizationInvitationRepository } from "../../infrastructure/database/repositories/prisma-organization-invitation.repository";
 import { PrismaProjectRepository } from "../../infrastructure/database/repositories/prisma-project.repository";
@@ -20,7 +21,7 @@ import { ORGANIZATION_INVITATION_REPOSITORY } from "../../domain/repositories/or
 import { PROJECT_REPOSITORY } from "../../domain/repositories/project.repository";
 
 @Module({
-  imports: [AccessModule, AuditModule],
+  imports: [AccessModule, AuditModule, EmailModule],
   controllers: [OrganizationsController, InvitationsController],
   providers: [
     OrganizationService,

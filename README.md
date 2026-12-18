@@ -44,6 +44,8 @@ Authentication runs on **Better Auth** (see `docs/SECURITY-AUTH.md`): email/pass
 
 The public repository README currently describes a monorepo with Next.js 16 / React 19, NestJS 11, PostgreSQL 18, Prisma, Redis 8, BullMQ, MinIO, Nginx, an existing heatmap spike detection flow, an OpenReel-based clip studio, browser rendering using WebCodecs/WebGPU, and FFmpeg fallback. Treat those as the documented baseline, not proof that every feature is fully implemented or production-ready. Audit the checked-out code before implementation.
 
+**Verified rendering status (C7, audit §9/S-7):** every render operation runs on **server-side FFmpeg** (render worker queue, never inside an HTTP request). The browser WebCodecs/WebGPU path does not exist in the codebase and is deferred to P2 (PRD §16 decision record) — do not document or demo it as available.
+
 ## Package contents
 
 - `docs/PRD.md` — product requirements and acceptance criteria.
@@ -70,7 +72,7 @@ Three test surfaces, all green before any slice is committed:
 - `pnpm test:e2e` — API end-to-end tests (`apps/api/test/`) against real Postgres/Redis/MinIO containers; workers do not start, so tests seed rows directly.
 - `pnpm test:ui` — browser end-to-end tests (`apps/web/e2e/`, Playwright) that boot `pnpm dev:api` + `pnpm dev:web` when they are not already running (`reuseExistingServer`) and drive the real Better Auth cookie flow through the Next.js `/api` proxy. Requires the system Google Chrome (`channel: "chrome"`) — no browser download. Accounts are created through the sign-up form with unique `ui-*@example.test` addresses.
 
-CI runs `prisma:validate`, lint, unit tests with coverage, build and the repo-map/depcruise checks. The e2e surfaces are run locally (`pnpm test:e2e`, `pnpm test:ui`) because they need live containers and browsers.
+CI runs `prisma:validate`, lint, unit tests with coverage (shared, API and web), the API e2e suites against service containers, the Playwright browser suites, the backup→restore drill, build, and the warn-only repo-map/depcruise checks. The same e2e surfaces also run locally (`pnpm test:e2e`, `pnpm test:ui`).
 
 ## Do not treat generated visual references as final Figma assets
 

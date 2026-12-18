@@ -30,6 +30,7 @@ import {
 } from "@spikeclip/shared";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
 import { ProjectAccessService } from "../../application/services/project-access.service";
+import { BudgetService } from "../../application/services/budget.service";
 import {
   EDIT_REVISION_REPOSITORY,
   RENDER_JOB_REPOSITORY,
@@ -165,6 +166,7 @@ export class V1Service {
     @Inject(V1_RENDER_JOB_PUBLISHER) private readonly publisher: RenderJobPublisher,
     private readonly signer: V1RenderDownloadSigner,
     private readonly access: ProjectAccessService,
+    private readonly budget: BudgetService,
   ) {}
 
   // ── C-08 — edits ──────────────────────────────────────────────────────────
@@ -460,6 +462,12 @@ export class V1Service {
     );
 
     const before = await this.jobs.findByClip(clipId, clip.userId);
+    // C3c — PRD §16 fail-closed monthly cap, checked after authz and only
+    // when this request would create NEW render spend: a dedupe replay of
+    // an existing job (idempotent 200) costs nothing and stays allowed.
+    if (!before.some((r) => r.dedupeKey === dedupeKey)) {
+      await this.budget.assertWithinBudget();
+    }
     let record: RenderJobRecord;
     try {
       record = await this.jobs.create({
