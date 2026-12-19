@@ -2,7 +2,7 @@ import { Injectable, Logger, OnModuleDestroy } from "@nestjs/common";
 import { randomUUID } from "crypto";
 import { Queue, Worker, Job } from "bullmq";
 import { QueueName } from "@spikeclip/shared";
-import { QueueService, ExportJobConfig, ProjectExportJobData, TranscriptionJobData, ExportPackageJobData } from "../../domain/services/queue";
+import { QueueService, ExportJobConfig, ProjectExportJobData, TranscriptionJobData, ExportPackageJobData, StageJobOptions } from "../../domain/services/queue";
 
 const connectionOptions = {
   host: process.env.REDIS_HOST || "localhost",
@@ -26,6 +26,7 @@ export class BullMQQueueService implements QueueService, OnModuleDestroy {
   private readonly projectExportQueue: Queue;
   private readonly contentUnderstandingQueue: Queue;
   private readonly exportPackageQueue: Queue;
+  private readonly pipelineQueue: Queue;
 
   constructor() {
     this.analysisQueue = new Queue("analysis", { connection: connectionOptions });
@@ -35,6 +36,7 @@ export class BullMQQueueService implements QueueService, OnModuleDestroy {
     this.projectExportQueue = new Queue("project-export", { connection: connectionOptions });
     this.contentUnderstandingQueue = new Queue("content-understanding", { connection: connectionOptions });
     this.exportPackageQueue = new Queue(QueueName.EXPORT_PACKAGE, { connection: connectionOptions });
+    this.pipelineQueue = new Queue(QueueName.PIPELINE, { connection: connectionOptions });
     this.logger.log("Queues initialized");
   }
 
@@ -135,6 +137,22 @@ export class BullMQQueueService implements QueueService, OnModuleDestroy {
     return bullJobId;
   }
 
+  /**
+   * S-B: pass-through to the `pipeline` queue. jobId/attempts/backoff are
+   * owned by the orchestrator so the same (run, stage) can never stack a
+   * second job while one is pending.
+   */
+  async addPipelineStage(
+    data: { runId: string; stage: string },
+    opts?: StageJobOptions
+  ): Promise<void> {
+    await this.pipelineQueue.add("stage", data, {
+      removeOnComplete: { age: 3600, count: 100 },
+      removeOnFail: { age: 86_400, count: 100 },
+      ...opts,
+    });
+  }
+
   createWorker(
     queueName: string,
     processor: (jobData: Record<string, unknown>) => Promise<void>
@@ -189,6 +207,7 @@ export class BullMQQueueService implements QueueService, OnModuleDestroy {
       [QueueName.PROJECT_EXPORT]: this.projectExportQueue,
       [QueueName.CONTENT_UNDERSTANDING]: this.contentUnderstandingQueue,
       [QueueName.EXPORT_PACKAGE]: this.exportPackageQueue,
+      [QueueName.PIPELINE]: this.pipelineQueue,
     };
     const results = await Promise.allSettled(
       Object.entries(queues).map(async ([name, queue]) => {
@@ -247,6 +266,11 @@ export class BullMQQueueService implements QueueService, OnModuleDestroy {
       await this.exportPackageQueue.close();
     } catch (err) {
       this.logger.error(`Failed to close export package queue: ${err}`);
+    }
+    try {
+      await this.pipelineQueue.close();
+    } catch (err) {
+      this.logger.error(`Failed to close pipeline queue: ${err}`);
     }
   }
 }

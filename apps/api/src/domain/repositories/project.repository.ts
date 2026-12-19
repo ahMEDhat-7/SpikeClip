@@ -13,8 +13,13 @@ export interface ProjectRepository {
     description?: string;
     youtubeConnectionId?: string;
     organizationId?: string;
+    /** Validated `ProjectSettings` (B2) — persisted as `settingsJson`. */
+    settingsJson?: unknown;
   }): Promise<Project>;
-  update(id: string, data: Partial<{ name: string; description: string; status: string }>): Promise<Project>;
+  update(
+    id: string,
+    data: Partial<{ name: string; description: string; status: string; settingsJson: unknown }>,
+  ): Promise<Project>;
   /**
    * C3b: deletes the project with ALL child rows in one FK-safe transaction
    * and snapshots its object keys into `RetentionRecord` for the daily

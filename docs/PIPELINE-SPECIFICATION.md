@@ -499,6 +499,41 @@ stateDiagram-v2
 - Do not retry policy-blocked or invalid input errors.
 - Cancellation must stop child jobs cooperatively and release temporary resources.
 
+### 16.1 Implemented orchestrator (S-B)
+
+The v1 orchestrator (`apps/api/src/application/services/pipeline-orchestrator.ts`
++ `infrastructure/workers/pipeline.worker.ts`) implements the lifecycle above:
+
+- **Auto-chain:** `AUTO_STAGES` = 02 acquisition → 03 preparation →
+  04 content-understanding → 05/06 scene-generation → 07 boundary-optimization.
+  Stages 08–13 (composition, captions, EDL, render, QA, export) remain manual
+  or user-triggered. Each `PipelineRun` freezes a validated `ProjectSettings`
+  snapshot (`Project.settingsJson`) at creation.
+- **Queue:** one `pipeline` queue (BullMQ, `network` workload class), job name
+  `stage`, deterministic `jobId = ${runId}-${stage}` so a redelivered
+  start/advance can never stack a second job for the same stage.
+- **API:** `POST/GET /projects/:projectId/pipeline-runs` and
+  `POST .../:runId/cancel` — start is idempotent per `idempotencyKey`
+  (unique `[projectId, idempotencyKey]`, P2002 race → winner re-read),
+  authorization is `editProjects` for mutations / view for reads, the C3c
+  budget gate runs before persist, and a rights assertion is required (403).
+- **Stage entry guard:** `[runId, stage]` is unique; a `completed`/`cancelled`
+  stage short-circuits, so at-least-once delivery and recovery never re-apply
+  side effects (AC-15). Stage outputs are persisted as scalar JSON on
+  `StageExecution.artifactJson` (provenance: counts, provider/model/version).
+- **Retry:** ≤3 attempts per stage with full-jitter exponential backoff
+  (2 s base, 30 s cap). `PermanentStageError` (rights, missing source,
+  unusable media) maps to BullMQ `UnrecoverableError` immediately; the final
+  failed attempt terminal-fails stage + run with a sanitized message
+  (paths and credential-shaped fragments stripped, 200-char cap).
+- **Cancel:** cooperative — the run and every non-terminal stage flip to
+  `cancelled` under status-guarded `updateMany`; a stage already executing
+  finishes but its `advanceRun` sees the terminal state and stops the chain.
+- **Recovery:** on worker startup `recoverInflightRuns` re-enqueues runs that
+  are `pending`/`running`, resetting a crashed `running` stage to `pending`
+  first; runs with all stages finished but no final state are closed out as
+  `completed`. Recovery is idempotent (deterministic jobIds).
+
 ## 17. Pipeline events
 
 Suggested domain events:

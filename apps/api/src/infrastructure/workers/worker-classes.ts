@@ -23,6 +23,7 @@ export type WorkerKey =
   | "heatmap"
   | "source"
   | "contentUnderstanding"
+  | "pipeline"
   | "clip"
   | "sceneGeneration"
   | "render"
@@ -54,12 +55,15 @@ export const WORKER_CLASS_PROFILES: Record<WorkerClass, WorkerClassProfile> = {
   network: {
     name: "network",
     profile: "network and storage bound (acquisition / AI orchestration)",
-    queues: [QueueName.SOURCE, QueueName.ANALYSIS, QueueName.CONTENT_UNDERSTANDING],
-    workers: ["source", "heatmap", "contentUnderstanding"],
+    // `pipeline` is the S-B stage orchestrator: its stages pull remote media
+    // (yt-dlp) and call ASR — the same resource profile as `source`.
+    queues: [QueueName.SOURCE, QueueName.ANALYSIS, QueueName.CONTENT_UNDERSTANDING, QueueName.PIPELINE],
+    workers: ["source", "heatmap", "contentUnderstanding", "pipeline"],
     concurrencyEnvVars: [
       "SOURCE_WORKER_CONCURRENCY",
       "HEATMAP_WORKER_CONCURRENCY",
       "CONTENT_WORKER_CONCURRENCY",
+      "PIPELINE_WORKER_CONCURRENCY",
     ],
   },
   compute: {

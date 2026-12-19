@@ -19,6 +19,8 @@ export const AUDIT_ACTIONS = [
   "project.deleted",
   "source.rights_confirmed",
   "export.download_issued",
+  "pipeline.run_started",
+  "pipeline.run_cancelled",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
