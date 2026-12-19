@@ -37,6 +37,7 @@ graph TD
   module_shared_export["shared/export"]
   module_shared_media["shared/media"]
   module_shared_organization["shared/organization"]
+  module_shared_pipeline["shared/pipeline"]
   module_shared_usage["shared/usage"]
   module_web_application["web/application"]
   module_web_domain["web/domain"]
@@ -123,9 +124,9 @@ graph TD
   module_api_presentation_v1 --> module_api_application
   module_api_presentation_v1 --> module_api_infra_database
   module_api_presentation_v1 --> module_api_infra_storage
+  module_api_presentation_v1 --> module_api_domain
   module_api_presentation_v1 --> module_api_infra_auth
   module_api_presentation_v1 --> module_api_infra_render
-  module_api_presentation_v1 --> module_api_domain
   module_api_infra_render --> module_api_infra_database
   module_api_infra_render --> module_api_domain
   module_api_infra_render --> module_shared_edit_document
@@ -134,6 +135,7 @@ graph TD
   module_api_presentation_youtube --> module_api_infra_database
   module_api_presentation_youtube --> module_api_infra_youtube
   module_api_infra_workers --> module_api_infra_external
+  module_api_infra_workers --> module_api_application
   module_api_infra_workers --> module_api_infra_redis
   module_api_infra_workers --> module_api_infra_render
   module_api_infra_workers --> module_api_infra_retention
@@ -147,4 +149,5 @@ graph TD
   module_shared_core --> module_shared_export
   module_shared_core --> module_shared_media
   module_shared_core --> module_shared_organization
+  module_shared_core --> module_shared_pipeline
   module_shared_core --> module_shared_usage

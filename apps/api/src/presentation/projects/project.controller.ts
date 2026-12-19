@@ -24,6 +24,8 @@ export class ProjectController {
       description?: string;
       youtubeConnectionId?: string;
       organizationId?: string;
+      /** Partial PRD §10 production settings (B2) — zod-validated server-side. */
+      settings?: unknown;
     },
   ) {
     return this.projectService.create(req.user.userId, body);
@@ -43,7 +45,7 @@ export class ProjectController {
   async update(
     @Req() req: Request & { user: { userId: string } },
     @Param("projectId") projectId: string,
-    @Body() body: { name?: string; description?: string },
+    @Body() body: { name?: string; description?: string; settings?: unknown },
   ) {
     return this.projectService.update(req.user.userId, projectId, body);
   }

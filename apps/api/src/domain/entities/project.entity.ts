@@ -6,6 +6,11 @@ export interface ProjectData {
   name: string;
   description: string | null;
   status: string;
+  /**
+   * S-B (B2): validated `ProjectSettings` snapshot (PRD §10). `null`/absent
+   * means "all defaults" — `coerceProjectSettings` fills them on read paths.
+   */
+  settings?: unknown;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -21,6 +26,7 @@ export class Project {
   get name(): string { return this.data.name; }
   get description(): string | null { return this.data.description; }
   get status(): string { return this.data.status; }
+  get settings(): unknown { return this.data.settings; }
   get createdAt(): Date { return this.data.createdAt; }
   get updatedAt(): Date { return this.data.updatedAt; }
 

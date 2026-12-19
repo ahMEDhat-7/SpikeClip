@@ -24,6 +24,7 @@
 | POST | /api/jobs | JobsController.create | apps/api/src/presentation/jobs/jobs.controller.ts:57 |
 | GET | /api/me | MeController.getProfile | apps/api/src/infrastructure/auth/me.controller.ts:30 |
 | PATCH | /api/me | MeController.updateProfile | apps/api/src/infrastructure/auth/me.controller.ts:48 |
+| GET | /api/metrics | MetricsController.scrape | apps/api/src/metrics/metrics.controller.ts:22 |
 | DELETE | /api/music/:key | MusicController.delete | apps/api/src/presentation/music/music.controller.ts:83 |
 | POST | /api/music/upload | MusicController.upload | apps/api/src/presentation/music/music.controller.ts:48 |
 | GET | /api/organizations/:organizationId/audit | OrganizationsController.audit | apps/api/src/presentation/organizations/organizations.controller.ts:82 |
@@ -48,12 +49,16 @@
 | POST | /api/projects/:projectId/clips/export | ClipController.exportClips | apps/api/src/presentation/projects/clip.controller.ts:46 |
 | GET | /api/projects/:projectId/clips/scene/:sceneId | ClipController.listByScene | apps/api/src/presentation/projects/clip.controller.ts:36 |
 | GET | /api/projects/:projectId/clips | ClipController.list | apps/api/src/presentation/projects/clip.controller.ts:27 |
-| GET | /api/projects/:projectId/details | ProjectController.getDetails | apps/api/src/presentation/projects/project.controller.ts:61 |
+| GET | /api/projects/:projectId/details | ProjectController.getDetails | apps/api/src/presentation/projects/project.controller.ts:63 |
 | POST | /api/projects/:projectId/exports/:exportId/download | ExportPackageController.download | apps/api/src/presentation/exports/export-package.controller.ts:68 |
 | GET | /api/projects/:projectId/exports/:exportId/file | ExportPackageController.file | apps/api/src/presentation/exports/export-package.controller.ts:76 |
 | GET | /api/projects/:projectId/exports/:exportId | ExportPackageController.getOne | apps/api/src/presentation/exports/export-package.controller.ts:62 |
 | GET | /api/projects/:projectId/exports | ExportPackageController.list | apps/api/src/presentation/exports/export-package.controller.ts:56 |
 | POST | /api/projects/:projectId/exports | ExportPackageController.create | apps/api/src/presentation/exports/export-package.controller.ts:49 |
+| POST | /api/projects/:projectId/pipeline-runs/:runId/cancel | PipelineRunController.cancel | apps/api/src/presentation/projects/pipeline-run.controller.ts:73 |
+| GET | /api/projects/:projectId/pipeline-runs/:runId | PipelineRunController.get | apps/api/src/presentation/projects/pipeline-run.controller.ts:63 |
+| GET | /api/projects/:projectId/pipeline-runs | PipelineRunController.list | apps/api/src/presentation/projects/pipeline-run.controller.ts:54 |
+| POST | /api/projects/:projectId/pipeline-runs | PipelineRunController.start | apps/api/src/presentation/projects/pipeline-run.controller.ts:41 |
 | DELETE | /api/projects/:projectId/scenes/:sceneId | SceneController.remove | apps/api/src/presentation/projects/scene.controller.ts:53 |
 | PUT | /api/projects/:projectId/scenes/:sceneId | SceneController.update | apps/api/src/presentation/projects/scene.controller.ts:42 |
 | POST | /api/projects/:projectId/scenes/generate/:sourceId | SceneController.generate | apps/api/src/presentation/projects/scene.controller.ts:31 |
@@ -68,9 +73,9 @@
 | POST | /api/projects/:projectId/sources/by-url | SourceController.addByUrl | apps/api/src/presentation/projects/source.controller.ts:42 |
 | GET | /api/projects/:projectId/sources | SourceController.list | apps/api/src/presentation/projects/source.controller.ts:33 |
 | GET | /api/projects/:projectId/usage | UsageController.projectUsage | apps/api/src/presentation/projects/usage.controller.ts:24 |
-| DELETE | /api/projects/:projectId | ProjectController.remove | apps/api/src/presentation/projects/project.controller.ts:51 |
-| GET | /api/projects/:projectId | ProjectController.get | apps/api/src/presentation/projects/project.controller.ts:32 |
-| PUT | /api/projects/:projectId | ProjectController.update | apps/api/src/presentation/projects/project.controller.ts:41 |
+| DELETE | /api/projects/:projectId | ProjectController.remove | apps/api/src/presentation/projects/project.controller.ts:53 |
+| GET | /api/projects/:projectId | ProjectController.get | apps/api/src/presentation/projects/project.controller.ts:34 |
+| PUT | /api/projects/:projectId | ProjectController.update | apps/api/src/presentation/projects/project.controller.ts:43 |
 | GET | /api/projects | ProjectController.list | apps/api/src/presentation/projects/project.controller.ts:12 |
 | POST | /api/projects | ProjectController.create | apps/api/src/presentation/projects/project.controller.ts:18 |
 | PATCH | /api/studio/:jobId/actions | StudioController.saveActions | apps/api/src/presentation/studio/studio.controller.ts:182 |
@@ -143,6 +148,7 @@
 | content-understanding | queue.service.ts | content-understanding.worker.ts |
 | export | queue.service.ts | clip.worker.ts |
 | export-package | queue.service.ts | export-package.worker.ts |
+| pipeline | queue.service.ts, pipeline.worker.ts | pipeline.worker.ts |
 | project-export | queue.service.ts | project-export.worker.ts |
 | render | render.worker.ts, v1-render-publisher.ts | render.worker.ts |
 | retention | retention.worker.ts | retention.worker.ts |

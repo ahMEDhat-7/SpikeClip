@@ -1,0 +1,302 @@
+import { Worker, Queue, UnrecoverableError, type Job } from "bullmq";
+import {
+  PipelineRunStatus,
+  QueueName,
+  StageExecutionStatus,
+  coerceProjectSettings,
+  type PipelineStage,
+} from "@spikeclip/shared";
+import type { PrismaService } from "../database/prisma.service";
+import type { StorageService } from "../storage/storage.interface";
+import type { FfmpegService } from "../external/ffmpeg.service";
+import type { YtdlpService } from "../external/ytdlp.service";
+import type { TranscriptionProvider } from "../external/transcription/transcription-provider.interface";
+import type { SceneGenerationService } from "../../application/services/scene-generation.service";
+import type { StageEnqueuer } from "../../application/services/pipeline-orchestrator";
+import {
+  PermanentStageError,
+  executeAcquisition,
+  executeBoundaryOptimization,
+  executeContentUnderstanding,
+  executePreparation,
+  executeSceneGeneration,
+  type PipelineStageDeps,
+  type StageArtifact,
+  type StageContext,
+} from "../../application/services/pipeline-stages";
+import {
+  advanceRun,
+  failRunStage,
+  recoverInflightRuns,
+} from "../../application/services/pipeline-orchestrator";
+
+/**
+ * S-B — pipeline stage worker (docs/specs/SB-PIPELINE-ORCHESTRATOR.md B1).
+ *
+ * Thin BullMQ wrapper: load the run, dispatch the stage, then hand the result
+ * to the shared orchestrator (advance / fail). Retry classification:
+ * - `UnrecoverableError` (rights, missing source, corrupt media) — terminal
+ *   immediately, no further attempts;
+ * - `PermanentStageError` — converted to `UnrecoverableError` here;
+ * - anything else — retried by BullMQ up to `attempts` with exponential
+ *   backoff + jitter (set on the enqueue). The FINAL attempt failing is what
+ *   terminal-fails the run, decided here where `job.attemptsMade` is visible.
+ */
+
+const CONNECTION = {
+  host: process.env.REDIS_HOST || "localhost",
+  port: parseInt(process.env.REDIS_PORT || "6379", 10),
+  password: process.env.REDIS_PASSWORD || undefined,
+  maxRetriesPerRequest: null,
+};
+
+/** Attempts include the first try — mirrors `MAX_STAGE_ATTEMPTS`. */
+export const STAGE_JOB_ATTEMPTS = 3;
+
+export interface PipelineWorkerDeps {
+  readonly prisma: PrismaService;
+  readonly storage?: StorageService;
+  readonly ffmpeg: FfmpegService;
+  readonly ytdlp?: YtdlpService;
+  readonly transcription: TranscriptionProvider;
+  readonly sceneGeneration: SceneGenerationService;
+}
+
+/** Stage execution + the queue used to chain the next stage (advance). */
+export type PipelineJobDeps = PipelineStageDeps & { readonly queue: StageEnqueuer };
+
+export interface StageJobData {
+  readonly runId: string;
+  readonly stage: PipelineStage;
+}
+
+function isStageJobData(value: unknown): value is StageJobData {
+  if (typeof value !== "object" || value === null) return false;
+  const candidate = value as { runId?: unknown; stage?: unknown };
+  return typeof candidate.runId === "string" && typeof candidate.stage === "string";
+}
+
+/**
+ * Execute one stage for one run — shared by the BullMQ worker and unit tests.
+ *
+ * Returns `false` when there was nothing to do (deleted run, terminal run,
+ * stage already completed/cancelled) so callers can distinguish a no-op from
+ * a completed stage. Throws on stage failure after recording the attempt
+ * error; permanent failures are thrown as `UnrecoverableError`.
+ */
+export async function processStageJob(
+  deps: PipelineJobDeps,
+  data: StageJobData,
+): Promise<boolean> {
+  const { prisma } = deps;
+  const { runId, stage } = data;
+
+  const run = await prisma.pipelineRun.findUnique({
+    where: { id: runId },
+    select: {
+      id: true,
+      status: true,
+      projectId: true,
+      sourceId: true,
+      settingsJson: true,
+      stageExecutions: { select: { stage: true, status: true } },
+    },
+  });
+  if (run === null) return false; // run deleted — nothing to do
+  if (
+    run.status !== PipelineRunStatus.PENDING &&
+    run.status !== PipelineRunStatus.RUNNING
+  ) {
+    return false; // terminal (cancelled / failed / completed)
+  }
+
+  const execution = run.stageExecutions.find((s) => s.stage === stage);
+  if (execution === undefined) return false; // unknown stage for this run
+  if (
+    execution.status === StageExecutionStatus.COMPLETED ||
+    execution.status === StageExecutionStatus.CANCELLED
+  ) {
+    // At-least-once delivery / recovery re-enqueue: the stage already
+    // finished — do not re-apply side effects (AC-15).
+    return false;
+  }
+
+  const settings = coerceProjectSettings(run.settingsJson);
+  if (settings === null) {
+    await failRunStage(deps, runId, stage, new Error("Stored project settings are invalid"));
+    return false;
+  }
+
+  const ctx: StageContext = {
+    runId,
+    projectId: run.projectId,
+    sourceId: run.sourceId,
+    settings,
+  };
+
+  // First stage pickup: pending → running (status predicate keeps the flip
+  // idempotent and prevents a redelivered job from re-stamping startedAt).
+  await prisma.pipelineRun.updateMany({
+    where: { id: runId, status: PipelineRunStatus.PENDING },
+    data: { status: PipelineRunStatus.RUNNING, startedAt: new Date() },
+  });
+
+  await prisma.stageExecution.updateMany({
+    where: { runId, stage, status: { in: [StageExecutionStatus.PENDING, StageExecutionStatus.RUNNING] } },
+    data: {
+      status: StageExecutionStatus.RUNNING,
+      attempt: { increment: 1 },
+      startedAt: new Date(),
+    },
+  });
+
+  const startedAt = Date.now();
+  try {
+    const artifact = await runStage(deps, ctx, stage);
+    const durationMs = Date.now() - startedAt;
+
+    await prisma.stageExecution.updateMany({
+      where: { runId, stage, status: StageExecutionStatus.RUNNING },
+      data: {
+        status: StageExecutionStatus.COMPLETED,
+        artifactJson: artifact ?? {},
+        durationMs,
+        errorMessage: null,
+        completedAt: new Date(),
+      },
+    });
+    await advanceRun(deps, runId, stage);
+    return true;
+  } catch (error) {
+    if (error instanceof PermanentStageError) {
+      await failRunStage(deps, runId, stage, error);
+      throw new UnrecoverableError(error.message);
+    }
+    if (error instanceof UnrecoverableError) {
+      await failRunStage(deps, runId, stage, error);
+      throw error;
+    }
+    // Transient: record the latest attempt error and rethrow — BullMQ
+    // retries with exponential backoff + jitter. Terminal-failing the run is
+    // the JOB WRAPPER's decision (it can see `attemptsMade`).
+    const message = error instanceof Error ? error.message.slice(0, 200) : "Stage failed";
+    await prisma.stageExecution.updateMany({
+      where: { runId, stage, status: StageExecutionStatus.RUNNING },
+      data: { errorMessage: message },
+    });
+    throw error;
+  }
+}
+
+async function runStage(
+  deps: PipelineStageDeps,
+  ctx: StageContext,
+  stage: PipelineStage,
+): Promise<StageArtifact | undefined> {
+  switch (stage) {
+    case "acquisition":
+      return executeAcquisition(deps, ctx);
+    case "preparation":
+      return executePreparation(deps, ctx);
+    case "content-understanding":
+      return executeContentUnderstanding(deps, ctx);
+    case "scene-generation":
+      return executeSceneGeneration(deps, ctx);
+    case "boundary-optimization":
+      return executeBoundaryOptimization(deps, ctx);
+    default:
+      throw new PermanentStageError(`Stage ${stage} has no automatic handler`);
+  }
+}
+
+export interface PipelineWorkerHandle {
+  readonly worker: Worker;
+  close(): Promise<void>;
+}
+
+/**
+ * PRD §14 AC-15 — process-restart recovery: re-enqueue runs that were
+ * pending or mid-stage when the previous process died, resuming from the
+ * first non-terminal stage. Runs at worker startup; completed stages are
+ * never re-executed (stage entry short-circuits on a completed row) and the
+ * deterministic jobId means concurrent replicas enqueue at most one job per
+ * (run, stage).
+ */
+export async function recoverPipelineRuns(prisma: PrismaService): Promise<number> {
+  const producer = new Queue(QueueName.PIPELINE, { connection: CONNECTION });
+  try {
+    return await recoverInflightRuns({
+      prisma,
+      queue: {
+        add: (name, data, opts) => producer.add(name, data, opts),
+      },
+    });
+  } finally {
+    await producer.close();
+  }
+}
+
+export function createPipelineWorker(deps: PipelineWorkerDeps): PipelineWorkerHandle {
+  // Producer handle for chaining the NEXT stage after one completes
+  // (`advanceRun`). One queue connection shared by all jobs of this worker.
+  const producer = new Queue(QueueName.PIPELINE, { connection: CONNECTION });
+  const stageEnqueuer: StageEnqueuer = {
+    add: (name, data, opts) => producer.add(name, data, opts),
+  };
+
+  const worker = new Worker<StageJobData>(
+    QueueName.PIPELINE,
+    async (job: Job<StageJobData>) => {
+      if (!isStageJobData(job.data)) {
+        throw new UnrecoverableError("Malformed pipeline stage job data");
+      }
+      const stageDeps: PipelineJobDeps = {
+        prisma: deps.prisma,
+        storage: deps.storage,
+        ffmpeg: deps.ffmpeg,
+        ytdlp: deps.ytdlp,
+        transcription: deps.transcription,
+        sceneGeneration: deps.sceneGeneration,
+        queue: stageEnqueuer,
+      };
+      try {
+        await processStageJob(stageDeps, job.data);
+      } catch (error) {
+        const attempts = job.opts.attempts ?? STAGE_JOB_ATTEMPTS;
+        if (
+          !(error instanceof UnrecoverableError) &&
+          job.attemptsMade + 1 >= attempts
+        ) {
+          // Final attempt exhausted: terminal-fail stage + run (PRD §12
+          // bounded retry with dead-letter semantics).
+          await failRunStage(stageDeps, job.data.runId, job.data.stage, error);
+        }
+        throw error;
+      }
+    },
+    {
+      connection: CONNECTION,
+      concurrency: parseInt(process.env.PIPELINE_WORKER_CONCURRENCY || "2", 10),
+      // Full-jitter exponential backoff (PRD §12): uniform random in
+      // [1 ms, min(30 s, 2 s · 2^(n−1))) — avoids retry herds across runs.
+      settings: {
+        backoffStrategy: (attemptsMade: number): number => {
+          const baseMs = 2_000;
+          const capMs = 30_000;
+          const window = Math.min(capMs, baseMs * 2 ** Math.max(0, attemptsMade - 1));
+          return Math.floor(Math.random() * window) + 1;
+        },
+      },
+      // Job options (attempts, custom jittered backoff, retention) are set
+      // per-job by the orchestrator's `enqueueStage` — every pipeline job is
+      // enqueued through it, so no worker-level defaults are needed.
+    },
+  );
+  return {
+    worker,
+    close: async () => {
+      await worker.close();
+      await producer.close();
+    },
+  };
+}

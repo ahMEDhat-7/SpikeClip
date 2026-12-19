@@ -68,7 +68,7 @@ unit-tested):
 
 | Class | Resource profile | Queues | Workers | Concurrency env |
 |---|---|---|---|---|
-| `network` | acquisition / AI orchestration | `source`, `analysis`, `content-understanding` | source, heatmap, content-understanding | `SOURCE_WORKER_CONCURRENCY`, `HEATMAP_WORKER_CONCURRENCY`, `CONTENT_WORKER_CONCURRENCY` |
+| `network` | acquisition / AI orchestration | `source`, `analysis`, `content-understanding`, `pipeline` | source, heatmap, content-understanding, pipeline | `SOURCE_WORKER_CONCURRENCY`, `HEATMAP_WORKER_CONCURRENCY`, `CONTENT_WORKER_CONCURRENCY`, `PIPELINE_WORKER_CONCURRENCY` |
 | `compute` | preparation (CPU/disk) | `export`, `scene-generation` | clip, scene-generation | `CLIP_WORKER_CONCURRENCY`, `SCENE_WORKER_CONCURRENCY` |
 | `render` | render lane (OD-4 concurrency fixed at 1) | `render` | render | fixed at 1; cross-replica bound is the DB slot |
 | `package` | packaging (disk/storage) | `export-package`, `project-export`, `retention` | export-package, project-export, retention | `PROJECT_EXPORT_WORKER_CONCURRENCY` (export-package and retention fixed at 1) |

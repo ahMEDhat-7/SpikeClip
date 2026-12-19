@@ -2,6 +2,20 @@ import type { StudioAction } from "@spikeclip/shared";
 
 export const QUEUE_SERVICE = "QUEUE_SERVICE";
 
+/**
+ * S-B stage-job enqueue options — a structural subset of BullMQ's
+ * `JobsOptions`, so the domain port stays framework-free while remaining
+ * directly passable to `Queue.add`.
+ */
+export interface StageJobOptions {
+  jobId?: string;
+  attempts?: number;
+  backoff?: { type: "fixed" | "exponential" | "custom"; delay?: number };
+  /** BullMQ `KeepJobs`: object form requires `age` (seconds). */
+  removeOnComplete?: { age: number; count?: number };
+  removeOnFail?: { age: number; count?: number };
+}
+
 export interface ExportJobConfig {
   clipId: string;
   sceneIndex: number;
@@ -73,6 +87,15 @@ export interface QueueService {
   addProjectExportJob(data: ProjectExportJobData): Promise<string>;
   addTranscriptionJob(data: TranscriptionJobData): Promise<string>;
   addExportPackageJob(data: ExportPackageJobData): Promise<string>;
+  /**
+   * S-B: enqueue one pipeline stage job. The caller supplies the deterministic
+   * jobId/attempts/backoff (see `pipeline-orchestrator.enqueueStage`), so this
+   * is a thin pass-through to the `pipeline` queue.
+   */
+  addPipelineStage(
+    data: { runId: string; stage: string },
+    opts?: StageJobOptions,
+  ): Promise<void>;
   getJobCounts(): Promise<{
     analysis: { waiting: number; active: number; completed: number; failed: number };
     export: { waiting: number; active: number; completed: number; failed: number };

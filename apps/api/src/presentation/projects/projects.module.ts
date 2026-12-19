@@ -11,6 +11,8 @@ import { ClipService } from "./clip.service";
 import { ContentMapService } from "./content-map.service";
 import { UsageController } from "./usage.controller";
 import { UsageService } from "../../application/services/usage.service";
+import { PipelineRunController } from "./pipeline-run.controller";
+import { PipelineRunService } from "./pipeline-run.service";
 import { PrismaProjectRepository } from "../../infrastructure/database/repositories/prisma-project.repository";
 import { PrismaProjectSourceRepository } from "../../infrastructure/database/repositories/prisma-project-source.repository";
 import { PrismaProjectSceneRepository } from "../../infrastructure/database/repositories/prisma-project-scene.repository";
@@ -51,6 +53,7 @@ import { BudgetModule } from "../../application/services/budget.module";
     ClipController,
     ContentMapController,
     UsageController,
+    PipelineRunController,
   ],
   providers: [
     ProjectService,
@@ -59,6 +62,7 @@ import { BudgetModule } from "../../application/services/budget.module";
     ClipService,
     ContentMapService,
     UsageService,
+    PipelineRunService,
     { provide: PROJECT_REPOSITORY, useClass: PrismaProjectRepository },
     { provide: PROJECT_SOURCE_REPOSITORY, useClass: PrismaProjectSourceRepository },
     { provide: PROJECT_SCENE_REPOSITORY, useClass: PrismaProjectSceneRepository },
