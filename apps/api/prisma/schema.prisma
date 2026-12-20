@@ -265,6 +265,10 @@ model Project {
   name                String
   description         String?
   status              String    @default("active")
+  /// S-B (PRD §10): production settings (mode/language/clipCount/...).
+  /// Null = DEFAULT_PROJECT_SETTINGS; each PipelineRun snapshots a frozen
+  /// copy onto itself so a mid-run change cannot move the goalposts.
+  settingsJson        Json?
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
   user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -275,6 +279,7 @@ model Project {
   clips               GeneratedClip[]
   contentMaps         ContentMap[]
   exportPackages      ExportPackage[]
+  pipelineRuns        PipelineRun[]
 
   @@index([userId])
   @@index([userId, status])
@@ -310,6 +315,7 @@ model ProjectSource {
   scenes            ProjectScene[]
   clips             GeneratedClip[]
   contentMaps       ContentMap[]
+  pipelineRuns      PipelineRun[]
 
   @@unique([projectId, youtubeVideoId])
   @@index([projectId])
@@ -432,6 +438,65 @@ model GeneratedClip {
 // MediaAsset.projectId and Artifact.projectId are index-only scoping, never
 // the authorization source (TECH-13: every read joins clip -> project -> user).
 
+/// S-B pipeline orchestration (docs/specs/SB-PIPELINE-ORCHESTRATOR.md).
+/// One PipelineRun = one end-to-end pass of the auto-chained stages for a
+/// source, executing a FROZEN snapshot of the project settings (PRD §10).
+/// `idempotencyKey` is optional; Postgres allows many NULLs, so keyless runs
+/// are never deduplicated while keyed runs are (create-run is idempotent).
+model PipelineRun {
+  id             String    @id @default(uuid())
+  projectId      String
+  sourceId       String
+  /// Snapshot of Project.mode at run creation ("automatic" | "assisted").
+  mode           String    @default("assisted")
+  /// Frozen `ProjectSettings` (packages/shared `ProjectSettingsSchema`).
+  settingsJson   Json
+  /// pending → running → completed | failed | cancelled.
+  status         String    @default("pending")
+  currentStage   String?
+  idempotencyKey String?
+  startedAt      DateTime?
+  completedAt    DateTime?
+  /// Sanitized, capped — never a storage key or a stack trace.
+  errorMessage   String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  project        Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  source         ProjectSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  stageExecutions StageExecution[]
+
+  @@unique([projectId, idempotencyKey])
+  @@index([projectId, status])
+  @@index([status, createdAt])
+}
+
+/// One stage of a PipelineRun. `stage` + `runId` are unique so at-least-once
+/// queue delivery cannot double-apply a stage (idempotent stage entry, AC-15).
+model StageExecution {
+  id           String    @id @default(uuid())
+  runId        String
+  /// Value of `PipelineStage` (packages/shared).
+  stage        String
+  order        Int
+  /// pending → running → completed | failed | skipped | cancelled.
+  status       String    @default("pending")
+  attempt      Int       @default(0)
+  startedAt    DateTime?
+  completedAt  DateTime?
+  /// Sanitized, capped failure reason.
+  errorMessage String?
+  /// Wall-clock duration of the last attempt (ms).
+  durationMs   Int?
+  /// Stage output summary (counts, provider/model/version) — provenance.
+  artifactJson Json?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  run          PipelineRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, stage])
+  @@index([runId, status])
+}
+
 model MediaAsset {
   id          String   @id @default(uuid())
   projectId   String?  // index-only scoping (no FK); orphans preserved
@@ -459,7 +524,10 @@ model Artifact {
   hash             String    // artifactHash (canonical manifest)
   payload          Json?     // null for render (D5)
   mediaAssetId     String?
-  stageExecutionId String?   // added in M3A
+  /// Index-only pointer to the StageExecution that produced this artifact
+  /// (no FK: deleting a run must never Restrict artifact retention, same
+  /// policy as MediaAsset.projectId — TECH-13 scoping, not a join source).
+  stageExecutionId String?   // added in M3A; S-B makes it meaningful
   createdAt        DateTime  @default(now())
   mediaAsset       MediaAsset? @relation(fields: [mediaAssetId], references: [id], onDelete: Restrict)
   renderJobs       RenderJob[]
@@ -467,6 +535,7 @@ model Artifact {
   @@index([projectId])
   @@index([type])
   @@index([hash])
+  @@index([stageExecutionId])
 }
 
 /// C3b — retention snapshot (PRD §16 decision record: source media + proxies

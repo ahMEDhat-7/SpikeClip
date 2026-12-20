@@ -92,6 +92,7 @@ describe("class profiles (ARCHITECTURE.md §4)", () => {
         "contentUnderstanding",
         "exportPackage",
         "heatmap",
+        "pipeline",
         "projectExport",
         "render",
         "retention",

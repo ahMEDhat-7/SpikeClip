@@ -1,8 +1,17 @@
 import { Injectable } from "@nestjs/common";
-import type { Prisma } from "@prisma/client";
+import type { Prisma, Project as PrismaProjectRow } from "@prisma/client";
 import { PrismaService } from "../prisma.service";
-import { Project, createProject } from "../../../domain/entities/project.entity";
+import { Project, createProject, type ProjectData } from "../../../domain/entities/project.entity";
 import type { ProjectRepository } from "../../../domain/repositories/project.repository";
+
+/**
+ * S-B (B2): map a Prisma row to the domain shape, exposing the validated
+ * settings snapshot as `settings` (the DB column stays `settingsJson`).
+ */
+function toProjectData(record: PrismaProjectRow): ProjectData {
+  const { settingsJson, ...rest } = record;
+  return { ...rest, settings: settingsJson ?? null };
+}
 
 /**
  * Object keys owned by a project, bucketed by retention window
@@ -60,7 +69,7 @@ export class PrismaProjectRepository implements ProjectRepository {
 
   async findById(id: string): Promise<Project | null> {
     const record = await this.prisma.project.findUnique({ where: { id } });
-    return record ? createProject(record) : null;
+    return record ? createProject(toProjectData(record)) : null;
   }
 
   async findByUserId(userId: string): Promise<Project[]> {
@@ -68,7 +77,7 @@ export class PrismaProjectRepository implements ProjectRepository {
       where: { userId },
       orderBy: { createdAt: "desc" },
     });
-    return records.map(createProject);
+    return records.map((r) => createProject(toProjectData(r)));
   }
 
   async findByOrganizationIds(organizationIds: string[]): Promise<Project[]> {
@@ -77,7 +86,7 @@ export class PrismaProjectRepository implements ProjectRepository {
       where: { organizationId: { in: organizationIds } },
       orderBy: { createdAt: "desc" },
     });
-    return records.map(createProject);
+    return records.map((r) => createProject(toProjectData(r)));
   }
 
   async create(data: {
@@ -86,6 +95,7 @@ export class PrismaProjectRepository implements ProjectRepository {
     description?: string;
     youtubeConnectionId?: string;
     organizationId?: string;
+    settingsJson?: unknown;
   }): Promise<Project> {
     const record = await this.prisma.project.create({
       data: {
@@ -96,14 +106,30 @@ export class PrismaProjectRepository implements ProjectRepository {
         // Omitting the key (rather than passing undefined) keeps the column
         // NULL for personal projects — Prisma treats the two differently.
         ...(data.organizationId !== undefined ? { organizationId: data.organizationId } : {}),
+        ...(data.settingsJson !== undefined
+          ? { settingsJson: data.settingsJson as Prisma.InputJsonValue }
+          : {}),
       },
     });
-    return createProject(record);
+    return createProject(toProjectData(record));
   }
 
-  async update(id: string, data: Partial<{ name: string; description: string; status: string }>): Promise<Project> {
-    const record = await this.prisma.project.update({ where: { id }, data });
-    return createProject(record);
+  async update(
+    id: string,
+    data: Partial<{ name: string; description: string; status: string; settingsJson: unknown }>,
+  ): Promise<Project> {
+    const record = await this.prisma.project.update({
+      where: { id },
+      data: {
+        ...(data.name !== undefined ? { name: data.name } : {}),
+        ...(data.description !== undefined ? { description: data.description } : {}),
+        ...(data.status !== undefined ? { status: data.status } : {}),
+        ...(data.settingsJson !== undefined
+          ? { settingsJson: data.settingsJson as Prisma.InputJsonValue }
+          : {}),
+      },
+    });
+    return createProject(toProjectData(record));
   }
 
   /**

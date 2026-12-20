@@ -121,6 +121,8 @@ export const QueueName = {
   EXPORT_PACKAGE: "export-package",
   /** C3b retention sweep queue (PRD §16; one job = one daily purge pass). */
   RETENTION: "retention",
+  /** S-B pipeline orchestration queue (one job = one StageExecution). */
+  PIPELINE: "pipeline",
 } as const;
 export type QueueNameValue = (typeof QueueName)[keyof typeof QueueName];
 

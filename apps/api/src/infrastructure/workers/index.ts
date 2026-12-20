@@ -12,8 +12,10 @@ import { createSceneGenerationWorker } from "./scene-generation.worker";
 import { createProjectExportWorker } from "./project-export.worker";
 import { createContentUnderstandingWorker } from "./content-understanding.worker";
 import { createExportPackageWorker } from "./export-package.worker";
+import { createPipelineWorker, recoverPipelineRuns, type PipelineWorkerHandle } from "./pipeline.worker";
 import { createRetentionWorker, type StartedRetentionWorker } from "./retention.worker";
 import { OpenAiCompatibleTranscriptionProvider } from "../external/transcription/openai-compatible-transcription.provider";
+import { createSceneGenerationServiceForWorker } from "../../application/services/scene-generation.module";
 import { createRenderWorker, type StartedRenderWorker } from "../render/render.worker";
 import { closeProgressPublisher } from "../redis/progress-publisher";
 import {
@@ -33,6 +35,8 @@ let sceneGenerationWorker: Worker | null = null;
 let projectExportWorker: Worker | null = null;
 let contentUnderstandingWorker: Worker | null = null;
 let exportPackageWorker: Worker | null = null;
+// S-B pipeline stage orchestrator (network class).
+let pipelineWorker: PipelineWorkerHandle | null = null;
 // C3b retention sweep (PRD §16): worker + its scheduler queue, closed together.
 let retentionWorker: StartedRetentionWorker | null = null;
 // M1-08 render worker (D-R06): additive. May be null when the DB-backed
@@ -83,6 +87,22 @@ function tryStartWorkers(
     }
     if (isEnabled("exportPackage")) {
       exportPackageWorker = createExportPackageWorker({ prisma, storage });
+    }
+    if (isEnabled("pipeline")) {
+      pipelineWorker = createPipelineWorker({
+        prisma,
+        storage,
+        ffmpeg: ffmpeg ?? new FfmpegService(),
+        ytdlp,
+        transcription: new OpenAiCompatibleTranscriptionProvider(),
+        sceneGeneration: createSceneGenerationServiceForWorker(prisma, ytdlp),
+      });
+      // AC-15 recovery: fire-and-forget so a Redis/DB blip during recovery
+      // cannot block the other workers — a failure is logged and retried by
+      // the next process start (recovery is idempotent).
+      void recoverPipelineRuns(prisma).catch((error: unknown) => {
+        logger.error("Pipeline run recovery failed (will retry on restart):", error);
+      });
     }
     if (isEnabled("retention")) {
       retentionWorker = createRetentionWorker({ prisma, storage });
@@ -205,6 +225,14 @@ export async function stopWorkers(): Promise<void> {
   if (exportPackageWorker) {
     await exportPackageWorker.close();
     exportPackageWorker = null;
+  }
+  if (pipelineWorker) {
+    try {
+      await pipelineWorker.close();
+    } catch (error) {
+      logger.warn("Pipeline worker close error (continuing shutdown):", error);
+    }
+    pipelineWorker = null;
   }
   if (retentionWorker) {
     // Best-effort per handle (mirrors render): one close failure must not

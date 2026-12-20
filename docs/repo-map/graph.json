@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-17T07:27:24.770Z",
-  "commit": "601f6b4b7f223402384c956d0f7b415a6fa9ca65",
+  "generatedAt": "2026-12-19T14:05:14.263Z",
+  "commit": "8baaf5f8847d6677f3fb21c77d96ac0cc795d8af",
   "generator": "scripts/repo-map.ts",
   "notes": [
     "module-level import edges aggregated from dependency-cruiser file-level output",
@@ -13,7 +13,7 @@
       "id": "file:apps/api/src/app.module.ts",
       "kind": "file",
       "path": "apps/api/src/app.module.ts",
-      "loc": 81,
+      "loc": 90,
       "mod": "module:api/app-shell"
     },
     {
@@ -66,6 +66,13 @@
       "mod": "module:api/application"
     },
     {
+      "id": "file:apps/api/src/application/services/__tests__/budget.service.spec.ts",
+      "kind": "file",
+      "path": "apps/api/src/application/services/__tests__/budget.service.spec.ts",
+      "loc": 157,
+      "mod": "module:api/application"
+    },
+    {
       "id": "file:apps/api/src/application/services/__tests__/export-package.service.spec.ts",
       "kind": "file",
       "path": "apps/api/src/application/services/__tests__/export-package.service.spec.ts",
@@ -84,6 +91,20 @@
       "kind": "file",
       "path": "apps/api/src/application/services/__tests__/organization.service.spec.ts",
       "loc": 532,
+      "mod": "module:api/application"
+    },
+    {
+      "id": "file:apps/api/src/application/services/__tests__/pipeline-orchestrator.spec.ts",
+      "kind": "file",
+      "path": "apps/api/src/application/services/__tests__/pipeline-orchestrator.spec.ts",
+      "loc": 429,
+      "mod": "module:api/application"
+    },
+    {
+      "id": "file:apps/api/src/application/services/__tests__/pipeline-stages.spec.ts",
+      "kind": "file",
+      "path": "apps/api/src/application/services/__tests__/pipeline-stages.spec.ts",
+      "loc": 467,
       "mod": "module:api/application"
     },
     {
@@ -129,6 +150,20 @@
       "mod": "module:api/application"
     },
     {
+      "id": "file:apps/api/src/application/services/budget.module.ts",
+      "kind": "file",
+      "path": "apps/api/src/application/services/budget.module.ts",
+      "loc": 16,
+      "mod": "module:api/application"
+    },
+    {
+      "id": "file:apps/api/src/application/services/budget.service.ts",
+      "kind": "file",
+      "path": "apps/api/src/application/services/budget.service.ts",
+      "loc": 128,
+      "mod": "module:api/application"
+    },
+    {
       "id": "file:apps/api/src/application/services/export-package.service.ts",
       "kind": "file",
       "path": "apps/api/src/application/services/export-package.service.ts",
@@ -171,6 +206,20 @@
       "mod": "module:api/application"
     },
     {
+      "id": "file:apps/api/src/application/services/pipeline-orchestrator.ts",
+      "kind": "file",
+      "path": "apps/api/src/application/services/pipeline-orchestrator.ts",
+      "loc": 394,
+      "mod": "module:api/application"
+    },
+    {
+      "id": "file:apps/api/src/application/services/pipeline-stages.ts",
+      "kind": "file",
+      "path": "apps/api/src/application/services/pipeline-stages.ts",
+      "loc": 527,
+      "mod": "module:api/application"
+    },
+    {
       "id": "file:apps/api/src/application/services/project-access.service.ts",
       "kind": "file",
       "path": "apps/api/src/application/services/project-access.service.ts",
@@ -195,7 +244,7 @@
       "id": "file:apps/api/src/application/services/scene-generation.module.ts",
       "kind": "file",
       "path": "apps/api/src/application/services/scene-generation.module.ts",
-      "loc": 33,
+      "loc": 56,
       "mod": "module:api/application"
     },
     {
@@ -237,7 +286,7 @@
       "id": "file:apps/api/src/domain/audit-actions.ts",
       "kind": "file",
       "path": "apps/api/src/domain/audit-actions.ts",
-      "loc": 29,
+      "loc": 31,
       "mod": "module:api/domain"
     },
     {
@@ -314,7 +363,7 @@
       "id": "file:apps/api/src/domain/entities/project.entity.ts",
       "kind": "file",
       "path": "apps/api/src/domain/entities/project.entity.ts",
-      "loc": 35,
+      "loc": 41,
       "mod": "module:api/domain"
     },
     {
@@ -336,6 +385,13 @@
       "kind": "file",
       "path": "apps/api/src/domain/errors/persistence-error.ts",
       "loc": 41,
+      "mod": "module:api/domain"
+    },
+    {
+      "id": "file:apps/api/src/domain/exceptions/budget-exceeded.exception.ts",
+      "kind": "file",
+      "path": "apps/api/src/domain/exceptions/budget-exceeded.exception.ts",
+      "loc": 31,
       "mod": "module:api/domain"
     },
     {
@@ -447,7 +503,7 @@
       "id": "file:apps/api/src/domain/repositories/project.repository.ts",
       "kind": "file",
       "path": "apps/api/src/domain/repositories/project.repository.ts",
-      "loc": 32,
+      "loc": 37,
       "mod": "module:api/domain"
     },
     {
@@ -468,7 +524,7 @@
       "id": "file:apps/api/src/domain/services/queue.ts",
       "kind": "file",
       "path": "apps/api/src/domain/services/queue.ts",
-      "loc": 82,
+      "loc": 115,
       "mod": "module:api/domain"
     },
     {
@@ -636,7 +692,7 @@
       "id": "file:apps/api/src/infrastructure/database/edit-document/__tests__/edit-document-persistence.spec.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/database/edit-document/__tests__/edit-document-persistence.spec.ts",
-      "loc": 593,
+      "loc": 594,
       "mod": "module:api/infra/database"
     },
     {
@@ -797,7 +853,7 @@
       "id": "file:apps/api/src/infrastructure/database/repositories/prisma-project.repository.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/database/repositories/prisma-project.repository.ts",
-      "loc": 157,
+      "loc": 183,
       "mod": "module:api/infra/database"
     },
     {
@@ -958,7 +1014,7 @@
       "id": "file:apps/api/src/infrastructure/external/queue.service.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/external/queue.service.ts",
-      "loc": 214,
+      "loc": 277,
       "mod": "module:api/infra/external"
     },
     {
@@ -1249,10 +1305,17 @@
       "mod": "module:api/infra/workers"
     },
     {
+      "id": "file:apps/api/src/infrastructure/workers/__tests__/pipeline.worker.spec.ts",
+      "kind": "file",
+      "path": "apps/api/src/infrastructure/workers/__tests__/pipeline.worker.spec.ts",
+      "loc": 260,
+      "mod": "module:api/infra/workers"
+    },
+    {
       "id": "file:apps/api/src/infrastructure/workers/__tests__/worker-classes.spec.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/workers/__tests__/worker-classes.spec.ts",
-      "loc": 138,
+      "loc": 139,
       "mod": "module:api/infra/workers"
     },
     {
@@ -1287,7 +1350,14 @@
       "id": "file:apps/api/src/infrastructure/workers/index.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/workers/index.ts",
-      "loc": 233,
+      "loc": 261,
+      "mod": "module:api/infra/workers"
+    },
+    {
+      "id": "file:apps/api/src/infrastructure/workers/pipeline.worker.ts",
+      "kind": "file",
+      "path": "apps/api/src/infrastructure/workers/pipeline.worker.ts",
+      "loc": 303,
       "mod": "module:api/infra/workers"
     },
     {
@@ -1308,7 +1378,7 @@
       "id": "file:apps/api/src/infrastructure/workers/scene-generation.worker.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/workers/scene-generation.worker.ts",
-      "loc": 228,
+      "loc": 95,
       "mod": "module:api/infra/workers"
     },
     {
@@ -1329,7 +1399,7 @@
       "id": "file:apps/api/src/infrastructure/workers/worker-classes.ts",
       "kind": "file",
       "path": "apps/api/src/infrastructure/workers/worker-classes.ts",
-      "loc": 155,
+      "loc": 159,
       "mod": "module:api/infra/workers"
     },
     {
@@ -1406,7 +1476,70 @@
       "id": "file:apps/api/src/main.ts",
       "kind": "file",
       "path": "apps/api/src/main.ts",
-      "loc": 138,
+      "loc": 144,
+      "mod": "module:api/app-shell"
+    },
+    {
+      "id": "file:apps/api/src/metrics/__tests__/metrics-access.spec.ts",
+      "kind": "file",
+      "path": "apps/api/src/metrics/__tests__/metrics-access.spec.ts",
+      "loc": 66,
+      "mod": "module:api/app-shell"
+    },
+    {
+      "id": "file:apps/api/src/metrics/__tests__/metrics.controller.spec.ts",
+      "kind": "file",
+      "path": "apps/api/src/metrics/__tests__/metrics.controller.spec.ts",
+      "loc": 68,
+      "mod": "module:api/app-shell"
+    },
+    {
+      "id": "file:apps/api/src/metrics/__tests__/metrics.middleware.spec.ts",
+      "kind": "file",
+      "path": "apps/api/src/metrics/__tests__/metrics.middleware.spec.ts",
+      "loc": 67,
+      "mod": "module:api/app-shell"
+    },
+    {
+      "id": "file:apps/api/src/metrics/__tests__/metrics.service.spec.ts",
+      "kind": "file",
+      "path": "apps/api/src/metrics/__tests__/metrics.service.spec.ts",
+      "loc": 74,
+      "mod": "module:api/app-shell"
+    },
+    {
+      "id": "file:apps/api/src/metrics/metrics-access.ts",
+      "kind": "file",
+      "path": "apps/api/src/metrics/metrics-access.ts",
+      "loc": 67,
+      "mod": "module:api/app-shell"
+    },
+    {
+      "id": "file:apps/api/src/metrics/metrics.controller.ts",
+      "kind": "file",
+      "path": "apps/api/src/metrics/metrics.controller.ts",
+      "loc": 53,
+      "mod": "module:api/app-shell"
+    },
+    {
+      "id": "file:apps/api/src/metrics/metrics.middleware.ts",
+      "kind": "file",
+      "path": "apps/api/src/metrics/metrics.middleware.ts",
+      "loc": 59,
+      "mod": "module:api/app-shell"
+    },
+    {
+      "id": "file:apps/api/src/metrics/metrics.module.ts",
+      "kind": "file",
+      "path": "apps/api/src/metrics/metrics.module.ts",
+      "loc": 18,
+      "mod": "module:api/app-shell"
+    },
+    {
+      "id": "file:apps/api/src/metrics/metrics.service.ts",
+      "kind": "file",
+      "path": "apps/api/src/metrics/metrics.service.ts",
+      "loc": 96,
       "mod": "module:api/app-shell"
     },
     {
@@ -1452,10 +1585,17 @@
       "mod": "module:api/presentation/exports"
     },
     {
+      "id": "file:apps/api/src/presentation/filters/__tests__/exception.filter.spec.ts",
+      "kind": "file",
+      "path": "apps/api/src/presentation/filters/__tests__/exception.filter.spec.ts",
+      "loc": 64,
+      "mod": "module:api/presentation/filters"
+    },
+    {
       "id": "file:apps/api/src/presentation/filters/exception.filter.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/filters/exception.filter.ts",
-      "loc": 77,
+      "loc": 83,
       "mod": "module:api/presentation/filters"
     },
     {
@@ -1546,14 +1686,14 @@
       "id": "file:apps/api/src/presentation/projects/__tests__/content-map.service.spec.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/projects/__tests__/content-map.service.spec.ts",
-      "loc": 188,
+      "loc": 242,
       "mod": "module:api/presentation/projects"
     },
     {
       "id": "file:apps/api/src/presentation/projects/__tests__/scene.service.spec.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/projects/__tests__/scene.service.spec.ts",
-      "loc": 166,
+      "loc": 215,
       "mod": "module:api/presentation/projects"
     },
     {
@@ -1588,28 +1728,42 @@
       "id": "file:apps/api/src/presentation/projects/content-map.service.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/projects/content-map.service.ts",
-      "loc": 102,
+      "loc": 107,
+      "mod": "module:api/presentation/projects"
+    },
+    {
+      "id": "file:apps/api/src/presentation/projects/pipeline-run.controller.ts",
+      "kind": "file",
+      "path": "apps/api/src/presentation/projects/pipeline-run.controller.ts",
+      "loc": 84,
+      "mod": "module:api/presentation/projects"
+    },
+    {
+      "id": "file:apps/api/src/presentation/projects/pipeline-run.service.ts",
+      "kind": "file",
+      "path": "apps/api/src/presentation/projects/pipeline-run.service.ts",
+      "loc": 265,
       "mod": "module:api/presentation/projects"
     },
     {
       "id": "file:apps/api/src/presentation/projects/project.controller.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/projects/project.controller.ts",
-      "loc": 70,
+      "loc": 72,
       "mod": "module:api/presentation/projects"
     },
     {
       "id": "file:apps/api/src/presentation/projects/project.service.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/projects/project.service.ts",
-      "loc": 88,
+      "loc": 137,
       "mod": "module:api/presentation/projects"
     },
     {
       "id": "file:apps/api/src/presentation/projects/projects.module.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/projects/projects.module.ts",
-      "loc": 68,
+      "loc": 75,
       "mod": "module:api/presentation/projects"
     },
     {
@@ -1623,7 +1777,7 @@
       "id": "file:apps/api/src/presentation/projects/scene.service.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/projects/scene.service.ts",
-      "loc": 72,
+      "loc": 79,
       "mod": "module:api/presentation/projects"
     },
     {
@@ -1686,7 +1840,7 @@
       "id": "file:apps/api/src/presentation/v1/__tests__/v1-helpers.spec.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/v1/__tests__/v1-helpers.spec.ts",
-      "loc": 177,
+      "loc": 198,
       "mod": "module:api/presentation/v1"
     },
     {
@@ -1721,7 +1875,7 @@
       "id": "file:apps/api/src/presentation/v1/v1-exceptions.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/v1/v1-exceptions.ts",
-      "loc": 86,
+      "loc": 90,
       "mod": "module:api/presentation/v1"
     },
     {
@@ -1742,7 +1896,7 @@
       "id": "file:apps/api/src/presentation/v1/v1-problem-details.filter.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/v1/v1-problem-details.filter.ts",
-      "loc": 190,
+      "loc": 201,
       "mod": "module:api/presentation/v1"
     },
     {
@@ -1763,14 +1917,14 @@
       "id": "file:apps/api/src/presentation/v1/v1.module.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/v1/v1.module.ts",
-      "loc": 44,
+      "loc": 45,
       "mod": "module:api/presentation/v1"
     },
     {
       "id": "file:apps/api/src/presentation/v1/v1.service.ts",
       "kind": "file",
       "path": "apps/api/src/presentation/v1/v1.service.ts",
-      "loc": 750,
+      "loc": 758,
       "mod": "module:api/presentation/v1"
     },
     {
@@ -2950,6 +3104,13 @@
       "mod": "module:shared/core"
     },
     {
+      "id": "file:packages/shared/src/__tests__/pipeline.test.ts",
+      "kind": "file",
+      "path": "packages/shared/src/__tests__/pipeline.test.ts",
+      "loc": 197,
+      "mod": "module:shared/core"
+    },
+    {
       "id": "file:packages/shared/src/__tests__/studio-actions.schema.test.ts",
       "kind": "file",
       "path": "packages/shared/src/__tests__/studio-actions.schema.test.ts",
@@ -3023,7 +3184,7 @@
       "id": "file:packages/shared/src/constants.ts",
       "kind": "file",
       "path": "packages/shared/src/constants.ts",
-      "loc": 205,
+      "loc": 207,
       "mod": "module:shared/core"
     },
     {
@@ -3324,7 +3485,7 @@
       "id": "file:packages/shared/src/index.ts",
       "kind": "file",
       "path": "packages/shared/src/index.ts",
-      "loc": 19,
+      "loc": 20,
       "mod": "module:shared/core"
     },
     {
@@ -3368,6 +3529,27 @@
       "path": "packages/shared/src/organization/roles.ts",
       "loc": 125,
       "mod": "module:shared/organization"
+    },
+    {
+      "id": "file:packages/shared/src/pipeline/boundary-optimization.ts",
+      "kind": "file",
+      "path": "packages/shared/src/pipeline/boundary-optimization.ts",
+      "loc": 235,
+      "mod": "module:shared/pipeline"
+    },
+    {
+      "id": "file:packages/shared/src/pipeline/constants.ts",
+      "kind": "file",
+      "path": "packages/shared/src/pipeline/constants.ts",
+      "loc": 162,
+      "mod": "module:shared/pipeline"
+    },
+    {
+      "id": "file:packages/shared/src/pipeline/index.ts",
+      "kind": "file",
+      "path": "packages/shared/src/pipeline/index.ts",
+      "loc": 3,
+      "mod": "module:shared/pipeline"
     },
     {
       "id": "file:packages/shared/src/studio-actions.ts",
@@ -3549,6 +3731,10 @@
       "kind": "module"
     },
     {
+      "id": "module:shared/pipeline",
+      "kind": "module"
+    },
+    {
       "id": "module:shared/usage",
       "kind": "module"
     },
@@ -3598,6 +3784,10 @@
     },
     {
       "id": "queue:export-package",
+      "kind": "queue"
+    },
+    {
+      "id": "queue:pipeline",
       "kind": "queue"
     },
     {
@@ -3803,6 +3993,14 @@
       "path": "apps/api/src/infrastructure/auth/me.controller.ts"
     },
     {
+      "id": "route:GET /api/metrics",
+      "kind": "route",
+      "method": "GET",
+      "subpath": "/api/metrics",
+      "handler": "MetricsController.scrape",
+      "path": "apps/api/src/metrics/metrics.controller.ts"
+    },
+    {
       "id": "route:GET /api/organizations",
       "kind": "route",
       "method": "GET",
@@ -3913,6 +4111,22 @@
       "subpath": "/api/projects/:projectId/exports/:exportId/file",
       "handler": "ExportPackageController.file",
       "path": "apps/api/src/presentation/exports/export-package.controller.ts"
+    },
+    {
+      "id": "route:GET /api/projects/:projectId/pipeline-runs",
+      "kind": "route",
+      "method": "GET",
+      "subpath": "/api/projects/:projectId/pipeline-runs",
+      "handler": "PipelineRunController.list",
+      "path": "apps/api/src/presentation/projects/pipeline-run.controller.ts"
+    },
+    {
+      "id": "route:GET /api/projects/:projectId/pipeline-runs/:runId",
+      "kind": "route",
+      "method": "GET",
+      "subpath": "/api/projects/:projectId/pipeline-runs/:runId",
+      "handler": "PipelineRunController.get",
+      "path": "apps/api/src/presentation/projects/pipeline-run.controller.ts"
     },
     {
       "id": "route:GET /api/projects/:projectId/scenes",
@@ -4362,6 +4576,22 @@
       "path": "apps/api/src/presentation/exports/export-package.controller.ts"
     },
     {
+      "id": "route:POST /api/projects/:projectId/pipeline-runs",
+      "kind": "route",
+      "method": "POST",
+      "subpath": "/api/projects/:projectId/pipeline-runs",
+      "handler": "PipelineRunController.start",
+      "path": "apps/api/src/presentation/projects/pipeline-run.controller.ts"
+    },
+    {
+      "id": "route:POST /api/projects/:projectId/pipeline-runs/:runId/cancel",
+      "kind": "route",
+      "method": "POST",
+      "subpath": "/api/projects/:projectId/pipeline-runs/:runId/cancel",
+      "handler": "PipelineRunController.cancel",
+      "path": "apps/api/src/presentation/projects/pipeline-run.controller.ts"
+    },
+    {
       "id": "route:POST /api/projects/:projectId/scenes/generate/:sourceId",
       "kind": "route",
       "method": "POST",
@@ -4580,6 +4810,11 @@
       "store": "postgres"
     },
     {
+      "id": "table:postgres.PipelineRun",
+      "kind": "table",
+      "store": "postgres"
+    },
+    {
       "id": "table:postgres.Project",
       "kind": "table",
       "store": "postgres"
@@ -4606,6 +4841,11 @@
     },
     {
       "id": "table:postgres.Session",
+      "kind": "table",
+      "store": "postgres"
+    },
+    {
+      "id": "table:postgres.StageExecution",
       "kind": "table",
       "store": "postgres"
     },
@@ -4672,6 +4912,11 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:apps/api/src/application/services/__tests__/budget.service.spec.ts",
+      "to": "module:api/application",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:apps/api/src/application/services/__tests__/export-package.service.spec.ts",
       "to": "module:api/application",
       "type": "belongs-to"
@@ -4683,6 +4928,16 @@
     },
     {
       "from": "file:apps/api/src/application/services/__tests__/organization.service.spec.ts",
+      "to": "module:api/application",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/application/services/__tests__/pipeline-orchestrator.spec.ts",
+      "to": "module:api/application",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/application/services/__tests__/pipeline-stages.spec.ts",
       "to": "module:api/application",
       "type": "belongs-to"
     },
@@ -4717,6 +4972,26 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:apps/api/src/application/services/budget.module.ts",
+      "to": "module:api/application",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/application/services/budget.service.ts",
+      "to": "module:api/application",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/application/services/budget.service.ts",
+      "to": "table:postgres.ContentMap",
+      "type": "reads-writes"
+    },
+    {
+      "from": "file:apps/api/src/application/services/budget.service.ts",
+      "to": "table:postgres.RenderJob",
+      "type": "reads-writes"
+    },
+    {
       "from": "file:apps/api/src/application/services/export-package.service.ts",
       "to": "module:api/application",
       "type": "belongs-to"
@@ -4749,6 +5024,36 @@
     {
       "from": "file:apps/api/src/application/services/pattern-preset.service.ts",
       "to": "table:postgres.PatternPreset",
+      "type": "reads-writes"
+    },
+    {
+      "from": "file:apps/api/src/application/services/pipeline-orchestrator.ts",
+      "to": "module:api/application",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/application/services/pipeline-stages.ts",
+      "to": "module:api/application",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/application/services/pipeline-stages.ts",
+      "to": "table:postgres.ContentMap",
+      "type": "reads-writes"
+    },
+    {
+      "from": "file:apps/api/src/application/services/pipeline-stages.ts",
+      "to": "table:postgres.MediaAsset",
+      "type": "reads-writes"
+    },
+    {
+      "from": "file:apps/api/src/application/services/pipeline-stages.ts",
+      "to": "table:postgres.ProjectScene",
+      "type": "reads-writes"
+    },
+    {
+      "from": "file:apps/api/src/application/services/pipeline-stages.ts",
+      "to": "table:postgres.ProjectSource",
       "type": "reads-writes"
     },
     {
@@ -4888,6 +5193,11 @@
     },
     {
       "from": "file:apps/api/src/domain/errors/persistence-error.ts",
+      "to": "module:api/domain",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/domain/exceptions/budget-exceeded.exception.ts",
       "to": "module:api/domain",
       "type": "belongs-to"
     },
@@ -5493,6 +5803,11 @@
     },
     {
       "from": "file:apps/api/src/infrastructure/external/queue.service.ts",
+      "to": "queue:pipeline",
+      "type": "publishes"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/external/queue.service.ts",
       "to": "queue:project-export",
       "type": "publishes"
     },
@@ -5722,6 +6037,11 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:apps/api/src/infrastructure/workers/__tests__/pipeline.worker.spec.ts",
+      "to": "module:api/infra/workers",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:apps/api/src/infrastructure/workers/__tests__/worker-classes.spec.ts",
       "to": "module:api/infra/workers",
       "type": "belongs-to"
@@ -5780,6 +6100,21 @@
       "from": "file:apps/api/src/infrastructure/workers/index.ts",
       "to": "module:api/infra/workers",
       "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/workers/pipeline.worker.ts",
+      "to": "module:api/infra/workers",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/workers/pipeline.worker.ts",
+      "to": "queue:pipeline",
+      "type": "consumes"
+    },
+    {
+      "from": "file:apps/api/src/infrastructure/workers/pipeline.worker.ts",
+      "to": "queue:pipeline",
+      "type": "publishes"
     },
     {
       "from": "file:apps/api/src/infrastructure/workers/project-export.worker.ts",
@@ -5897,6 +6232,51 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:apps/api/src/metrics/__tests__/metrics-access.spec.ts",
+      "to": "module:api/app-shell",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/metrics/__tests__/metrics.controller.spec.ts",
+      "to": "module:api/app-shell",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/metrics/__tests__/metrics.middleware.spec.ts",
+      "to": "module:api/app-shell",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/metrics/__tests__/metrics.service.spec.ts",
+      "to": "module:api/app-shell",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/metrics/metrics-access.ts",
+      "to": "module:api/app-shell",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/metrics/metrics.controller.ts",
+      "to": "module:api/app-shell",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/metrics/metrics.middleware.ts",
+      "to": "module:api/app-shell",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/metrics/metrics.module.ts",
+      "to": "module:api/app-shell",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/metrics/metrics.service.ts",
+      "to": "module:api/app-shell",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:apps/api/src/presentation/__tests__/upload-cap.middleware.spec.ts",
       "to": "module:api/presentation/__tests__",
       "type": "belongs-to"
@@ -5924,6 +6304,11 @@
     {
       "from": "file:apps/api/src/presentation/exports/exports.module.ts",
       "to": "module:api/presentation/exports",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/presentation/filters/__tests__/exception.filter.spec.ts",
+      "to": "module:api/presentation/filters",
       "type": "belongs-to"
     },
     {
@@ -6029,6 +6414,21 @@
     {
       "from": "file:apps/api/src/presentation/projects/content-map.service.ts",
       "to": "table:postgres.ContentMap",
+      "type": "reads-writes"
+    },
+    {
+      "from": "file:apps/api/src/presentation/projects/pipeline-run.controller.ts",
+      "to": "module:api/presentation/projects",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/presentation/projects/pipeline-run.service.ts",
+      "to": "module:api/presentation/projects",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/api/src/presentation/projects/pipeline-run.service.ts",
+      "to": "table:postgres.PipelineRun",
       "type": "reads-writes"
     },
     {
@@ -7032,6 +7432,11 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:packages/shared/src/__tests__/pipeline.test.ts",
+      "to": "module:shared/core",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:packages/shared/src/__tests__/studio-actions.schema.test.ts",
       "to": "module:shared/core",
       "type": "belongs-to"
@@ -7332,6 +7737,21 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:packages/shared/src/pipeline/boundary-optimization.ts",
+      "to": "module:shared/pipeline",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:packages/shared/src/pipeline/constants.ts",
+      "to": "module:shared/pipeline",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:packages/shared/src/pipeline/index.ts",
+      "to": "module:shared/pipeline",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:packages/shared/src/studio-actions.ts",
       "to": "module:shared/core",
       "type": "belongs-to"
@@ -7569,6 +7989,11 @@
     {
       "from": "module:api/infra/render",
       "to": "module:shared/edit-document",
+      "type": "imports"
+    },
+    {
+      "from": "module:api/infra/workers",
+      "to": "module:api/application",
       "type": "imports"
     },
     {
@@ -7883,6 +8308,11 @@
     },
     {
       "from": "module:shared/core",
+      "to": "module:shared/pipeline",
+      "type": "imports"
+    },
+    {
+      "from": "module:shared/core",
       "to": "module:shared/usage",
       "type": "imports"
     },
@@ -8012,6 +8442,11 @@
       "type": "handled-by"
     },
     {
+      "from": "route:GET /api/metrics",
+      "to": "file:apps/api/src/metrics/metrics.controller.ts",
+      "type": "handled-by"
+    },
+    {
       "from": "route:GET /api/organizations/:organizationId/audit",
       "to": "file:apps/api/src/presentation/organizations/organizations.controller.ts",
       "type": "handled-by"
@@ -8069,6 +8504,16 @@
     {
       "from": "route:GET /api/projects/:projectId/exports",
       "to": "file:apps/api/src/presentation/exports/export-package.controller.ts",
+      "type": "handled-by"
+    },
+    {
+      "from": "route:GET /api/projects/:projectId/pipeline-runs/:runId",
+      "to": "file:apps/api/src/presentation/projects/pipeline-run.controller.ts",
+      "type": "handled-by"
+    },
+    {
+      "from": "route:GET /api/projects/:projectId/pipeline-runs",
+      "to": "file:apps/api/src/presentation/projects/pipeline-run.controller.ts",
       "type": "handled-by"
     },
     {
@@ -8364,6 +8809,16 @@
     {
       "from": "route:POST /api/projects/:projectId/exports",
       "to": "file:apps/api/src/presentation/exports/export-package.controller.ts",
+      "type": "handled-by"
+    },
+    {
+      "from": "route:POST /api/projects/:projectId/pipeline-runs/:runId/cancel",
+      "to": "file:apps/api/src/presentation/projects/pipeline-run.controller.ts",
+      "type": "handled-by"
+    },
+    {
+      "from": "route:POST /api/projects/:projectId/pipeline-runs",
+      "to": "file:apps/api/src/presentation/projects/pipeline-run.controller.ts",
       "type": "handled-by"
     },
     {
