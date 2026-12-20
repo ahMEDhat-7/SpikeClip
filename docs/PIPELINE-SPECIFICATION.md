@@ -418,6 +418,15 @@ Content checks:
 
 Status: passed, warning, failed, review-required. Warnings are not automatically fatal.
 
+**Implemented (S-D D1):** the M1 gate (`qa.ts`, 13 checks) plus the M5
+completion (`qa-m5.ts`) cover technical checks with `blackdetect`/
+`freezedetect` (black/frozen), `volumedetect`/`loudnorm` (clipping,
+loudness), stream `start_time` delta (A/V sync), pixel-level caption-band
+non-blank, OCR legibility (conditional on `OCR_PATH`) and soft-subtitle
+presence — 21 closed check IDs, thresholds and marks in
+`qa-warnings.md` (D-QA-W1/D-QA-W2). Visual crop/subject checks and
+content-level checks remain assisted-review items.
+
 ## 15. Stage 13 — Export and packaging
 
 - Individual MP4 downloads.

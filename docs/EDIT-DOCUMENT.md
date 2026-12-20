@@ -886,6 +886,9 @@ export const QaCheckSchema = z.strictObject({
     "FILE_READABLE","CONTAINER_MP4","VIDEO_CODEC_H264","PIXEL_FORMAT_YUV420P",
     "DIMENSIONS_EXACT","SAR_1_1","FPS_MATCH","AUDIO_PRESENT","AUDIO_AAC_LC",
     "AUDIO_48K_STEREO","DURATION_TOLERANCE","CAPTION_TRACK_RENDERED","CAPTION_SAFE_AREA",
+    // S-D D1 — M5 (FR-016 completion)
+    "BLACK_FRAME","FROZEN_FRAME","AUDIO_CLIP","LOUDNESS","AV_SYNC",
+    "OCR_LEGIBILITY","PIXEL_NONBLANK","SUBTITLE_STREAM",
   ]),
   status: z.enum(["pass","warn","fail"]),
   expected: z.string().max(200),
@@ -904,11 +907,33 @@ export const QaReportSchema = z.strictObject({
 
 `QaReport` is a Zod schema; `evidence`/`observed` never contain paths, stderr or storage keys (`M-15`). Stored inline on `RenderJob` (`qaOutcome`, `qaReport`, `qaCheckedAt`); no `QualityReport` table in M1 (`D9`).
 
-### 12.2 M1 QA scope vs FR-016 delta
+### 12.2 M1 QA scope + M5 completion (S-D D1)
 
 **In M1 (blocking unless marked warn):** file opens; container `mp4`; video `h264`/`yuv420p`; dimensions exactly 1080×1920; SAR 1:1; fps = profile; audio stream present, AAC-LC, 48000 Hz, 2 ch; duration within tolerance; caption track rendered (expected cue count in the compiled plan); every caption rectangle inside `safeArea.caption`.
 
-**Deferred to M5 (explicit acceptance delta):** black/frozen-frame detection, audio clipping/loudness, A/V sync measurement, OCR legibility, full FR-016 coverage. M1 **must not claim** FR-016 is complete (`B-12`, `P-04`).
+**M5 (implemented — S-D D1; the former FR-016 delta `B-12`/`P-04` closes):**
+- `BLACK_FRAME` / `FROZEN_FRAME` — `blackdetect`/`freezedetect` over the
+  render; time inside the first/last 0.25 s is tolerated (fades); >20 % of
+  the duration ⇒ blocking `fail`, any remainder ⇒ `warn`.
+- `AUDIO_CLIP` — `volumedetect` peak ≥ −0.1 dBFS ⇒ `warn` (non-blocking).
+- `LOUDNESS` — `loudnorm` integrated loudness outside **[−24, −9] LUFS**
+  ⇒ `warn`; a silent track (peak ≤ −60 dB) passes trivially.
+- `AV_SYNC` — ffprobe stream `start_time` delta beyond **two frame
+  periods** ⇒ blocking `fail`; unmeasurable offsets ⇒ `warn`.
+- `PIXEL_NONBLANK` (M1-11) — one gray frame at the longest cue's midpoint,
+  cropped to the caption safe rect; white-glyph coverage outside
+  **[0.02 %, 60 %]** ⇒ `warn` (contrast-based, warn-only).
+- `OCR_LEGIBILITY` — tesseract on the same band vs the expected cue text
+  (Dice ≥ 0.5); **appended only when `OCR_PATH` configures an engine** —
+  an absent tool means "not applicable", never "verified"; mismatch or
+  engine failure ⇒ `warn`.
+- `SUBTITLE_STREAM` — a soft subtitle stream on the burned-in profile ⇒
+  `warn`.
+
+M5 analysis failures are always `warn` (fail-soft): a media-analysis
+problem can never fail a render the M1 gate verified. Thresholds and the
+warn/fail marks are recorded in `qa-warnings.md` D-QA-W2; measurements
+live in `qa-m5.ts` (typed argv, sanitized output, M-15/M-16).
 
 ### 12.3 Outcome mapping and tolerance
 

@@ -23,20 +23,36 @@
  * tolerance; caption track rendered (cue count of the compiled plan); every
  * caption rectangle inside `safeArea.caption`.
  *
- * **Deferred to M5 (explicit FR-016 delta, TEST-QA-FR016; M1 MUST NOT claim
- * FR-016 complete — B-12):** black/frozen-frame detection, audio
- * clipping/loudness, A-V sync measurement, OCR/pixel legibility.
+ * **M5 (S-D D1 — the former FR-016 delta, B-12/P-04, now implemented):**
+ * black/frozen-frame detection, audio clipping and EBU R128 loudness, A/V
+ * sync measurement, subtitle-stream presence, pixel-level caption-band
+ * non-blank, and OCR legibility (the OCR check is appended only when an
+ * engine is configured via `OCR_PATH` — absent tool ⇒ not applicable, not
+ * reported). Thresholds and warn/fail marks: `qa-m5.ts` + `qa-warnings.md`
+ * D-QA-W2. The closed set is 21 IDs; analysis failures are `warn` (never a
+ * throw), so a media-analysis problem cannot fail an M1-conforming render.
  *
- * Warning candidates (deterministic, documented in `qa-warnings.md`; the
- * spec leaves the exact mark open — this is the implementation decision):
- * `CAPTION_TRACK_RENDERED` (cue-count delta of the server-emitted ASS) and
- * `CAPTION_SAFE_AREA` (static geometry upper bound — a caption's lines at
- * the style's font size may exceed the 88 × 538 px safe-area rectangle; the
- * pixel-level non-blank/overflow assertion is M1-11). Every other check is
- * blocking: a blocking `fail` ⇒ render `failed`.
+ * Warning candidates (deterministic, documented in `qa-warnings.md`):
+ * `CAPTION_TRACK_RENDERED`, `CAPTION_SAFE_AREA`, plus the M5 non-blocking
+ * marks `AUDIO_CLIP`, `LOUDNESS`, `PIXEL_NONBLANK`, `OCR_LEGIBILITY`,
+ * `SUBTITLE_STREAM`, and short (≤20 % duration) `BLACK_FRAME`/`FROZEN_FRAME`
+ * runs (D-QA-W1/D-QA-W2). Every other check is blocking: a blocking `fail`
+ * ⇒ render `failed`.
  */
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import {
+  analyzeM5,
+  captionBandCoverage,
+  classifyAvSync,
+  classifyCaptionBand,
+  classifyLoudness,
+  classifyTimedSegments,
+  CLIP_PEAK_DB,
+  extractCaptionBand,
+  runOcrCheck,
+  type M5Verdict,
+} from "./qa-m5";
 
 const execFileAsync = promisify(execFile);
 
@@ -55,6 +71,15 @@ export const QA_CHECK_IDS = [
   "DURATION_TOLERANCE",
   "CAPTION_TRACK_RENDERED",
   "CAPTION_SAFE_AREA",
+  // S-D D1 — M5 additions (FR-016 completion; formerly the deferred delta)
+  "BLACK_FRAME",
+  "FROZEN_FRAME",
+  "AUDIO_CLIP",
+  "LOUDNESS",
+  "AV_SYNC",
+  "OCR_LEGIBILITY",
+  "PIXEL_NONBLANK",
+  "SUBTITLE_STREAM",
 ] as const;
 export type QaCheckId = (typeof QA_CHECK_IDS)[number];
 
@@ -186,6 +211,8 @@ interface ProbeStream {
   readonly avgFrameRate: string | null;
   readonly sampleRate: string | null;
   readonly channels: number | null;
+  /** ffprobe `start_time` (seconds) — M5 A/V sync measurement. */
+  readonly startTime: number | null;
 }
 
 interface ProbeFormat {
@@ -214,6 +241,15 @@ function optString(v: unknown): string | null {
 function optInt(v: unknown): number | null {
   if (typeof v === "number" && Number.isFinite(v) && Number.isInteger(v)) return v;
   if (typeof v === "string" && /^\d+$/.test(v)) return parseInt(v, 10);
+  return null;
+}
+
+function optFloat(v: unknown): number | null {
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (typeof v === "string" && v.trim() !== "") {
+    const value = Number.parseFloat(v);
+    return Number.isFinite(value) ? value : null;
+  }
   return null;
 }
 
@@ -253,6 +289,7 @@ function parseProbeJson(text: string): FfprobeObservation | null {
       avgFrameRate: optString(s["avg_frame_rate"]),
       sampleRate: optString(s["sample_rate"]),
       channels: optInt(s["channels"]),
+      startTime: optFloat(s["start_time"]),
     });
   }
 
@@ -348,13 +385,34 @@ export function captionSafeAreaFits(
 }
 
 /**
- * C-13: `runQa(artifact + profile) → QaReport`. Runs all 13 checks over the
+ * The caption safe area in whole pixels (fractions × profile dims, clamped
+ * to the frame) — the crop rectangle for PIXEL_NONBLANK/OCR (S-D D1).
+ */
+export function captionRect(
+  safeArea: SafeArea,
+  profileWidth: number,
+  profileHeight: number,
+): { width: number; height: number; x: number; y: number } {
+  const x = Math.min(profileWidth - 1, Math.max(0, Math.round(safeArea.x * profileWidth)));
+  const y = Math.min(profileHeight - 1, Math.max(0, Math.round(safeArea.y * profileHeight)));
+  const width = Math.min(profileWidth - x, Math.max(1, Math.round(safeArea.width * profileWidth)));
+  const height = Math.min(profileHeight - y, Math.max(1, Math.round(safeArea.height * profileHeight)));
+  return { width, height, x, y };
+}
+
+/**
+ * C-13: `runQa(artifact + profile) → QaReport`. Runs all 21 checks over the
  * real ffprobe observation + the compiled-plan cue geometry. Fails closed:
- * any check that cannot be evaluated is a `fail` (blocking), never a pass.
+ * any M1 check that cannot be evaluated is a `fail` (blocking); M5 analysis
+ * that cannot be evaluated is a `warn` (never a throw — S-D D1).
  */
 export interface QaInput {
   outputPath: string;
   ffprobePath: string;
+  /** Server-resolved binary for the M5 analysis passes (never document-derived). */
+  ffmpegPath: string;
+  /** Optional OCR engine (`OCR_PATH`); when absent OCR_LEGIBILITY is not appended. */
+  ocrPath?: string;
   artifactHash: string;
   profileHash: string;
   profile: {
@@ -368,7 +426,13 @@ export interface QaInput {
   captionPlan: {
     readonly expectedCueCount: number;
     readonly cueGeometry: readonly CueGeometry[];
+    /** Midpoint (ms) of the longest cue — PIXEL_NONBLANK/OCR sample time. */
+    readonly sampleTimeMs?: number | null;
+    /** Text of that cue — OCR comparison target. */
+    readonly sampleText?: string;
   };
+  /** Tesseract language for OCR_LEGIBILITY (`OCR_LANG`, default eng). */
+  ocrLang?: string;
   timeoutMs: number;
 }
 
@@ -478,8 +542,122 @@ export async function runQa(input: QaInput): Promise<QaReport> {
     );
     checks.push(allFit
       ? pass("CAPTION_SAFE_AREA", "all cue rectangles inside safeArea.caption")
-      : warnCheck("CAPTION_SAFE_AREA", "all cue rectangles inside safeArea.caption", "at least one cue exceeds the safe-area bound", "One or more cues may overflow the caption safe area at the style's font size; pixel-level assertion is deferred to M5."));
+      : warnCheck("CAPTION_SAFE_AREA", "all cue rectangles inside safeArea.caption", "at least one cue exceeds the safe-area bound", "One or more cues may overflow the caption safe area at the style's font size; see PIXEL_NONBLANK for the pixel-level assertion."));
   }
+
+  // ── S-D D1 — M5 checks (FR-016 completion; thresholds in qa-m5.ts) ──
+  const durationSec = Number.isFinite(durMs) && durMs > 0 ? durMs / 1000 : 0;
+  const analysis = await analyzeM5(input.ffmpegPath, input.outputPath, durationSec, input.timeoutMs);
+
+  const pushM5 = (id: QaCheckId, expected: string, observed: string, verdict: M5Verdict, message: string): void => {
+    if (verdict === "pass") checks.push(pass(id, observed));
+    else if (verdict === "warn") checks.push(warnCheck(id, expected, observed, message));
+    else checks.push(failCheck(id, expected, observed, message));
+  };
+
+  if (analysis.ok && analysis.value !== null) {
+    const m5 = analysis.value;
+    pushM5(
+      "BLACK_FRAME",
+      "no black beyond edge tolerance",
+      `${m5.blackSegments.length} segment(s)`,
+      classifyTimedSegments(m5.blackSegments, durationSec),
+      "Sustained black frames in the rendered output.",
+    );
+    pushM5(
+      "FROZEN_FRAME",
+      "no frozen frames beyond edge tolerance",
+      `${m5.freezeSegments.length} segment(s)`,
+      classifyTimedSegments(m5.freezeSegments, durationSec),
+      "Sustained frozen frames in the rendered output.",
+    );
+    pushM5(
+      "AUDIO_CLIP",
+      `peak < ${CLIP_PEAK_DB} dB`,
+      m5.maxVolumeDb !== null ? `${m5.maxVolumeDb.toFixed(1)} dB` : "unavailable",
+      m5.maxVolumeDb === null ? "warn" : m5.maxVolumeDb >= CLIP_PEAK_DB ? "warn" : "pass",
+      "Sample peak at/near full scale — audio may be clipped.",
+    );
+    pushM5(
+      "LOUDNESS",
+      "-24..-9 LUFS",
+      m5.integratedLufs !== null ? `${m5.integratedLufs.toFixed(1)} LUFS` : "unavailable",
+      classifyLoudness(m5.maxVolumeDb, m5.integratedLufs),
+      "Integrated loudness outside the acceptance window (or not measurable).",
+    );
+  } else {
+    // Fail-soft: the M1 gate already verified the media; an analysis problem
+    // can only downgrade confidence (warn), never fail the render.
+    const reason = analysis.error ?? "Media analysis unavailable.";
+    checks.push(warnCheck("BLACK_FRAME", "media analysis", "unavailable", reason));
+    checks.push(warnCheck("FROZEN_FRAME", "media analysis", "unavailable", reason));
+    checks.push(warnCheck("AUDIO_CLIP", "media analysis", "unavailable", reason));
+    checks.push(warnCheck("LOUDNESS", "media analysis", "unavailable", reason));
+  }
+
+  // AV_SYNC — stream start offsets vs a two-frame budget (pure).
+  const sync = classifyAvSync(video?.startTime ?? null, audio?.startTime ?? null, profile.fps);
+  const syncBudgetMs = ((2 * 1000) / profile.fps).toFixed(0);
+  if (sync.verdict === "pass") {
+    checks.push(pass("AV_SYNC", `|Δ| ≤ ${syncBudgetMs} ms`));
+  } else if (sync.verdict === "warn") {
+    checks.push(warnCheck("AV_SYNC", "stream start offsets measurable", "unavailable", "Probe did not report stream start offsets — A/V sync not verified."));
+  } else {
+    checks.push(failCheck("AV_SYNC", `|Δ| ≤ ${syncBudgetMs} ms`, `${(sync.deltaMs ?? 0).toFixed(1)} ms`, "Audio/video start offsets exceed two frame periods."));
+  }
+
+  // Sample time for the pixel/OCR caption checks: the longest cue's midpoint.
+  const sampleMs = input.captionPlan.sampleTimeMs ?? null;
+  const rect = captionRect(profile.captionSafeArea, profile.width, profile.height);
+
+  // OCR_LEGIBILITY — appended only when an engine is configured (OCR_PATH);
+  // an absent tool means "not applicable", not "verified" (qa-warnings.md).
+  if (input.ocrPath !== undefined) {
+    if (expectedCount === 0 || sampleMs === null || sampleMs <= 0 || input.captionPlan.sampleText === undefined) {
+      checks.push(pass("OCR_LEGIBILITY", "no caption text to verify"));
+    } else {
+      const ocr = await runOcrCheck(
+        input.ocrPath,
+        input.ffmpegPath,
+        input.outputPath,
+        sampleMs / 1000,
+        rect,
+        input.captionPlan.sampleText,
+        input.ocrLang ?? "eng",
+        input.timeoutMs,
+      );
+      pushM5("OCR_LEGIBILITY", "similarity ≥ 0.5", ocr.observed, ocr.verdict, "Rendered caption text did not match the expected cue text.");
+    }
+  }
+
+  // PIXEL_NONBLANK (M1-11) — white-glyph coverage of the caption band.
+  if (expectedCount === 0 || sampleMs === null || sampleMs <= 0) {
+    checks.push(pass("PIXEL_NONBLANK", "no caption sample needed"));
+  } else {
+    const band = await extractCaptionBand(input.ffmpegPath, input.outputPath, sampleMs / 1000, rect, input.timeoutMs);
+    if (band === null) {
+      checks.push(warnCheck("PIXEL_NONBLANK", "caption band extracted", "unavailable", "Could not extract a frame at the caption sample time."));
+    } else {
+      const coverage = captionBandCoverage(band);
+      pushM5(
+        "PIXEL_NONBLANK",
+        "glyph coverage 0.02%..60%",
+        `${(coverage * 100).toFixed(2)}%`,
+        classifyCaptionBand(coverage),
+        coverage < 0.0002
+          ? "Caption pixels not detected where the plan expects text."
+          : "Caption band saturated — possible overflow or overlay collision.",
+      );
+    }
+  }
+
+  // SUBTITLE_STREAM — the profile burns captions in; a soft stream is unexpected.
+  const hasSubtitle = obs.streams.some((s) => s.codecType === "subtitle");
+  checks.push(
+    hasSubtitle
+      ? warnCheck("SUBTITLE_STREAM", "no subtitle stream", "subtitle stream present", "Unexpected subtitle stream on a burned-in caption profile.")
+      : pass("SUBTITLE_STREAM", "no subtitle stream"),
+  );
 
   outcome = checks.some((c) => c.status === "fail")
     ? "fail"
