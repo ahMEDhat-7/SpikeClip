@@ -13,6 +13,9 @@ import { UrlSourceInput } from "@/presentation/components/projects/UrlSourceInpu
 import { SourceList } from "@/presentation/components/projects/SourceList";
 import { SceneResults } from "@/presentation/components/scenes/SceneResults";
 import { ProjectUsageCard } from "@/presentation/components/projects/ProjectUsageCard";
+import { PipelineRunPanel } from "@/presentation/components/projects/PipelineRunPanel";
+import { ProjectSettingsCard } from "@/presentation/components/projects/ProjectSettingsCard";
+import { ExportPackagesCard } from "@/presentation/components/projects/ExportPackagesCard";
 import { PlatformSelector } from "@/presentation/components/studio/PlatformSelector";
 import { PLATFORMS, type Platform, type PlatformId } from "@/domain/entities/platform";
 import { useProjectDetails } from "@/application/hooks/use-projects";
@@ -156,6 +159,21 @@ function ProjectDetailContent() {
   const isAnalyzing = data.sources.some((s) => s.sourceStatus === "analyzing");
   const hasScenes = data.scenes.length > 0;
   const hasClips = data.clips.length > 0;
+  const hasCompletedClips = data.clips.some((clip) => clip.status === "completed");
+
+  /**
+   * S-C (C4): the editor reads `clipId` — a scene with no clip yet must pass
+   * `sceneId` so the editor can resolve it, otherwise "Open editor" silently
+   * opened `clips[0]`.
+   */
+  const openEditor = (sceneId: string) => {
+    const clip = data.clips.find((candidate) => candidate.sceneId === sceneId);
+    const handoff =
+      clip !== undefined ? `clipId=${encodeURIComponent(clip.id)}` : `sceneId=${encodeURIComponent(sceneId)}`;
+    router.push(
+      `/projects/${projectId}/editor?${handoff}&platform=${selectedPlatform?.id || "youtube-shorts"}`,
+    );
+  };
 
   const steps = [
     { label: "Source", done: hasSource },
@@ -230,7 +248,19 @@ function ProjectDetailContent() {
         )}
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <Card>
+          <div className="space-y-6">
+            <PipelineRunPanel
+              projectId={projectId}
+              sources={data.sources.map((source) => ({
+                id: source.id,
+                title: source.title,
+                youtubeUrl: source.youtubeUrl,
+                rightsConfirmed: source.rightsConfirmed,
+              }))}
+            />
+            <ProjectSettingsCard projectId={projectId} settings={data.project.settings ?? null} />
+
+            <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="text-lg">Sources ({data.sources.length})</CardTitle>
               <div className="flex gap-1">
@@ -282,6 +312,7 @@ function ProjectDetailContent() {
               />
             </CardContent>
           </Card>
+          </div>
 
           <div className="space-y-6">
             <Card>
@@ -292,12 +323,8 @@ function ProjectDetailContent() {
               <SceneResults
                 scenes={data.scenes}
                 onRefresh={refresh}
-                onSelectScene={(scene) => {
-                  router.push(`/projects/${projectId}/editor?sceneId=${scene.id}&platform=${selectedPlatform?.id || "youtube-shorts"}`);
-                }}
-                onOpenEditor={(scene) => {
-                  router.push(`/projects/${projectId}/editor?sceneId=${scene.id}&platform=${selectedPlatform?.id || "youtube-shorts"}`);
-                }}
+                onSelectScene={(scene) => openEditor(scene.id)}
+                onOpenEditor={(scene) => openEditor(scene.id)}
                 selectedSceneIds={selectedSceneIds}
                 onToggleScene={handleToggleScene}
                 onExport={handleExport}
@@ -363,6 +390,8 @@ function ProjectDetailContent() {
             </CardContent>
           </Card>
         )}
+
+        <ExportPackagesCard projectId={projectId} hasCompletedClips={hasCompletedClips} />
 
         <ProjectUsageCard projectId={projectId} />
       </div>

@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-19T14:05:14.263Z",
-  "commit": "8baaf5f8847d6677f3fb21c77d96ac0cc795d8af",
+  "generatedAt": "2026-12-20T16:07:57.439Z",
+  "commit": "3b9504ba6404a639c0711790b44b401ba78daa52",
   "generator": "scripts/repo-map.ts",
   "notes": [
     "module-level import edges aggregated from dependency-cruiser file-level output",
@@ -1963,6 +1963,13 @@
       "mod": "module:web/app-shell"
     },
     {
+      "id": "file:apps/web/src/__tests__/callback-url.test.ts",
+      "kind": "file",
+      "path": "apps/web/src/__tests__/callback-url.test.ts",
+      "loc": 52,
+      "mod": "module:web/app-shell"
+    },
+    {
       "id": "file:apps/web/src/__tests__/caption-rtl.test.tsx",
       "kind": "file",
       "path": "apps/web/src/__tests__/caption-rtl.test.tsx",
@@ -1998,6 +2005,13 @@
       "mod": "module:web/app-shell"
     },
     {
+      "id": "file:apps/web/src/__tests__/editor-clip-handoff.test.tsx",
+      "kind": "file",
+      "path": "apps/web/src/__tests__/editor-clip-handoff.test.tsx",
+      "loc": 36,
+      "mod": "module:web/app-shell"
+    },
+    {
       "id": "file:apps/web/src/__tests__/editor-components.test.tsx",
       "kind": "file",
       "path": "apps/web/src/__tests__/editor-components.test.tsx",
@@ -2015,7 +2029,14 @@
       "id": "file:apps/web/src/__tests__/editor-page.test.tsx",
       "kind": "file",
       "path": "apps/web/src/__tests__/editor-page.test.tsx",
-      "loc": 293,
+      "loc": 328,
+      "mod": "module:web/app-shell"
+    },
+    {
+      "id": "file:apps/web/src/__tests__/export-packages-card.test.tsx",
+      "kind": "file",
+      "path": "apps/web/src/__tests__/export-packages-card.test.tsx",
+      "loc": 123,
       "mod": "module:web/app-shell"
     },
     {
@@ -2047,10 +2068,24 @@
       "mod": "module:web/app-shell"
     },
     {
+      "id": "file:apps/web/src/__tests__/pipeline-run-panel.test.tsx",
+      "kind": "file",
+      "path": "apps/web/src/__tests__/pipeline-run-panel.test.tsx",
+      "loc": 163,
+      "mod": "module:web/app-shell"
+    },
+    {
       "id": "file:apps/web/src/__tests__/PlatformSelector.test.tsx",
       "kind": "file",
       "path": "apps/web/src/__tests__/PlatformSelector.test.tsx",
       "loc": 80,
+      "mod": "module:web/app-shell"
+    },
+    {
+      "id": "file:apps/web/src/__tests__/project-settings-fields.test.tsx",
+      "kind": "file",
+      "path": "apps/web/src/__tests__/project-settings-fields.test.tsx",
+      "loc": 112,
       "mod": "module:web/app-shell"
     },
     {
@@ -2225,7 +2260,7 @@
       "id": "file:apps/web/src/app/login/page.tsx",
       "kind": "file",
       "path": "apps/web/src/app/login/page.tsx",
-      "loc": 290,
+      "loc": 288,
       "mod": "module:web/app"
     },
     {
@@ -2295,14 +2330,14 @@
       "id": "file:apps/web/src/app/projects/[projectId]/editor/page.tsx",
       "kind": "file",
       "path": "apps/web/src/app/projects/[projectId]/editor/page.tsx",
-      "loc": 634,
+      "loc": 794,
       "mod": "module:web/app"
     },
     {
       "id": "file:apps/web/src/app/projects/[projectId]/page.tsx",
       "kind": "file",
       "path": "apps/web/src/app/projects/[projectId]/page.tsx",
-      "loc": 386,
+      "loc": 415,
       "mod": "module:web/app"
     },
     {
@@ -2323,7 +2358,7 @@
       "id": "file:apps/web/src/app/projects/page.tsx",
       "kind": "file",
       "path": "apps/web/src/app/projects/page.tsx",
-      "loc": 213,
+      "loc": 233,
       "mod": "module:web/app"
     },
     {
@@ -2366,6 +2401,13 @@
       "kind": "file",
       "path": "apps/web/src/application/hooks/use-export-clips.ts",
       "loc": 173,
+      "mod": "module:web/application"
+    },
+    {
+      "id": "file:apps/web/src/application/hooks/use-pipeline-runs.ts",
+      "kind": "file",
+      "path": "apps/web/src/application/hooks/use-pipeline-runs.ts",
+      "loc": 135,
       "mod": "module:web/application"
     },
     {
@@ -2526,7 +2568,7 @@
       "id": "file:apps/web/src/domain/ports/project-api.port.ts",
       "kind": "file",
       "path": "apps/web/src/domain/ports/project-api.port.ts",
-      "loc": 102,
+      "loc": 176,
       "mod": "module:web/domain"
     },
     {
@@ -2554,7 +2596,7 @@
       "id": "file:apps/web/src/infrastructure/api/edit-api.client.ts",
       "kind": "file",
       "path": "apps/web/src/infrastructure/api/edit-api.client.ts",
-      "loc": 153,
+      "loc": 175,
       "mod": "module:web/infrastructure"
     },
     {
@@ -2568,7 +2610,7 @@
       "id": "file:apps/web/src/infrastructure/api/project-api.client.ts",
       "kind": "file",
       "path": "apps/web/src/infrastructure/api/project-api.client.ts",
-      "loc": 125,
+      "loc": 175,
       "mod": "module:web/infrastructure"
     },
     {
@@ -2577,6 +2619,20 @@
       "path": "apps/web/src/infrastructure/api/youtube-api.client.ts",
       "loc": 50,
       "mod": "module:web/infrastructure"
+    },
+    {
+      "id": "file:apps/web/src/lib/callback-url.ts",
+      "kind": "file",
+      "path": "apps/web/src/lib/callback-url.ts",
+      "loc": 61,
+      "mod": "module:web/lib"
+    },
+    {
+      "id": "file:apps/web/src/lib/clip-handoff.ts",
+      "kind": "file",
+      "path": "apps/web/src/lib/clip-handoff.ts",
+      "loc": 30,
+      "mod": "module:web/lib"
     },
     {
       "id": "file:apps/web/src/lib/constants.ts",
@@ -2722,7 +2778,7 @@
       "id": "file:apps/web/src/middleware.ts",
       "kind": "file",
       "path": "apps/web/src/middleware.ts",
-      "loc": 30,
+      "loc": 43,
       "mod": "module:web/app-shell"
     },
     {
@@ -2863,6 +2919,34 @@
       "kind": "file",
       "path": "apps/web/src/presentation/components/organizations/OrganizationAuditFeed.tsx",
       "loc": 140,
+      "mod": "module:web/presentation"
+    },
+    {
+      "id": "file:apps/web/src/presentation/components/projects/ExportPackagesCard.tsx",
+      "kind": "file",
+      "path": "apps/web/src/presentation/components/projects/ExportPackagesCard.tsx",
+      "loc": 191,
+      "mod": "module:web/presentation"
+    },
+    {
+      "id": "file:apps/web/src/presentation/components/projects/PipelineRunPanel.tsx",
+      "kind": "file",
+      "path": "apps/web/src/presentation/components/projects/PipelineRunPanel.tsx",
+      "loc": 269,
+      "mod": "module:web/presentation"
+    },
+    {
+      "id": "file:apps/web/src/presentation/components/projects/ProjectSettingsCard.tsx",
+      "kind": "file",
+      "path": "apps/web/src/presentation/components/projects/ProjectSettingsCard.tsx",
+      "loc": 123,
+      "mod": "module:web/presentation"
+    },
+    {
+      "id": "file:apps/web/src/presentation/components/projects/ProjectSettingsFields.tsx",
+      "kind": "file",
+      "path": "apps/web/src/presentation/components/projects/ProjectSettingsFields.tsx",
+      "loc": 197,
       "mod": "module:web/presentation"
     },
     {
@@ -6617,6 +6701,11 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:apps/web/src/__tests__/callback-url.test.ts",
+      "to": "module:web/app-shell",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:apps/web/src/__tests__/caption-rtl.test.tsx",
       "to": "module:web/app-shell",
       "type": "belongs-to"
@@ -6642,6 +6731,11 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:apps/web/src/__tests__/editor-clip-handoff.test.tsx",
+      "to": "module:web/app-shell",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:apps/web/src/__tests__/editor-components.test.tsx",
       "to": "module:web/app-shell",
       "type": "belongs-to"
@@ -6653,6 +6747,11 @@
     },
     {
       "from": "file:apps/web/src/__tests__/editor-page.test.tsx",
+      "to": "module:web/app-shell",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/web/src/__tests__/export-packages-card.test.tsx",
       "to": "module:web/app-shell",
       "type": "belongs-to"
     },
@@ -6677,7 +6776,17 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:apps/web/src/__tests__/pipeline-run-panel.test.tsx",
+      "to": "module:web/app-shell",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:apps/web/src/__tests__/PlatformSelector.test.tsx",
+      "to": "module:web/app-shell",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/web/src/__tests__/project-settings-fields.test.tsx",
       "to": "module:web/app-shell",
       "type": "belongs-to"
     },
@@ -6907,6 +7016,11 @@
       "type": "belongs-to"
     },
     {
+      "from": "file:apps/web/src/application/hooks/use-pipeline-runs.ts",
+      "to": "module:web/application",
+      "type": "belongs-to"
+    },
+    {
       "from": "file:apps/web/src/application/hooks/use-projects.ts",
       "to": "module:web/application",
       "type": "belongs-to"
@@ -7054,6 +7168,16 @@
     {
       "from": "file:apps/web/src/infrastructure/api/youtube-api.client.ts",
       "to": "module:web/infrastructure",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/web/src/lib/callback-url.ts",
+      "to": "module:web/lib",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/web/src/lib/clip-handoff.ts",
+      "to": "module:web/lib",
       "type": "belongs-to"
     },
     {
@@ -7258,6 +7382,26 @@
     },
     {
       "from": "file:apps/web/src/presentation/components/organizations/OrganizationAuditFeed.tsx",
+      "to": "module:web/presentation",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/web/src/presentation/components/projects/ExportPackagesCard.tsx",
+      "to": "module:web/presentation",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/web/src/presentation/components/projects/PipelineRunPanel.tsx",
+      "to": "module:web/presentation",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/web/src/presentation/components/projects/ProjectSettingsCard.tsx",
+      "to": "module:web/presentation",
+      "type": "belongs-to"
+    },
+    {
+      "from": "file:apps/web/src/presentation/components/projects/ProjectSettingsFields.tsx",
       "to": "module:web/presentation",
       "type": "belongs-to"
     },

@@ -289,4 +289,39 @@ describe("ProjectEditorPage (B7)", () => {
     const save = screen.getByRole("button", { name: /Save/ }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
   });
+
+  /**
+   * S-C (C9) — autosave: pending commands flush through the same batched
+   * revision path as the Save button after 1.5 s of inactivity, without the
+   * user clicking anything.
+   */
+  it("autosaves pending commands after an idle period", async () => {
+    render(<ProjectEditorPage />);
+    await screen.findByTestId("cues-empty");
+    fireEvent.click(screen.getByRole("button", { name: /Seed captions/ }));
+    await screen.findByTestId("cue-row-cue-0000");
+    // Seeding itself saves; start from a clean slate.
+    expect(screen.queryByText(/unsaved/)).toBeNull();
+
+    const input = screen.getByLabelText("Caption text 1") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "أهلا وسهلا" } });
+    fireEvent.blur(input);
+    expect(screen.getByText(/1 unsaved/)).toBeTruthy();
+
+    // No manual Save click — the idle timer must flush the batch.
+    await waitFor(
+      () => expect(screen.queryByText(/unsaved/)).toBeNull(),
+      { timeout: 5000 },
+    );
+    const saveCalls = calls.filter(
+      (call) => call.method === "POST" && call.url.endsWith("/edits"),
+    );
+    // Seeding goes through /captions/seed — the only /edits POST is the autosave.
+    expect(saveCalls.length).toBeGreaterThanOrEqual(1);
+    const last = saveCalls[saveCalls.length - 1];
+    expect(last.body).toEqual({
+      baseRevision: 1,
+      commands: [{ type: "UpdateCaptionText", cueId: "cue-0000", text: "أهلا وسهلا" }],
+    });
+  });
 });

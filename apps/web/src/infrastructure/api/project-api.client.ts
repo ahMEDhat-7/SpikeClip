@@ -5,7 +5,11 @@ import type {
   ProjectScene,
   GeneratedClip,
   ProjectWithDetails,
+  PipelineRunView,
+  StartPipelineRunBody,
+  ExportPackageView,
 } from "../../domain/ports/project-api.port";
+import { redirectToLoginOnUnauthorized } from "@/lib/callback-url";
 
 const RATE_LIMIT_MESSAGE = "Too many requests. Please wait a moment and try again.";
 
@@ -16,6 +20,11 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
       throw new Error(RATE_LIMIT_MESSAGE);
     }
     const body = await res.json().catch(() => null);
+    // S-C (C3): an expired session returns 401 — recover to the login page
+    // with this location as callback instead of dead-ending on "HTTP 401".
+    if (res.status === 401 && typeof window !== "undefined") {
+      redirectToLoginOnUnauthorized(window.location.pathname);
+    }
     throw new Error(body?.message ?? `HTTP ${res.status}`);
   }
   return res.json();
@@ -30,7 +39,7 @@ export class ProjectApiClient implements ProjectApiPort {
     return fetchJson(`/api/projects/${projectId}`);
   }
 
-  async create(data: { name: string; description?: string; youtubeConnectionId?: string }): Promise<Project> {
+  async create(data: { name: string; description?: string; youtubeConnectionId?: string; settings?: Record<string, unknown> }): Promise<Project> {
     return fetchJson("/api/projects", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -38,7 +47,7 @@ export class ProjectApiClient implements ProjectApiPort {
     });
   }
 
-  async update(projectId: string, data: { name?: string; description?: string }): Promise<Project> {
+  async update(projectId: string, data: { name?: string; description?: string; settings?: Record<string, unknown> }): Promise<Project> {
     return fetchJson(`/api/projects/${projectId}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -120,5 +129,46 @@ export class ProjectApiClient implements ProjectApiPort {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ sceneIds, ...config }),
     });
+  }
+
+  // ── S-C (C5) — pipeline runs (S-B API) ────────────────────────────────────
+
+  async listRuns(projectId: string): Promise<PipelineRunView[]> {
+    return fetchJson(`/api/projects/${projectId}/pipeline-runs`);
+  }
+
+  async startRun(projectId: string, body: StartPipelineRunBody): Promise<PipelineRunView> {
+    return fetchJson(`/api/projects/${projectId}/pipeline-runs`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  }
+
+  async getRun(projectId: string, runId: string): Promise<PipelineRunView> {
+    return fetchJson(`/api/projects/${projectId}/pipeline-runs/${encodeURIComponent(runId)}`);
+  }
+
+  async cancelRun(projectId: string, runId: string): Promise<PipelineRunView> {
+    return fetchJson(`/api/projects/${projectId}/pipeline-runs/${encodeURIComponent(runId)}/cancel`, {
+      method: "POST",
+    });
+  }
+
+  // ── S-C (C7) — export packages (FR-017) ───────────────────────────────────
+
+  async listExports(projectId: string): Promise<ExportPackageView[]> {
+    return fetchJson(`/api/projects/${projectId}/exports`);
+  }
+
+  async createExport(projectId: string): Promise<ExportPackageView> {
+    return fetchJson(`/api/projects/${projectId}/exports`, { method: "POST" });
+  }
+
+  async downloadExport(projectId: string, exportId: string): Promise<{ url: string }> {
+    return fetchJson(
+      `/api/projects/${projectId}/exports/${encodeURIComponent(exportId)}/download`,
+      { method: "POST" },
+    );
   }
 }

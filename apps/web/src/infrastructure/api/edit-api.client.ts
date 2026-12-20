@@ -7,6 +7,7 @@
  * on document validity (PROP-06), but the client never sends a full document.
  */
 import type { EditCommand, EditDocumentV1 } from "@spikeclip/shared";
+import { redirectToLoginOnUnauthorized } from "@/lib/callback-url";
 
 export interface EditRevisionResponse {
   readonly id: string;
@@ -44,6 +45,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, { credentials: "include", ...init });
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as ProblemBody | null;
+    // S-C (C3): expired session → back to login with this location as callback.
+    if (res.status === 401 && typeof window !== "undefined") {
+      redirectToLoginOnUnauthorized(window.location.pathname);
+    }
     const detail = body?.detail ?? body?.message ?? `HTTP ${res.status}`;
     const error = new Error(detail) as Error & { code?: string };
     if (body?.code !== undefined) error.code = body.code;
@@ -127,6 +132,23 @@ export class EditApiClient {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ revision, ...(profileId !== undefined ? { profileId } : {}) }),
       },
+    );
+  }
+
+  /** Read one render job (S-C C8 — progress polling fallback). */
+  async getRender(
+    clipId: string,
+    renderId: string,
+  ): Promise<{
+    readonly id: string;
+    readonly status: string;
+    readonly progress: number | null;
+    readonly qaOutcome: string | null;
+    readonly errorCode: string | null;
+    readonly errorMessage: string | null;
+  }> {
+    return request(
+      `/api/v1/clips/${encodeURIComponent(clipId)}/renders/${encodeURIComponent(renderId)}`,
     );
   }
 

@@ -42,10 +42,29 @@ import { Input } from "@/components/ui/input";
 import { CaptionCueTable } from "@/presentation/components/editor/CaptionCueTable";
 import { CropControls } from "@/presentation/components/editor/CropControls";
 import { SegmentControls } from "@/presentation/components/editor/SegmentControls";
+import { resolveClipId } from "@/lib/clip-handoff";
 
 function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : "Something went wrong.";
 }
+
+/** S-C (C8) — render job state mirrored from the v1 renders API / SSE. */
+interface RenderJobState {
+  readonly id: string;
+  readonly status: string;
+  readonly progress: number | null;
+  readonly qaOutcome: string | null;
+  readonly errorCode: string | null;
+  readonly errorMessage: string | null;
+}
+
+const RENDER_TERMINAL_STATUSES: ReadonlySet<string> = new Set([
+  "completed",
+  "failed",
+  "cancelled",
+]);
+
+const AUTOSAVE_IDLE_MS = 1500;
 
 function EditorLoading() {
   return (
@@ -70,10 +89,10 @@ function EditorContent() {
   const sources = data?.sources ?? [];
 
   const requestedClipId = searchParams.get("clipId");
-  const clipId =
-    requestedClipId !== null && clips.some((clip) => clip.id === requestedClipId)
-      ? requestedClipId
-      : clips[0]?.id;
+  const requestedSceneId = searchParams.get("sceneId");
+  // S-C (C4): resolve `clipId` → `sceneId` (clip for that scene) → first clip,
+  // so "Open editor" from a scene no longer silently lands on clips[0].
+  const clipId = resolveClipId(clips, requestedClipId, requestedSceneId);
   const clip = clips.find((candidate) => candidate.id === clipId);
   const scene = clip !== undefined ? scenes.find((candidate) => candidate.id === clip.sceneId) : undefined;
   const source = clip !== undefined ? sources.find((candidate) => candidate.id === clip.sourceId) : undefined;
@@ -90,6 +109,9 @@ function EditorContent() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [videoTime, setVideoTime] = useState(0);
+  /** S-C (C8) — live render job state (status/progress/QA + download). */
+  const [renderJob, setRenderJob] = useState<RenderJobState | null>(null);
+  const [autosaving, setAutosaving] = useState(false);
 
   const dirty = pending.length > 0;
 
@@ -138,21 +160,28 @@ function EditorContent() {
 
   const save = useCallback(async () => {
     if (clipId === undefined || pending.length === 0) return;
+    // Snapshot what this save flushes. Commands pushed while the request is in
+    // flight (the user keeps typing, or an autosave overlaps) must survive —
+    // clearing the whole buffer would silently drop them (S-C C9).
+    const flushed = [...pending];
     setSaving(true);
     setError(null);
     try {
       let baseRevision = revision;
       let latest = document;
-      for (let index = 0; index < pending.length; index += MAX_COMMANDS_PER_BATCH) {
-        const batch = pending.slice(index, index + MAX_COMMANDS_PER_BATCH);
+      for (let index = 0; index < flushed.length; index += MAX_COMMANDS_PER_BATCH) {
+        const batch = flushed.slice(index, index + MAX_COMMANDS_PER_BATCH);
         const response = await editApi.createRevision(clipId, baseRevision, batch);
         baseRevision = response.revision;
         latest = response.document;
       }
-      if (latest !== null) setDocument(latest);
+      setPending((prev) => prev.filter((command) => !flushed.includes(command)));
       setRevision(baseRevision);
-      setPending([]);
-      setNotice(`Saved revision ${baseRevision}.`);
+      // Only overwrite the local preview when nothing new was buffered during
+      // the save; otherwise the buffered commands would visually vanish even
+      // though they are still queued for the next flush.
+      setDocument((prev) => (prev === document ? (latest ?? prev) : prev));
+      if (flushed.length > 0) setNotice(`Saved revision ${baseRevision}.`);
     } catch (err) {
       const message = errorMessage(err);
       setError(message);
@@ -195,13 +224,110 @@ function EditorContent() {
     setError(null);
     try {
       const job = await editApi.createRender(clipId, revision);
-      setNotice(`Render job ${job.id} queued (${job.status}).`);
+      setRenderJob({
+        id: job.id,
+        status: job.status,
+        progress: null,
+        qaOutcome: null,
+        errorCode: null,
+        errorMessage: null,
+      });
+      setNotice(`Render job ${job.id.slice(0, 8)} queued.`);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
       setRendering(false);
     }
   }, [clipId, revision]);
+
+  /**
+   * S-C (C8) — track a queued render: SSE from
+   * `GET /v1/clips/:clipId/renders/:renderId/events`, falling back to 2 s
+   * polling of `GET .../renders/:renderId` if the stream drops. Stops as soon
+   * as the job reaches a terminal status.
+   */
+  useEffect(() => {
+    if (clipId === undefined || renderJob === null) return;
+    if (RENDER_TERMINAL_STATUSES.has(renderJob.status)) return;
+
+    let cancelled = false;
+    let source: EventSource | null = null;
+    let pollTimer: ReturnType<typeof setInterval> | null = null;
+
+    const apply = (state: Partial<RenderJobState> & { renderId?: string }): void => {
+      if (cancelled) return;
+      setRenderJob((prev) => {
+        if (prev === null) return prev;
+        const next: RenderJobState = {
+          id: state.renderId ?? state.id ?? prev.id,
+          status: state.status ?? prev.status,
+          progress: state.progress ?? prev.progress,
+          qaOutcome: state.qaOutcome ?? prev.qaOutcome,
+          errorCode: state.errorCode ?? prev.errorCode,
+          errorMessage: state.errorMessage ?? prev.errorMessage,
+        };
+        return next;
+      });
+    };
+
+    const poll = async (): Promise<void> => {
+      try {
+        const fresh = await editApi.getRender(clipId, renderJob.id);
+        apply(fresh);
+      } catch {
+        // Transient read failure — the next tick retries.
+      }
+    };
+
+    const startPolling = (): void => {
+      if (pollTimer !== null) return;
+      void poll();
+      pollTimer = setInterval(() => void poll(), 2000);
+    };
+
+    try {
+      source = new EventSource(
+        `/api/v1/clips/${encodeURIComponent(clipId)}/renders/${encodeURIComponent(renderJob.id)}/events`,
+        { withCredentials: true },
+      );
+      source.addEventListener("state", (event) => {
+        try {
+          apply(JSON.parse((event as MessageEvent).data) as Partial<RenderJobState>);
+        } catch {
+          // Ignore malformed frames; polling covers the gap.
+        }
+      });
+      source.onerror = () => {
+        source?.close();
+        source = null;
+        startPolling();
+      };
+    } catch {
+      startPolling();
+    }
+
+    return () => {
+      cancelled = true;
+      source?.close();
+      if (pollTimer !== null) clearInterval(pollTimer);
+    };
+  }, [clipId, renderJob?.id, renderJob?.status]);
+
+  /**
+   * S-C (C9) — autosave: flush pending commands after 1.5 s of inactivity via
+   * the same batched revision path as the Save button. Never runs while a
+   * save/seed/render is in flight (the `dirty && !busy` guard plus the
+   * dependency on `pending` make it self-arming after each flush).
+   */
+  useEffect(() => {
+    if (!dirty || saving || seeding || rendering || docLoading) return;
+    if (clipId === undefined) return;
+    const timer = setTimeout(() => {
+      setAutosaving(true);
+      void save().finally(() => setAutosaving(false));
+    }, AUTOSAVE_IDLE_MS);
+    return () => clearTimeout(timer);
+  }, [dirty, saving, seeding, rendering, docLoading, clipId, save, pending]);
 
   const loadPreview = useCallback(async () => {
     if (projectId === undefined || clip === undefined || scene === undefined) return;
@@ -325,7 +451,7 @@ function EditorContent() {
           </select>
           <Badge variant={dirty ? "default" : "secondary"}>
             Revision {revision}
-            {dirty ? ` · ${pending.length} unsaved` : ""}
+            {autosaving ? " · autosaving…" : dirty ? ` · ${pending.length} unsaved` : ""}
           </Badge>
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <Button
@@ -365,7 +491,7 @@ function EditorContent() {
             </Button>
           </div>
         </div>
-        {(error !== null || notice !== null) && (
+        {(error !== null || notice !== null || renderJob !== null) && (
           <div className="mx-auto max-w-7xl px-4 pb-3">
             {error !== null && (
               <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
@@ -376,6 +502,47 @@ function EditorContent() {
               <p className="rounded-md border border-hairline bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
                 {notice}
               </p>
+            )}
+            {renderJob !== null && (
+              <div
+                className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-hairline bg-muted/30 px-3 py-2 text-sm"
+                data-testid="render-job-status"
+                data-status={renderJob.status}
+              >
+                <span className="font-medium">Render {renderJob.id.slice(0, 8)}</span>
+                <Badge
+                  variant={
+                    renderJob.status === "completed"
+                      ? "default"
+                      : renderJob.status === "failed"
+                        ? "destructive"
+                        : "secondary"
+                  }
+                >
+                  {renderJob.status}
+                </Badge>
+                {renderJob.progress !== null && (
+                  <span className="text-muted-foreground">{renderJob.progress}%</span>
+                )}
+                {renderJob.qaOutcome !== null && (
+                  <span className="text-muted-foreground">QA: {renderJob.qaOutcome}</span>
+                )}
+                {renderJob.errorMessage !== null && (
+                  <span className="text-destructive">{renderJob.errorMessage}</span>
+                )}
+                {renderJob.status === "completed" && (
+                  <a
+                    className="ml-auto inline-flex h-8 items-center rounded-md border border-input px-3 text-sm hover:bg-muted"
+                    href={`/api/v1/clips/${encodeURIComponent(clipId ?? "")}/renders/${encodeURIComponent(renderJob.id)}/download`}
+                    aria-label={`Download render ${renderJob.id.slice(0, 8)}`}
+                  >
+                    Download
+                  </a>
+                )}
+                {renderJob.status !== "completed" && renderJob.status !== "failed" && (
+                  <Loader2 className="ml-auto h-4 w-4 animate-spin text-muted-foreground" aria-hidden="true" />
+                )}
+              </div>
             )}
           </div>
         )}

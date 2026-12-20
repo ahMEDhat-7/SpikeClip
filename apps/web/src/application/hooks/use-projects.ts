@@ -8,7 +8,7 @@ interface UseProjectsReturn {
   projects: Project[];
   loading: boolean;
   error: string | null;
-  create: (data: { name: string; description?: string; youtubeConnectionId?: string }) => Promise<Project>;
+  create: (data: { name: string; description?: string; youtubeConnectionId?: string; settings?: Record<string, unknown> }) => Promise<Project>;
   remove: (projectId: string) => Promise<void>;
   refresh: () => Promise<void>;
 }
@@ -32,7 +32,7 @@ export function useProjects(): UseProjectsReturn {
     loadProjects().finally(() => setLoading(false));
   }, [loadProjects]);
 
-  const create = useCallback(async (data: { name: string; description?: string; youtubeConnectionId?: string }) => {
+  const create = useCallback(async (data: { name: string; description?: string; youtubeConnectionId?: string; settings?: Record<string, unknown> }) => {
     const project = await projectApi.create(data);
     await loadProjects();
     return project;

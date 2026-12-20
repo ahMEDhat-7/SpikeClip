@@ -533,6 +533,11 @@ The v1 orchestrator (`apps/api/src/application/services/pipeline-orchestrator.ts
   are `pending`/`running`, resetting a crashed `running` stage to `pending`
   first; runs with all stages finished but no final state are closed out as
   `completed`. Recovery is idempotent (deterministic jobIds).
+- **Progress UI (S-C):** the project detail screen (`PipelineRunPanel`) reads
+  the run API with **2 s polling while the newest run is `pending`/`running`**
+  and stops on terminal status (ARCHITECTURE §8 polling fallback; a run-level
+  SSE stream is deferred). Progress therefore surfaces within the PRD §12
+  five-second budget without a push channel.
 
 ## 17. Pipeline events
 
