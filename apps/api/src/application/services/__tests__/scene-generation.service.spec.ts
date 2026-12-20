@@ -282,6 +282,34 @@ describe("SceneGenerationService", () => {
     });
   });
 
+  it("unified ranking (S-D D2): ranks are 1..n in non-increasing score order across strategies", async () => {
+    const sourceRepo = createMockSourceRepo();
+    const sceneRepo = createMockSceneRepo();
+    const ytdlp = createMockYtdlp([
+      { start_time: 10, end_time: 40, value: 0.9 },
+      { start_time: 60, end_time: 90, value: 0.4 },
+    ]);
+    const moments = createMomentsService([rankedMoment("sem-a", 200, 240, 62)]);
+
+    const service = new SceneGenerationService(
+      sourceRepo as any,
+      sceneRepo as any,
+      ytdlp as any,
+      moments as never,
+    );
+
+    const result = await service.generateScenes("project-1", "source-1");
+    expect(result.sceneCount).toBeGreaterThanOrEqual(2);
+
+    const created = sceneRepo.create.mock.calls.map((c: unknown[]) => c[0] as { rank: number; score: number });
+    for (let i = 0; i < created.length; i++) {
+      expect(created[i].rank).toBe(i + 1); // contiguous 1..n
+      if (i > 0) expect(created[i - 1].score).toBeGreaterThanOrEqual(created[i].score);
+    }
+    // The persisted score is the ranking input (0…1), not insertion order.
+    expect(created.every((c) => typeof c.score === "number")).toBe(true);
+  });
+
   it("keeps retention-only behaviour when discovery finds nothing", async () => {
     const sourceRepo = createMockSourceRepo();
     const sceneRepo = createMockSceneRepo();

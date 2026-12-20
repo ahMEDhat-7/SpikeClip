@@ -268,21 +268,28 @@ Weights are hypotheses; validate using a human-labelled benchmark set. Context d
 ### Output
 `RankedMoment` with normalized scores, explanation, ranking version and evidence.
 
-### Implementation note (current, B3)
+### Implementation note (current, S-D D2)
 
-`rankMoments` implements FR-009 over the five transcript-measurable factors.
-The proposed 8-criterion table above is **not** what runs today: visual and
-audio engagement have no signal yet (no vision/audio analysis in Stage 04),
-so those weights are folded into `engagement` rather than silently scored as
-zero. Implemented profiles (`OBJECTIVE_PROFILES`, `weightsVersion: "1"`):
+`rankMoments` implements FR-009 over **all eight** transcript-measurable
+factors (`OBJECTIVE_PROFILES`, `weightsVersion: "2"`). The three dimensions
+added by S-D D2 — `informationValue`, `emotionalEngagement`,
+`visualAudioEngagement` — are scored from transcript cues (causal/
+informational markers and figures; emotional vocabulary and first-person
+accounts; audio/visual directives such as "watch"/"listen"). Stage 04
+vision/audio analysis can refine `visualAudioEngagement` later without a
+ranking-format change. Redundancy is handled by consolidation (below), not
+by a score dimension.
 
 | Factor | general | educational | entertainment | storytelling | engagement | promotional |
 |---|---:|---:|---:|---:|---:|---:|
-| hook | .30 | .15 | .35 | .20 | .30 | .30 |
-| narrative | .25 | .30 | .15 | .40 | .20 | .25 |
-| standalone | .20 | .30 | .15 | .20 | .10 | .20 |
-| engagement | .15 | .10 | .30 | .10 | .35 | .15 |
-| contextDependency (penalty) | .10 | .15 | .05 | .10 | .05 | .10 |
+| hook | .25 | .12 | .30 | .17 | .26 | .26 |
+| narrative | .20 | .24 | .13 | .34 | .17 | .21 |
+| standalone | .17 | .24 | .13 | .17 | .09 | .17 |
+| engagement | .13 | .08 | .26 | .09 | .30 | .13 |
+| contextDependency (penalty) | .08 | .12 | .04 | .08 | .04 | .08 |
+| informationValue | .07 | .15 | .04 | .05 | .04 | .06 |
+| emotionalEngagement | .05 | .03 | .07 | .07 | .07 | .06 |
+| visualAudioEngagement | .05 | .02 | .03 | .03 | .03 | .03 |
 
 - `contextDependency` contributes `(1 − score)`: a window that opens on a
   connective or a dangling pronoun is **penalised**, never rewarded.

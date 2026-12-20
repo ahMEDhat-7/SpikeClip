@@ -48,14 +48,26 @@ qa.ts header.
 
 ## D2 — Ranking persistence + extra dimensions (FR-009)
 
-- One unified ranking pass over **all** candidates (retention, fallback,
-  semantic) after discovery, using the versioned `OBJECTIVE_PROFILES` weights;
-  persisted `rank` becomes that order (today it is insertion order).
-- Persist per-scene `scoreBreakdown` (dimension → value + contribution),
-  `weightsVersion` and a human-readable `explanation` in `analysisJson`.
-- Add the FR-009 dimensions missing from the shared profile weight set
-  (information value, emotional engagement, visual/audio engagement,
-  redundancy) so ranking explanations cover FR-009's full dimension list.
+**Status:** ✅ Implemented + verified (shared 26 suites/381 tests; api
+scene-generation + semantic-moments 17/17; lint green)
+
+- **Unified ranking order:** `scene-generation.service` sorts all persisted
+  candidates (retention/fallback/semantic) by score descending before
+  assigning `rank`, so `rank` reflects the ranking, not discovery order.
+  Retention and semantic scores already share the 0…1 scale; tie-break on
+  source start time (deterministic).
+- **Breakdown persistence:** semantic candidates persist `signals`
+  (per-dimension readings), `evidence`, `explanation`, `objective` and
+  `weightsVersion` in `scene.analysisJson` (already present; pinned by
+  `scene-generation.service.spec`).
+- **FR-009 dimensions:** `SIGNAL_FACTORS` extended to eight — added
+  `informationValue`, `emotionalEngagement`, `visualAudioEngagement` with
+  bilingual transcript heuristics; all six `OBJECTIVE_PROFILES` reweighted
+  (each still sums to 1) and `OBJECTIVE_PROFILE_VERSION` bumped to `"2"`.
+  **Redundancy** stays a consolidation concern (`consolidateCandidates`),
+  not a score dimension — overlapping windows are merged before ranking.
+- New shared test scores each new dimension (positive and no-false-positive
+  cases); the existing "emits every signal factor" test now covers all eight.
 
 ## D3 — Media-prep derivatives (FR-006)
 
