@@ -7,6 +7,8 @@ export interface Project {
   status: string;
   createdAt: string;
   updatedAt: string;
+  /** PRD §10 production settings (B2) — `ProjectSettings` or null. */
+  settings?: unknown;
 }
 
 export interface ProjectSource {
@@ -78,11 +80,74 @@ export interface ProjectWithDetails {
   clips: GeneratedClip[];
 }
 
+/** S-C (C5) — pipeline run views (mirrors `PipelineRunView` from the API). */
+export type PipelineRunStatusValue =
+  | "pending"
+  | "running"
+  | "completed"
+  | "failed"
+  | "cancelled";
+
+export type PipelineStageStatusValue =
+  | "pending"
+  | "running"
+  | "completed"
+  | "failed"
+  | "skipped";
+
+export interface PipelineStageView {
+  stage: string;
+  order: number;
+  status: PipelineStageStatusValue;
+  attempts: number;
+  errorMessage: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  durationMs: number | null;
+  artifact: Record<string, unknown> | null;
+}
+
+export interface PipelineRunView {
+  id: string;
+  projectId: string;
+  sourceId: string;
+  mode: string;
+  status: PipelineRunStatusValue;
+  currentStage: string | null;
+  errorMessage: string | null;
+  settings: Record<string, unknown>;
+  createdAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  stages: PipelineStageView[];
+}
+
+/** S-C (C7) — export package views (FR-017), matches `ExportPackageRecord`. */
+export interface ExportPackageView {
+  id: string;
+  projectId: string;
+  status: string;
+  clipCount: number;
+  includedCount: number;
+  excludedCount: number;
+  bytes: number | null;
+  errorMessage: string | null;
+  attempt: number;
+  createdAt: string;
+  completedAt: string | null;
+}
+
+export interface StartPipelineRunBody {
+  sourceId: string;
+  idempotencyKey?: string;
+  settings?: Record<string, unknown>;
+}
+
 export interface ProjectApiPort {
   list(): Promise<Project[]>;
   get(projectId: string): Promise<Project>;
-  create(data: { name: string; description?: string; youtubeConnectionId?: string }): Promise<Project>;
-  update(projectId: string, data: { name?: string; description?: string }): Promise<Project>;
+  create(data: { name: string; description?: string; youtubeConnectionId?: string; settings?: Record<string, unknown> }): Promise<Project>;
+  update(projectId: string, data: { name?: string; description?: string; settings?: Record<string, unknown> }): Promise<Project>;
   remove(projectId: string): Promise<void>;
   getDetails(projectId: string): Promise<ProjectWithDetails>;
   listSources(projectId: string): Promise<ProjectSource[]>;
@@ -98,4 +163,13 @@ export interface ProjectApiPort {
   getClip(projectId: string, clipId: string): Promise<GeneratedClip>;
   removeClip(projectId: string, clipId: string): Promise<void>;
   exportClips(projectId: string, sceneIds: string[], config?: { platform?: string; quality?: string; format?: string }): Promise<{ clipIds: string[]; count: number }>;
+  /** S-C (C5) — pipeline run API (S-B). */
+  listRuns(projectId: string): Promise<PipelineRunView[]>;
+  startRun(projectId: string, body: StartPipelineRunBody): Promise<PipelineRunView>;
+  getRun(projectId: string, runId: string): Promise<PipelineRunView>;
+  cancelRun(projectId: string, runId: string): Promise<PipelineRunView>;
+  /** S-C (C7) — export packages (FR-017). */
+  listExports(projectId: string): Promise<ExportPackageView[]>;
+  createExport(projectId: string): Promise<ExportPackageView>;
+  downloadExport(projectId: string, exportId: string): Promise<{ url: string }>;
 }

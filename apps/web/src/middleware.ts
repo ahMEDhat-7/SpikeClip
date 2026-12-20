@@ -1,7 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { SESSION_COOKIE_NAME } from "@/lib/session-cookie";
+import { sanitizeCallbackUrl } from "@/lib/callback-url";
 
-const protectedRoutes = ["/studio", "/dashboard", "/profile"];
+/**
+ * S-C (C2): gate the routes that actually exist. `/projects` and
+ * `/organizations` were missing, so an anonymous visitor got a page that only
+ * failed later with API 401s instead of a login redirect carrying
+ * `callbackUrl`. `/invite/[token]` stays public — the API enforces auth when
+ * the invitation is accepted.
+ */
+const protectedRoutes = ["/studio", "/dashboard", "/profile", "/projects", "/organizations"];
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -13,9 +21,8 @@ export async function middleware(request: NextRequest) {
 
     if (!sessionToken) {
       const loginUrl = new URL("/login", request.url);
-      const redirect = pathname.startsWith("/") && !pathname.includes("://")
-        ? pathname
-        : "/dashboard";
+      // Same-origin path only (open-redirect fix, C1).
+      const redirect = sanitizeCallbackUrl(pathname, "/projects");
       loginUrl.searchParams.set("callbackUrl", redirect);
       return NextResponse.redirect(loginUrl);
     }
@@ -25,5 +32,11 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/studio/:path*", "/dashboard/:path*", "/profile/:path*"],
+  matcher: [
+    "/studio/:path*",
+    "/dashboard/:path*",
+    "/profile/:path*",
+    "/projects/:path*",
+    "/organizations/:path*",
+  ],
 };

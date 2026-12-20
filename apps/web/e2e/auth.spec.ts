@@ -17,6 +17,16 @@ test("redirects an unauthenticated visitor away from a protected route", async (
   await expect(page.getByRole("heading", { name: "Welcome to SpikeClip" })).toBeVisible();
 });
 
+// S-C (C2): /projects was missing from the matcher, so an anonymous visitor
+// got a page that only failed later with API 401s instead of this redirect.
+test("redirects an unauthenticated visitor away from /projects with a safe callback", async ({ page }) => {
+  await page.goto("/projects");
+
+  await page.waitForURL((url) => url.pathname === "/login");
+  expect(new URL(page.url()).searchParams.get("callbackUrl")).toBe("/projects");
+  await expect(page.getByRole("heading", { name: "Welcome to SpikeClip" })).toBeVisible();
+});
+
 test("refuses a too-short password before sending any request", async ({ page }) => {
   // Record every auth call so "before any request" is proven, not assumed.
   const authRequests: string[] = [];

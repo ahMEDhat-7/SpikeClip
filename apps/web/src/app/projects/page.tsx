@@ -10,6 +10,11 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { useProjects } from "@/application/hooks/use-projects";
 import { useYoutubeConnection } from "@/application/hooks/use-youtube-connection";
+import {
+  ProjectSettingsFields,
+  DEFAULT_SETTINGS_VALUES,
+  type ProjectSettingsValues,
+} from "@/presentation/components/projects/ProjectSettingsFields";
 import { toastError, toastSuccess } from "@/lib/toast";
 
 function ProjectsContent() {
@@ -18,14 +23,19 @@ function ProjectsContent() {
   const { connected, channel, connect } = useYoutubeConnection();
   const [showNewProject, setShowNewProject] = useState(false);
   const [newProjectName, setNewProjectName] = useState("");
+  const [newProjectSettings, setNewProjectSettings] = useState<ProjectSettingsValues>(DEFAULT_SETTINGS_VALUES);
   const [creating, setCreating] = useState(false);
 
   const handleCreateProject = async () => {
     if (!newProjectName.trim()) return;
     setCreating(true);
     try {
-      const project = await create({ name: newProjectName.trim() });
+      const project = await create({
+        name: newProjectName.trim(),
+        settings: { ...newProjectSettings },
+      });
       setNewProjectName("");
+      setNewProjectSettings(DEFAULT_SETTINGS_VALUES);
       setShowNewProject(false);
       router.push(`/projects/${project.id}`);
     } catch (err) {
@@ -82,12 +92,22 @@ function ProjectsContent() {
                   if (e.key === "Enter") handleCreateProject();
                 }}
               />
+              <div className="space-y-1.5">
+                <p className="text-xs font-medium text-muted-foreground">Production settings (PRD §10)</p>
+                <ProjectSettingsFields
+                  values={newProjectSettings}
+                  onChange={setNewProjectSettings}
+                  idPrefix="new-project"
+                  disabled={creating}
+                />
+              </div>
               <div className="flex gap-2">
                 <Button
                   variant="outline"
                   onClick={() => {
                     setShowNewProject(false);
                     setNewProjectName("");
+                    setNewProjectSettings(DEFAULT_SETTINGS_VALUES);
                   }}
                 >
                   Cancel

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DotsBackground } from "@/presentation/components/layout/DotsBackground";
 import { GlowOrb } from "@/presentation/components/features/GlowOrb";
+import { sanitizeCallbackUrl } from "@/lib/callback-url";
 
 /** Must match `emailAndPassword.minPasswordLength` in better-auth.config.ts. */
 const MIN_PASSWORD_LENGTH = 8;
@@ -42,11 +43,8 @@ type Mode = "signin" | "signup";
 function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const rawCallbackUrl = searchParams.get("callbackUrl") || "/projects";
-  const callbackUrl =
-    rawCallbackUrl.startsWith("/") && !rawCallbackUrl.includes("://")
-      ? rawCallbackUrl
-      : "/projects";
+  // Same-origin path only — `//evil.com` used to pass the old check (C1).
+  const callbackUrl = sanitizeCallbackUrl(searchParams.get("callbackUrl"), "/projects");
   const { user, isLoading: authLoading, refreshUser } = useAuth();
   const authApi = useAuthApi();
 
