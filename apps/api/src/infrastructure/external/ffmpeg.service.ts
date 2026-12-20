@@ -26,6 +26,14 @@ import { withTimeout } from "./utils/timeout";
 const execFileAsync = promisify(execFile);
 const TMP_DIR = "/tmp/spikeclips-ffmpeg";
 const FFMPEG_TIMEOUT_MS = 300_000; // 5 minutes
+/** S-D D3 derivative budgets (a 3 h source transcodes/decodes slowly). */
+const PROXY_TIMEOUT_MS = 1_800_000; // 30 minutes
+const FRAME_TIMEOUT_MS = 120_000; // 2 minutes
+const SHOT_TIMEOUT_MS = 1_800_000; // 30 minutes
+/** Scene-score threshold for a shot cut (ffmpeg `select=gt(scene,…)`). */
+const SHOT_SCENE_THRESHOLD = 0.3;
+/** Hard cap on stored shot boundaries (pathological all-cut inputs). */
+const MAX_SHOT_BOUNDARIES = 1_000;
 
 @Injectable()
 export class FfmpegService implements VideoProcessor {
@@ -511,5 +519,107 @@ export class FfmpegService implements VideoProcessor {
       this.logger.error(`Audio extraction failed: ${err instanceof Error ? err.message : err}`);
       throw err;
     }
+  }
+
+  /**
+   * S-D D3 (FR-006): low-resolution proxy (360p H.264) for scrubbing and
+   * preview. Typed argv, fixed literals only (AGENTS.md). The transcode of a
+   * 3 h source can take minutes, so it gets its own bounded timeout.
+   */
+  async createProxy(inputPath: string, outputPath: string): Promise<void> {
+    this.logger.log(`Creating 360p proxy for ${inputPath}`);
+    try {
+      await withTimeout(
+        execFileAsync(
+          "ffmpeg",
+          [
+            "-y",
+            "-i", inputPath,
+            "-vf", "scale=-2:360",
+            "-c:v", "libx264",
+            "-preset", "veryfast",
+            "-crf", "28",
+            "-c:a", "aac",
+            "-b:a", "64k",
+            "-movflags", "+faststart",
+            outputPath,
+          ],
+          { timeout: PROXY_TIMEOUT_MS, maxBuffer: 8 * 1024 * 1024 },
+        ),
+        PROXY_TIMEOUT_MS + 60_000,
+        "create-proxy",
+      );
+    } catch (err) {
+      this.logger.error(`Proxy creation failed: ${err instanceof Error ? err.message : err}`);
+      throw err;
+    }
+  }
+
+  /**
+   * S-D D3 (FR-006): one still frame at `atSec` (fast input seek — the
+   * timestamp is a computed number, never untrusted text).
+   */
+  async extractFrame(inputPath: string, outputPath: string, atSec: number): Promise<void> {
+    const seek = Number.isFinite(atSec) && atSec > 0 ? atSec : 0;
+    try {
+      await withTimeout(
+        execFileAsync(
+          "ffmpeg",
+          [
+            "-y",
+            "-ss", seek.toFixed(3),
+            "-i", inputPath,
+            "-frames:v", "1",
+            "-q:v", "2",
+            outputPath,
+          ],
+          { timeout: FRAME_TIMEOUT_MS, maxBuffer: 4 * 1024 * 1024 },
+        ),
+        FRAME_TIMEOUT_MS + 30_000,
+        "extract-frame",
+      );
+    } catch (err) {
+      this.logger.error(`Frame extraction failed: ${err instanceof Error ? err.message : err}`);
+      throw err;
+    }
+  }
+
+  /**
+   * S-D D3 (FR-006): shot-boundary detection via ffmpeg's `scene` score.
+   * The video is analysed at 320 px wide (scene scoring does not need full
+   * resolution) and every selected frame's `pts_time` is collected from
+   * `showinfo`. Returns sorted, de-duplicated timestamps capped at
+   * `MAX_SHOT_BOUNDARIES`; a failed analysis throws a fixed message (no
+   * argv/stderr leakage).
+   */
+  async detectShotBoundaries(
+    inputPath: string,
+  ): Promise<{ threshold: number; boundariesSec: number[] }> {
+    const threshold = SHOT_SCENE_THRESHOLD;
+    let stderr = "";
+    try {
+      ({ stderr } = await execFileAsync(
+        "ffmpeg",
+        [
+          "-hide_banner",
+          "-nostats",
+          "-i", inputPath,
+          "-an",
+          "-vf", `scale=320:-2,select=gt(scene\\,${threshold}),showinfo`,
+          "-f", "null", "-",
+        ],
+        { timeout: SHOT_TIMEOUT_MS, maxBuffer: 128 * 1024 * 1024 },
+      ));
+    } catch (err) {
+      this.logger.error(`Shot boundary detection failed: ${err instanceof Error ? err.message : err}`);
+      throw new Error("Shot boundary detection failed");
+    }
+    const seen = new Set<number>();
+    for (const match of stderr.matchAll(/pts_time:\s*([0-9]+(?:\.[0-9]+)?)/g)) {
+      const value = Number.parseFloat(match[1]);
+      if (Number.isFinite(value) && value >= 0) seen.add(Math.round(value * 1000) / 1000);
+      if (seen.size >= MAX_SHOT_BOUNDARIES) break;
+    }
+    return { threshold, boundariesSec: [...seen].sort((a, b) => a - b) };
   }
 }

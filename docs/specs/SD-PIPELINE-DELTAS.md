@@ -71,6 +71,9 @@ scene-generation + semantic-moments 17/17; lint green)
 
 ## D3 — Media-prep derivatives (FR-006)
 
+**Status:** ✅ Implemented + verified (api pipeline-stages spec 24/24 incl.
+full-generation, partial-resume and silent-source fast-path tests; lint green)
+
 Extend stage 03 (`executePreparation`) with idempotent per-derivative
 generation, each persisted as its own `MediaAsset` row (kind `audio`,
 `proxy`, `poster`, `thumbnail`, `shot-boundaries`):

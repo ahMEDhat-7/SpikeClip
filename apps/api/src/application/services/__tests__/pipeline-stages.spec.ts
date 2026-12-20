@@ -19,6 +19,9 @@ import type { YtdlpService } from "../../../infrastructure/external/ytdlp.servic
 import type { StorageService } from "../../../infrastructure/storage/storage.interface";
 import type { TranscriptionProvider } from "../../../infrastructure/external/transcription/transcription-provider.interface";
 import type { SceneGenerationService } from "../scene-generation.service";
+import { createReadStream } from "node:fs";
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 
 jest.mock("../../../infrastructure/workers/content-understanding.worker", () => ({
   processTranscriptionJob: jest.fn().mockResolvedValue(undefined),
@@ -69,7 +72,7 @@ const SOURCE_ROW = {
 
 interface PrismaMockShape {
   projectSource: { findFirst: jest.Mock; findUnique: jest.Mock; update: jest.Mock };
-  mediaAsset: { findFirst: jest.Mock; create: jest.Mock };
+  mediaAsset: { findFirst: jest.Mock; findMany: jest.Mock; create: jest.Mock };
   contentMap: { findFirst: jest.Mock };
   projectScene: { findMany: jest.Mock; update: jest.Mock };
 }
@@ -83,6 +86,7 @@ function createPrismaMock(): PrismaMockShape {
     },
     mediaAsset: {
       findFirst: jest.fn().mockResolvedValue(null),
+      findMany: jest.fn().mockResolvedValue([]),
       create: jest.fn().mockResolvedValue({ id: "asset-1" }),
     },
     contentMap: { findFirst: jest.fn().mockResolvedValue(null) },
@@ -232,7 +236,7 @@ describe("executePreparation (stage 03)", () => {
     );
   });
 
-  it("short-circuits when the source MediaAsset already exists (idempotent)", async () => {
+  it("short-circuits when the source MediaAsset and every derivative exist (idempotent)", async () => {
     const prisma = createPrismaMock();
     prisma.projectSource.findFirst.mockResolvedValue({
       ...SOURCE_ROW,
@@ -244,11 +248,213 @@ describe("executePreparation (stage 03)", () => {
       sha256: "abc",
       probeJson: {},
     });
+    // S-D D3: all 14 derivative objects (audio, proxy, poster, 10 thumbs,
+    // shot boundaries) are already persisted → fast path, nothing runs.
+    prisma.mediaAsset.findMany.mockResolvedValue([
+      { storageKey: `sources/${PROJECT_ID}/${SOURCE_ID}/prep/audio.wav`, probeJson: null },
+      { storageKey: `sources/${PROJECT_ID}/${SOURCE_ID}/prep/proxy.mp4`, probeJson: null },
+      { storageKey: `sources/${PROJECT_ID}/${SOURCE_ID}/prep/poster.jpg`, probeJson: { timestampSec: 1 } },
+      ...Array.from({ length: 10 }, (_, i) => ({
+        storageKey: `sources/${PROJECT_ID}/${SOURCE_ID}/prep/thumb-${String(i).padStart(2, "0")}.jpg`,
+        probeJson: { timestampSec: i },
+      })),
+      {
+        storageKey: `sources/${PROJECT_ID}/${SOURCE_ID}/prep/shots.json`,
+        probeJson: { threshold: 0.3, boundariesSec: [1.5, 3.25] },
+      },
+    ]);
     const storage = storageMock();
 
     const result = await executePreparation(depsWith(prisma, { storage }), ctx);
 
-    expect(result).toEqual({ reused: true, mediaAssetId: "asset-1", sha256: "abc" });
+    expect(result).toEqual({
+      reused: true,
+      mediaAssetId: "asset-1",
+      sha256: "abc",
+      audio: true,
+      proxy: true,
+      poster: true,
+      thumbnails: 10,
+      shotBoundaries: 2,
+    });
+    expect(storage.createReadStream).not.toHaveBeenCalled();
+    expect(prisma.mediaAsset.create).not.toHaveBeenCalled();
+  });
+
+  // ── S-D D3 — FR-006 derivatives ────────────────────────────────────────────
+
+  /** Real 2 s fixture (moving video + tone) so ffprobe accepts the materialized copy. */
+  async function makeTinyFixture(): Promise<string> {
+    const { execFile } = await import("node:child_process");
+    const { promisify } = await import("node:util");
+    const execFileAsync = promisify(execFile);
+    const dir = "/tmp/opencode/m109/pipeline-stages";
+    await mkdir(dir, { recursive: true });
+    const path = join(dir, `prep-fixture-${Date.now()}-${Math.random().toString(36).slice(2)}.mp4`);
+    await execFileAsync(
+      "ffmpeg",
+      [
+        "-y", "-f", "lavfi", "-i", "testsrc2=size=320x240:rate=30",
+        "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000",
+        "-t", "2", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-ar", "48000", "-ac", "2", "-shortest", path,
+      ],
+      { timeout: 120_000, maxBuffer: 4 * 1024 * 1024 },
+    );
+    return path;
+  }
+
+  function derivativeFfmpegMock() {
+    return {
+      extractAudioForTranscription: jest.fn((_i: string, out: string) => writeFile(out, "RIFF")),
+      createProxy: jest.fn((_i: string, out: string) => writeFile(out, "mp4")),
+      extractFrame: jest.fn((_i: string, out: string) => writeFile(out, "jpg")),
+      detectShotBoundaries: jest.fn(async () => ({ threshold: 0.3, boundariesSec: [0.5, 1.25] })),
+    };
+  }
+
+  function fixtureStorage(fixture: string) {
+    return {
+      createReadStream: jest.fn(() => createReadStream(fixture)),
+      uploadFromFile: jest.fn().mockResolvedValue("ok"),
+    };
+  }
+
+  const PREP = `sources/${PROJECT_ID}/${SOURCE_ID}/prep`;
+
+  it("generates every missing FR-006 derivative as its own MediaAsset row", async () => {
+    const fixture = await makeTinyFixture();
+    const prisma = createPrismaMock();
+    prisma.projectSource.findFirst.mockResolvedValue({
+      ...SOURCE_ROW,
+      mediaStatus: "available",
+      storageKey: FULL_KEY,
+    });
+    const storage = fixtureStorage(fixture);
+    const ffmpeg = derivativeFfmpegMock();
+    try {
+      const result = await executePreparation(
+        depsWith(prisma, {
+          storage: storage as unknown as StorageService,
+          ffmpeg: ffmpeg as unknown as FfmpegService,
+        }),
+        ctx,
+      );
+
+      expect(result.reused).toBe(false);
+      expect(result.hasAudio).toBe(true);
+      expect(result.audio).toBe(true);
+      expect(result.proxy).toBe(true);
+      expect(result.poster).toBe(true);
+      expect(result.thumbnails).toBe(10);
+      expect(result.shotBoundaries).toBe(2);
+
+      // 1 source row + audio + proxy + poster + 10 thumbnails + shots = 15.
+      expect(prisma.mediaAsset.create).toHaveBeenCalledTimes(15);
+      const kinds = prisma.mediaAsset.create.mock.calls.map(
+        (c: unknown[]) => (c[0] as { data: { kind: string } }).data.kind,
+      );
+      expect(kinds.filter((k: string) => k === "source")).toHaveLength(1);
+      expect(kinds.filter((k: string) => k === "thumbnail")).toHaveLength(10);
+      for (const kind of ["audio", "proxy", "poster", "shot-boundaries"]) {
+        expect(kinds.filter((k: string) => k === kind)).toHaveLength(1);
+      }
+      // Every derivative object was uploaded under its deterministic prep key.
+      const uploaded = storage.uploadFromFile.mock.calls.map((c: unknown[]) => c[1] as string);
+      expect(uploaded).toHaveLength(14);
+      expect(uploaded.every((k: string) => k.startsWith(`${PREP}/`))).toBe(true);
+      expect(ffmpeg.detectShotBoundaries).toHaveBeenCalledTimes(1);
+    } finally {
+      await rm(fixture, { force: true }).catch(() => undefined);
+    }
+  }, 120_000);
+
+  it("resumes per-derivative: an existing source redoes only the missing objects", async () => {
+    const fixture = await makeTinyFixture();
+    const prisma = createPrismaMock();
+    prisma.projectSource.findFirst.mockResolvedValue({
+      ...SOURCE_ROW,
+      mediaStatus: "available",
+      storageKey: FULL_KEY,
+    });
+    prisma.mediaAsset.findFirst.mockResolvedValue({
+      id: "asset-1",
+      sha256: "abc",
+      probeJson: {
+        durationMs: 2000, width: 320, height: 240, fps: 30, hasAudio: true,
+        rotation: 0, sampleAspectRatio: "1:1", pixelFormat: "yuv420p",
+      },
+    });
+    // Partially prepared: audio + proxy exist, everything else is missing.
+    prisma.mediaAsset.findMany.mockResolvedValue([
+      { storageKey: `${PREP}/audio.wav`, probeJson: null },
+      { storageKey: `${PREP}/proxy.mp4`, probeJson: null },
+    ]);
+    const storage = fixtureStorage(fixture);
+    const ffmpeg = derivativeFfmpegMock();
+    try {
+      const result = await executePreparation(
+        depsWith(prisma, {
+          storage: storage as unknown as StorageService,
+          ffmpeg: ffmpeg as unknown as FfmpegService,
+        }),
+        ctx,
+      );
+
+      expect(result.reused).toBe(true);
+      expect(result.mediaAssetId).toBe("asset-1");
+      expect(result.sha256).toBe("abc");
+      // Missing set = poster + 10 thumbnails + shots (12 rows); source and
+      // the existing derivatives are never redone.
+      expect(prisma.mediaAsset.create).toHaveBeenCalledTimes(12);
+      expect(ffmpeg.extractAudioForTranscription).not.toHaveBeenCalled();
+      expect(ffmpeg.createProxy).not.toHaveBeenCalled();
+      expect(ffmpeg.extractFrame).toHaveBeenCalledTimes(11); // poster + 10 thumbs
+      expect(ffmpeg.detectShotBoundaries).toHaveBeenCalledTimes(1);
+      expect(result.thumbnails).toBe(10);
+    } finally {
+      await rm(fixture, { force: true }).catch(() => undefined);
+    }
+  }, 120_000);
+
+  it("a silent source needs no audio derivative (fast path, no materialization)", async () => {
+    const prisma = createPrismaMock();
+    prisma.projectSource.findFirst.mockResolvedValue({
+      ...SOURCE_ROW,
+      mediaStatus: "available",
+      storageKey: FULL_KEY,
+    });
+    prisma.mediaAsset.findFirst.mockResolvedValue({
+      id: "asset-1",
+      sha256: "abc",
+      probeJson: {
+        durationMs: 2000, width: 320, height: 240, fps: 30, hasAudio: false,
+        rotation: 0, sampleAspectRatio: "1:1", pixelFormat: "yuv420p",
+      },
+    });
+    prisma.mediaAsset.findMany.mockResolvedValue([
+      { storageKey: `${PREP}/proxy.mp4`, probeJson: null },
+      { storageKey: `${PREP}/poster.jpg`, probeJson: { timestampSec: 1 } },
+      ...Array.from({ length: 10 }, (_, i) => ({
+        storageKey: `${PREP}/thumb-${String(i).padStart(2, "0")}.jpg`,
+        probeJson: { timestampSec: i },
+      })),
+      { storageKey: `${PREP}/shots.json`, probeJson: { threshold: 0.3, boundariesSec: [1] } },
+    ]);
+    const storage = storageMock();
+
+    const result = await executePreparation(depsWith(prisma, { storage }), ctx);
+
+    expect(result).toEqual({
+      reused: true,
+      mediaAssetId: "asset-1",
+      sha256: "abc",
+      audio: false,
+      proxy: true,
+      poster: true,
+      thumbnails: 10,
+      shotBoundaries: 1,
+    });
     expect(storage.createReadStream).not.toHaveBeenCalled();
     expect(prisma.mediaAsset.create).not.toHaveBeenCalled();
   });

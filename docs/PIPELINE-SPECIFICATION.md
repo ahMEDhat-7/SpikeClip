@@ -123,6 +123,25 @@ Invalid URL (permanent), unavailable source (permanent until source changes), me
 - Unsupported streams are reported, not silently dropped.
 - Preparation is resumable.
 
+### Implementation note (current, S-D D3)
+
+`executePreparation` materializes the source once (hash + ffprobe, `kind:
+"source"`), then persists each FR-006 derivative as its own `MediaAsset` row
+under `sources/{projectId}/{sourceId}/prep/`:
+
+| kind | object | notes |
+|---|---|---|
+| `audio` | `audio.wav` | 16 kHz mono PCM (skipped when the source has no audio) |
+| `proxy` | `proxy.mp4` | 360p H.264/AAC, faststart, 30 min bounded timeout |
+| `poster` | `poster.jpg` | frame at 1 s (mid-clip for < 2 s sources) |
+| `thumbnail` | `thumb-00.jpg` … `thumb-09.jpg` | 10 evenly spaced frames, each its own row |
+| `shot-boundaries` | `shots.json` | ffmpeg `select=gt(scene,0.3)` at 320 px, ≤ 1000 `pts_time` values; `{threshold, boundariesSec}` also kept in `probeJson` |
+
+Idempotency is **per derivative**: a partially completed preparation resumes
+without redoing the source hash or the derivatives already stored, and a fully
+prepared source returns without materializing anything. Retention treats every
+non-`render` kind as source media (purged with the source window).
+
 ## 6. Stage 04 — Content understanding
 
 ### Audio track
