@@ -75,34 +75,58 @@ export class ProjectExportService {
     }
 
     const clipIds: string[] = [];
+    let pendingClipId: string | undefined;
 
-    for (let index = 0; index < scenes.length; index += 1) {
-      const scene = scenes[index]!;
-      const source = sources[index]!;
+    try {
+      for (let index = 0; index < scenes.length; index += 1) {
+        const scene = scenes[index]!;
+        const source = sources[index]!;
 
-      const clip = await this.clipRepo.create({
-        projectId,
-        sceneId: scene.id,
-        sourceId: source.id,
-        platform: config?.platform,
-        aspectRatio: "9:16",
-        duration: scene.duration,
-      });
+        const clip = await this.clipRepo.create({
+          projectId,
+          sceneId: scene.id,
+          sourceId: source.id,
+          platform: config?.platform,
+          aspectRatio: "9:16",
+          duration: scene.duration,
+        });
+        pendingClipId = clip.id;
 
-      await this.queueService.addProjectExportJob({
-        clipId: clip.id,
-        projectId,
-        sourceId: source.id,
-        sceneId: scene!.id,
-        videoUrl: source.youtubeUrl,
-        startTime: scene.startTime,
-        endTime: scene.endTime,
-        platform: config?.platform,
-        quality: config?.quality,
-        format: config?.format,
-      });
+        await this.queueService.addProjectExportJob({
+          clipId: clip.id,
+          projectId,
+          sourceId: source.id,
+          sceneId: scene.id,
+          videoUrl: source.youtubeUrl,
+          startTime: scene.startTime,
+          endTime: scene.endTime,
+          platform: config?.platform,
+          quality: config?.quality,
+          format: config?.format,
+        });
 
-      clipIds.push(clip.id);
+        clipIds.push(clip.id);
+        pendingClipId = undefined;
+      }
+    } catch (error) {
+      // Keep quota for jobs that were successfully enqueued. Remove the
+      // current unqueued row and release all remaining reservations.
+      if (pendingClipId) {
+        await this.clipRepo.delete(pendingClipId).catch((cleanupError) => {
+          this.logger.error(`Failed to remove unqueued clip ${pendingClipId}: ${cleanupError}`);
+        });
+      }
+      const unusedReservations = sceneIds.length - clipIds.length;
+      if (unusedReservations > 0) {
+        const released = await this.userRepo.decrementClips(userId, unusedReservations).catch((releaseError) => {
+          this.logger.error(`Failed to release ${unusedReservations} clip quota reservations: ${releaseError}`);
+          return false;
+        });
+        if (!released) {
+          this.logger.error(`Clip quota reservation release did not update user ${userId}`);
+        }
+      }
+      throw error;
     }
 
     this.logger.log(`Enqueued ${clipIds.length} clip export(s) for project ${projectId}`);
