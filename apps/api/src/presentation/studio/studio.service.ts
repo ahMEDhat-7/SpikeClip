@@ -176,22 +176,17 @@ export class StudioService {
     const actions = dto.actions as StudioAction[];
     const platformId = dto.platform as PlatformId;
 
-    const cacheKey = this.getCacheKey(dto.sceneId, actions, dto.platform);
-    const cached = await this.redisService.get(cacheKey);
-    if (cached) {
-      try {
-        const url = await this.storage.getSignedUrl(cached, 3600);
-        return { previewUrl: url, cached: true };
-      } catch {
-        await this.redisService.del(cacheKey);
-      }
-    }
-
+    // Resolve and authorize the job/scene before consulting the cache.
+    // Cached storage keys are private assets too; a cache hit must never
+    // bypass the same ownership check as a fresh preview.
     const lastSep = dto.sceneId.lastIndexOf("::");
     if (lastSep === -1) throw new BadRequestException("Invalid sceneId format. Expected 'jobId::sceneIndex'");
     const jobId = dto.sceneId.slice(0, lastSep);
     const sceneIndexStr = dto.sceneId.slice(lastSep + 2);
-    const sceneIndex = parseInt(sceneIndexStr, 10);
+    const sceneIndex = Number(sceneIndexStr);
+    if (!Number.isInteger(sceneIndex) || sceneIndex < 0) {
+      throw new BadRequestException("Invalid scene index");
+    }
     const job = await this.jobRepo.findById(jobId);
     if (!job) throw new BadRequestException("Job not found");
 
@@ -202,6 +197,17 @@ export class StudioService {
     const scenes = job.scenes ?? [];
     const scene = scenes[sceneIndex];
     if (!scene) throw new BadRequestException("Scene not found");
+
+    const cacheKey = this.getCacheKey(dto.sceneId, actions, dto.platform);
+    const cached = await this.redisService.get(cacheKey);
+    if (cached) {
+      try {
+        const url = await this.storage.getSignedUrl(cached, 3600);
+        return { previewUrl: url, cached: true };
+      } catch {
+        await this.redisService.del(cacheKey);
+      }
+    }
 
     await mkdir(PREVIEW_TMP, { recursive: true });
     const tmpInput = join(PREVIEW_TMP, `${dto.sceneId}-source.mp4`);

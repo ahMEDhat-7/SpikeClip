@@ -42,21 +42,23 @@ export class ClipService {
 
   async listByScene(userId: string, projectId: string, sceneId: string) {
     await this.access.requireView(projectId, userId);
+    const scene = await this.sceneRepo.findById(sceneId);
+    if (!scene || scene.projectId !== projectId) throw new NotFoundException("Scene not found");
     const clips = await this.clipRepo.findBySceneId(sceneId);
-    return clips.map((c) => c.toRaw());
+    return clips.filter((clip) => clip.projectId === projectId).map((c) => c.toRaw());
   }
 
   async get(userId: string, projectId: string, clipId: string) {
     await this.access.requireView(projectId, userId);
     const clip = await this.clipRepo.findById(clipId);
-    if (!clip || clip.projectId !== projectId) {
-      throw new NotFoundException("Clip not found");
-    }
+    if (!clip || clip.projectId !== projectId) throw new NotFoundException("Clip not found");
     return clip.toRaw();
   }
 
   async remove(userId: string, projectId: string, clipId: string) {
     await this.access.requireEdit(projectId, userId);
+    const clip = await this.clipRepo.findById(clipId);
+    if (!clip || clip.projectId !== projectId) throw new NotFoundException("Clip not found");
     return this.clipRepo.delete(clipId);
   }
 
@@ -70,42 +72,33 @@ export class ClipService {
     body: { sourceId: string; startTime: number; endTime: number },
   ): Promise<{ url: string }> {
     await this.access.requireEdit(projectId, userId);
-
     const source = await this.sourceRepo.findById(body.sourceId);
-    if (!source || source.projectId !== projectId) {
-      throw new NotFoundException("Source not found");
-    }
+    if (!source || source.projectId !== projectId) throw new NotFoundException("Source not found");
 
     if (!source.rightsConfirmed) {
-      throw new ForbiddenException(
-        "Processing rights must be confirmed for this source before downloading media",
-      );
+      throw new ForbiddenException("Processing rights must be confirmed for this source before downloading media");
     }
 
-    if (Number.isNaN(body.startTime) || Number.isNaN(body.endTime) || body.endTime <= body.startTime) {
+    if (
+      !Number.isFinite(body.startTime) ||
+      !Number.isFinite(body.endTime) ||
+      body.startTime < 0 ||
+      body.endTime <= body.startTime ||
+      (source.duration > 0 && body.endTime > source.duration)
+    ) {
       throw new BadRequestException("Invalid time range");
     }
 
     let tmpDir: string | null = null;
     let tmpFile: string | null = null;
-
     try {
       tmpDir = await mkdtemp(join(tmpdir(), "editor-src-"));
       tmpFile = join(tmpDir, "section.mp4");
-
-      await this.ytdlpService.downloadSection(
-        source.youtubeUrl,
-        body.startTime,
-        body.endTime,
-        tmpFile,
-      );
-
+      await this.ytdlpService.downloadSection(source.youtubeUrl, body.startTime, body.endTime, tmpFile);
       const fileBuffer = await readFile(tmpFile);
       const storageKey = `editor-sources/${projectId}/${body.sourceId}-${body.startTime}-${body.endTime}.mp4`;
       await this.storage.upload(fileBuffer, storageKey, MimeTypes.VIDEO_MP4);
-
-      const signedUrl = await this.storage.getSignedUrl(storageKey, 3600);
-      return { url: signedUrl };
+      return { url: await this.storage.getSignedUrl(storageKey, 3600) };
     } finally {
       if (tmpFile) await unlink(tmpFile).catch(() => {});
       if (tmpDir) await unlink(tmpDir).catch(() => {});
@@ -119,15 +112,10 @@ export class ClipService {
     body: { startTime?: string; endTime?: string; platform?: string; duration?: string; peakIntensity?: string },
   ): Promise<{ clipId: string; status: string }> {
     await this.access.requireEdit(projectId, userId);
-
-    if (!file) {
-      throw new BadRequestException("No file provided");
-    }
+    if (!file) throw new BadRequestException("No file provided");
 
     const user = await this.userRepo.findById(userId);
-    if (!user) {
-      throw new NotFoundException("User not found");
-    }
+    if (!user) throw new NotFoundException("User not found");
     if (user.clipsLimit !== UNLIMITED && user.clipsUsed >= user.clipsLimit) {
       throw new BadRequestException(
         `Clip export limit reached. You have ${user.clipsLimit - user.clipsUsed} clips remaining on your current plan.`,
@@ -136,7 +124,6 @@ export class ClipService {
 
     const storageKey = `clips/${projectId}/${Date.now()}-${file.originalname}`;
     await this.storage.upload(file.buffer, storageKey, file.mimetype);
-
     const clip = await this.clipRepo.create({
       projectId,
       sceneId: "",
@@ -145,19 +132,14 @@ export class ClipService {
       aspectRatio: "9:16",
       duration: body.duration ? parseFloat(body.duration) : undefined,
     });
-
     await this.clipRepo.update(clip.id, {
       status: "completed",
       fileUrl: storageKey,
       size: file.size,
       completedAt: new Date(),
     });
-
     await this.userRepo.incrementClips(userId, 1);
-
     this.logger.log(`Editor clip saved: ${clip.id} for project ${projectId}`);
-
     return { clipId: clip.id, status: "completed" };
   }
 }
-

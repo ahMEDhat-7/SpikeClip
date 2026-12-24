@@ -25,8 +25,12 @@ export class SceneService {
 
   async listBySource(userId: string, projectId: string, sourceId: string) {
     await this.access.requireView(projectId, userId);
+    const source = await this.sourceRepo.findById(sourceId);
+    if (!source || source.projectId !== projectId) {
+      throw new NotFoundException("Source not found");
+    }
     const scenes = await this.sceneRepo.findBySourceId(sourceId);
-    return scenes.map((s) => s.toRaw());
+    return scenes.filter((scene) => scene.projectId === projectId).map((s) => s.toRaw());
   }
 
   async generateScenes(userId: string, projectId: string, sourceId: string) {
@@ -41,9 +45,6 @@ export class SceneService {
       return { status: "already_running" as const, message: "Scene generation already in progress" };
     }
 
-    // C3c — PRD §16 fail-closed monthly cap: after authz, before the
-    // provider spend this job initiates (an already-running source spends
-    // nothing new, so it is answered before the gate).
     await this.budget.assertWithinBudget();
 
     const bullJobId = await this.queueService.addSceneGenerationJob({
@@ -72,7 +73,10 @@ export class SceneService {
 
   async remove(userId: string, projectId: string, sceneId: string) {
     await this.access.requireEdit(projectId, userId);
+    const scene = await this.sceneRepo.findById(sceneId);
+    if (!scene || scene.projectId !== projectId) {
+      throw new NotFoundException("Scene not found");
+    }
     return this.sceneRepo.delete(sceneId);
   }
 }
-
