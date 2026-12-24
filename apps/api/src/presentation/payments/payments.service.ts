@@ -128,36 +128,34 @@ export class PaymentsService {
       }
       case "customer.subscription.updated": {
         const subscription = event.data.object as Stripe.Subscription;
-        let userId = subscription.metadata?.userId;
-        if (!userId) {
-          const customerId = typeof subscription.customer === "string"
-            ? subscription.customer
-            : subscription.customer.id;
-          userId = (await this.userRepository.findByStripeCustomerId(customerId))?.id;
-        }
-        if (userId) {
+        const customerId = typeof subscription.customer === "string"
+          ? subscription.customer
+          : subscription.customer.id;
+        const resolvedUserId =
+          subscription.metadata?.userId ??
+          (await this.userRepository.findByStripeCustomerId(customerId))?.id;
+        if (resolvedUserId) {
           const status = subscription.status;
           if (status === "active") {
             const priceId = subscription.items.data[0]?.price?.id;
             const plan = this.resolvePlanFromPriceId(priceId);
-            if (plan) await this.activatePlan(userId, plan);
+            if (plan) await this.activatePlan(resolvedUserId, plan);
           } else if (status === "canceled" || status === "unpaid") {
-            await this.deactivatePlan(userId);
+            await this.deactivatePlan(resolvedUserId);
           }
         }
         break;
       }
       case "customer.subscription.deleted": {
         const subscription = event.data.object as Stripe.Subscription;
-        let userId = subscription.metadata?.userId;
-        if (!userId) {
-          const customerId = typeof subscription.customer === "string"
-            ? subscription.customer
-            : subscription.customer.id;
-          userId = (await this.userRepository.findByStripeCustomerId(customerId))?.id;
-        }
-        if (userId) {
-          await this.deactivatePlan(userId);
+        const customerId = typeof subscription.customer === "string"
+          ? subscription.customer
+          : subscription.customer.id;
+        const resolvedUserId =
+          subscription.metadata?.userId ??
+          (await this.userRepository.findByStripeCustomerId(customerId))?.id;
+        if (resolvedUserId) {
+          await this.deactivatePlan(resolvedUserId);
         }
         break;
       }
