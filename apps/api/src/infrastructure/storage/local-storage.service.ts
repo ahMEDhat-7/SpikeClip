@@ -9,7 +9,7 @@ import { createHmac, timingSafeEqual } from "crypto";
 const CLIPS_DIR = process.env.CLIPS_DIR || "/tmp/spikeclips-clips";
 
 function resolveStoragePath(key: string): string {
-  if (!key || key.includes("\\0")) {
+  if (!key || key.includes("\0")) {
     throw new ForbiddenException("Invalid storage key");
   }
   const root = resolve(CLIPS_DIR);
