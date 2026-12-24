@@ -80,6 +80,7 @@ export class PaymentsService {
           ? `${frontendUrl}${cancelUrl}`
           : `${frontendUrl}/pricing`,
         metadata: { userId: user.id, plan },
+        subscription_data: { metadata: { userId: user.id, plan } },
       },
       { idempotencyKey: `checkout_${user.id}_${plan}_${interval}` }
     );
@@ -127,7 +128,13 @@ export class PaymentsService {
       }
       case "customer.subscription.updated": {
         const subscription = event.data.object as Stripe.Subscription;
-        const userId = subscription.metadata?.userId;
+        let userId = subscription.metadata?.userId;
+        if (!userId) {
+          const customerId = typeof subscription.customer === "string"
+            ? subscription.customer
+            : subscription.customer.id;
+          userId = (await this.userRepository.findByStripeCustomerId(customerId))?.id;
+        }
         if (userId) {
           const status = subscription.status;
           if (status === "active") {
@@ -142,7 +149,13 @@ export class PaymentsService {
       }
       case "customer.subscription.deleted": {
         const subscription = event.data.object as Stripe.Subscription;
-        const userId = subscription.metadata?.userId;
+        let userId = subscription.metadata?.userId;
+        if (!userId) {
+          const customerId = typeof subscription.customer === "string"
+            ? subscription.customer
+            : subscription.customer.id;
+          userId = (await this.userRepository.findByStripeCustomerId(customerId))?.id;
+        }
         if (userId) {
           await this.deactivatePlan(userId);
         }
@@ -177,6 +190,7 @@ export class PaymentsService {
       plan: plan as PlanTierValue,
       analysesLimit: limits.analysesLimit,
       scenesLimit: limits.scenesLimit,
+      clipsLimit: limits.clipsLimit,
     });
 
     this.logger.log(`Plan activated: user=${userId}, plan=${plan}`);
