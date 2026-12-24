@@ -181,10 +181,20 @@ export class PrismaUserRepository implements UserRepository {
   }
 
   async incrementClips(userId: string, count: number): Promise<boolean> {
+    if (!Number.isInteger(count) || count <= 0) return false;
     const result = await this.prisma.$executeRaw`
       UPDATE "User" SET "clipsUsed" = "clipsUsed" + ${count}
       WHERE id = ${userId}
         AND ("clipsUsed" + ${count} <= "clipsLimit" OR "clipsLimit" = ${UNLIMITED})
+    `;
+    return result > 0;
+  }
+
+  async decrementClips(userId: string, count: number): Promise<boolean> {
+    if (!Number.isInteger(count) || count <= 0) return false;
+    const result = await this.prisma.$executeRaw`
+      UPDATE "User" SET "clipsUsed" = GREATEST("clipsUsed" - ${count}, 0)
+      WHERE id = ${userId}
     `;
     return result > 0;
   }
