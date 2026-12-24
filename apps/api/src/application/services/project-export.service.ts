@@ -56,6 +56,14 @@ export class ProjectExportService {
       );
     }
 
+    // Reserve the whole batch atomically before enqueueing any work. The
+    // repository's conditional SQL increment prevents concurrent requests
+    // from both spending the same remaining quota.
+    const reserved = await this.userRepo.incrementClips(userId, sceneIds.length);
+    if (!reserved) {
+      throw new BadRequestException("Clip export limit reached on your current plan");
+    }
+
     const clipIds: string[] = [];
 
     for (const scene of scenes) {
@@ -89,9 +97,6 @@ export class ProjectExportService {
 
       clipIds.push(clip.id);
     }
-
-    // Increment clip usage
-    await this.userRepo.incrementClips(userId, sceneIds.length);
 
     this.logger.log(`Enqueued ${clipIds.length} clip export(s) for project ${projectId}`);
 
