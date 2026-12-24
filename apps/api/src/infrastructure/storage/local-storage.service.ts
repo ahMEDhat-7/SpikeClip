@@ -1,6 +1,6 @@
 import { Injectable, Logger, OnModuleInit, ForbiddenException } from "@nestjs/common";
 import { writeFile, readFile, mkdir, unlink, access } from "fs/promises";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "path";
+import { dirname, isAbsolute, relative, resolve, sep } from "path";
 import { createReadStream } from "fs";
 import { Readable } from "stream";
 import { StorageService } from "./storage.interface";
