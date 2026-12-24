@@ -75,7 +75,7 @@ export class ClipController {
     @Req() req: Request & { user: { userId: string } },
     @Param("projectId") projectId: string,
     @UploadedFile() file: MulterFile | undefined,
-    @Body() body: { startTime?: string; endTime?: string; platform?: string; duration?: string; peakIntensity?: string },
+    @Body() body: { sceneId?: string; sourceId?: string; startTime?: string; endTime?: string; platform?: string; duration?: string; peakIntensity?: string },
   ) {
     if (!file) {
       return { error: "No file provided" };
