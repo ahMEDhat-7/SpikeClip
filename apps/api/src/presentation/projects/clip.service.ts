@@ -1,5 +1,5 @@
 import { Injectable, Inject, Logger, NotFoundException, BadRequestException, ForbiddenException } from "@nestjs/common";
-import { readFile, unlink, mkdtemp } from "fs/promises";
+import { readFile, unlink, mkdtemp, rm } from "fs/promises";
 import { join } from "path";
 import { tmpdir } from "os";
 import { randomUUID } from "crypto";
@@ -102,7 +102,7 @@ export class ClipService {
       return { url: await this.storage.getSignedUrl(storageKey, 3600) };
     } finally {
       if (tmpFile) await unlink(tmpFile).catch(() => {});
-      if (tmpDir) await unlink(tmpDir).catch(() => {});
+      if (tmpDir) await rm(tmpDir, { recursive: true, force: true }).catch(() => {});
     }
   }
 
