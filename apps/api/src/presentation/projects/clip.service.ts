@@ -2,6 +2,7 @@ import { Injectable, Inject, Logger, NotFoundException, BadRequestException, For
 import { readFile, unlink, mkdtemp } from "fs/promises";
 import { join } from "path";
 import { tmpdir } from "os";
+import { randomUUID } from "crypto";
 import { GENERATED_CLIP_REPOSITORY, type GeneratedClipRepository } from "../../domain/repositories/generated-clip.repository";
 import { PROJECT_SCENE_REPOSITORY, type ProjectSceneRepository } from "../../domain/repositories/project-scene.repository";
 import { PROJECT_SOURCE_REPOSITORY, type ProjectSourceRepository } from "../../domain/repositories/project-source.repository";
@@ -9,7 +10,7 @@ import { USER_REPOSITORY, type UserRepository } from "../../domain/repositories/
 import { ProjectAccessService } from "../../application/services/project-access.service";
 import { STORAGE_SERVICE, type StorageService } from "../../infrastructure/storage/storage.interface";
 import { YtdlpService } from "../../infrastructure/external/ytdlp.service";
-import { UNLIMITED, MimeTypes } from "@spikeclip/shared";
+import { MimeTypes } from "@spikeclip/shared";
 
 interface MulterFile {
   fieldname: string;
@@ -109,37 +110,69 @@ export class ClipService {
     userId: string,
     projectId: string,
     file: MulterFile,
-    body: { startTime?: string; endTime?: string; platform?: string; duration?: string; peakIntensity?: string },
+    body: { sceneId?: string; sourceId?: string; startTime?: string; endTime?: string; platform?: string; duration?: string; peakIntensity?: string },
   ): Promise<{ clipId: string; status: string }> {
     await this.access.requireEdit(projectId, userId);
     if (!file) throw new BadRequestException("No file provided");
 
-    const user = await this.userRepo.findById(userId);
-    if (!user) throw new NotFoundException("User not found");
-    if (user.clipsLimit !== UNLIMITED && user.clipsUsed >= user.clipsLimit) {
-      throw new BadRequestException(
-        `Clip export limit reached. You have ${user.clipsLimit - user.clipsUsed} clips remaining on your current plan.`,
-      );
+    if (!body.sceneId || !body.sourceId) {
+      throw new BadRequestException("sceneId and sourceId are required to save an editor export");
+    }
+    if (file.size <= 0 || file.mimetype !== MimeTypes.VIDEO_MP4) {
+      throw new BadRequestException("A non-empty MP4 video file is required");
     }
 
-    const storageKey = `clips/${projectId}/${Date.now()}-${file.originalname}`;
-    await this.storage.upload(file.buffer, storageKey, file.mimetype);
-    const clip = await this.clipRepo.create({
-      projectId,
-      sceneId: "",
-      sourceId: "",
-      platform: body.platform,
-      aspectRatio: "9:16",
-      duration: body.duration ? parseFloat(body.duration) : undefined,
-    });
-    await this.clipRepo.update(clip.id, {
-      status: "completed",
-      fileUrl: storageKey,
-      size: file.size,
-      completedAt: new Date(),
-    });
-    await this.userRepo.incrementClips(userId, 1);
-    this.logger.log(`Editor clip saved: ${clip.id} for project ${projectId}`);
-    return { clipId: clip.id, status: "completed" };
+    const scene = await this.sceneRepo.findById(body.sceneId);
+    if (!scene || scene.projectId !== projectId || scene.sourceId !== body.sourceId) {
+      throw new NotFoundException("Scene not found");
+    }
+    const source = await this.sourceRepo.findById(body.sourceId);
+    if (!source || source.projectId !== projectId) {
+      throw new NotFoundException("Source not found");
+    }
+    if (!source.rightsConfirmed) {
+      throw new ForbiddenException("Processing rights must be confirmed for this source before exporting");
+    }
+
+    const duration = body.duration === undefined ? scene.duration : Number(body.duration);
+    if (!Number.isFinite(duration) || duration <= 0) {
+      throw new BadRequestException("A valid positive clip duration is required");
+    }
+
+    const storageKey = `clips/${projectId}/${randomUUID()}.mp4`;
+    let uploaded = false;
+    let clipId: string | undefined;
+    try {
+      const clip = await this.clipRepo.create({
+        projectId,
+        sceneId: scene.id,
+        sourceId: source.id,
+        platform: body.platform,
+        aspectRatio: "9:16",
+        duration,
+      });
+      clipId = clip.id;
+      await this.storage.upload(file.buffer, storageKey, MimeTypes.VIDEO_MP4);
+      uploaded = true;
+      await this.clipRepo.update(clip.id, {
+        status: "completed",
+        fileUrl: storageKey,
+        size: file.size,
+        completedAt: new Date(),
+      });
+
+      // The repository performs the quota increment with a conditional SQL
+      // update, so concurrent exports cannot oversubscribe the plan.
+      const reserved = await this.userRepo.incrementClips(userId, 1);
+      if (!reserved) {
+        throw new BadRequestException("Clip export limit reached on your current plan");
+      }
+      this.logger.log(`Editor clip saved: ${clip.id} for project ${projectId}`);
+      return { clipId: clip.id, status: "completed" };
+    } catch (error) {
+      if (uploaded) await this.storage.delete(storageKey).catch(() => undefined);
+      if (clipId) await this.clipRepo.delete(clipId).catch(() => undefined);
+      throw error;
+    }
   }
 }
