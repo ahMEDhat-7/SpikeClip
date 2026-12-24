@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Delete, Param, Req, Body, Res, UseInterceptors, UploadedFile } from "@nestjs/common";
+import { Controller, Get, Post, Delete, Param, Req, Body, Res, UseInterceptors, UploadedFile, BadRequestException } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiTags, ApiOperation, ApiBearerAuth } from "@nestjs/swagger";
 import { Request, Response } from "express";
@@ -78,7 +78,7 @@ export class ClipController {
     @Body() body: { sceneId?: string; sourceId?: string; startTime?: string; endTime?: string; platform?: string; duration?: string; peakIntensity?: string },
   ) {
     if (!file) {
-      return { error: "No file provided" };
+      throw new BadRequestException("No file provided");
     }
     return this.clipService.exportEditorClip(req.user.userId, projectId, file, body);
   }
