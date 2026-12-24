@@ -33,6 +33,9 @@ export class ProjectExportService {
     if (!sceneIds.length) {
       throw new BadRequestException("At least one scene ID is required");
     }
+    if (new Set(sceneIds).size !== sceneIds.length) {
+      throw new BadRequestException("Duplicate scene IDs are not allowed");
+    }
 
     // Fetch scenes and verify they belong to the project
     const scenes = await Promise.all(
@@ -45,7 +48,18 @@ export class ProjectExportService {
       throw new BadRequestException("One or more scenes do not belong to this project");
     }
 
-    // Check free-tier clip quota
+    const sources = await Promise.all(
+      scenes.map((scene) => this.sourceRepo.findById(scene!.sourceId)),
+    );
+    const invalidSource = sources.find(
+      (source) => !source || source.projectId !== projectId || !source.rightsConfirmed,
+    );
+    if (invalidSource) {
+      throw new BadRequestException("Every exported scene must have a project-owned source with confirmed processing rights");
+    }
+
+    // Check the current allowance for a useful error, then reserve the batch
+    // with one conditional SQL update to make the decision race-safe.
     const user = await this.userRepo.findById(userId);
     if (!user) {
       throw new NotFoundException("User not found");
@@ -55,10 +69,6 @@ export class ProjectExportService {
         `Clip export limit reached. You have ${user.clipsLimit - user.clipsUsed} clips remaining on your current plan.`,
       );
     }
-
-    // Reserve the whole batch atomically before enqueueing any work. The
-    // repository's conditional SQL increment prevents concurrent requests
-    // from both spending the same remaining quota.
     const reserved = await this.userRepo.incrementClips(userId, sceneIds.length);
     if (!reserved) {
       throw new BadRequestException("Clip export limit reached on your current plan");
@@ -66,20 +76,17 @@ export class ProjectExportService {
 
     const clipIds: string[] = [];
 
-    for (const scene of scenes) {
-      // Get the source for this scene to get the video URL
-      const source = await this.sourceRepo.findById(scene!.sourceId);
-      if (!source || source.projectId !== projectId) {
-        throw new BadRequestException(`Source not found for scene ${scene!.id}`);
-      }
+    for (let index = 0; index < scenes.length; index += 1) {
+      const scene = scenes[index]!;
+      const source = sources[index]!;
 
       const clip = await this.clipRepo.create({
         projectId,
-        sceneId: scene!.id,
+        sceneId: scene.id,
         sourceId: source.id,
         platform: config?.platform,
         aspectRatio: "9:16",
-        duration: scene!.duration,
+        duration: scene.duration,
       });
 
       await this.queueService.addProjectExportJob({
@@ -88,8 +95,8 @@ export class ProjectExportService {
         sourceId: source.id,
         sceneId: scene!.id,
         videoUrl: source.youtubeUrl,
-        startTime: scene!.startTime,
-        endTime: scene!.endTime,
+        startTime: scene.startTime,
+        endTime: scene.endTime,
         platform: config?.platform,
         quality: config?.quality,
         format: config?.format,
