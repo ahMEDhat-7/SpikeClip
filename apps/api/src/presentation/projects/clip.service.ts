@@ -84,7 +84,7 @@ export class ClipService {
       !Number.isFinite(body.endTime) ||
       body.startTime < 0 ||
       body.endTime <= body.startTime ||
-      (source.duration > 0 && body.endTime > source.duration)
+      (source.duration !== null && source.duration > 0 && body.endTime > source.duration)
     ) {
       throw new BadRequestException("Invalid time range");
     }
