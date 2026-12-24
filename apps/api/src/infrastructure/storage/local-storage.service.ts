@@ -1,12 +1,25 @@
 import { Injectable, Logger, OnModuleInit, ForbiddenException } from "@nestjs/common";
 import { writeFile, readFile, mkdir, unlink, access } from "fs/promises";
-import { join, resolve } from "path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "path";
 import { createReadStream } from "fs";
 import { Readable } from "stream";
 import { StorageService } from "./storage.interface";
 import { createHmac, timingSafeEqual } from "crypto";
 
 const CLIPS_DIR = process.env.CLIPS_DIR || "/tmp/spikeclips-clips";
+
+function resolveStoragePath(key: string): string {
+  if (!key || key.includes("\\0")) {
+    throw new ForbiddenException("Invalid storage key");
+  }
+  const root = resolve(CLIPS_DIR);
+  const resolved = resolve(root, key);
+  const rel = relative(root, resolved);
+  if (!rel || rel === ".." || rel.startsWith(".." + sep) || isAbsolute(rel)) {
+    throw new ForbiddenException("Invalid storage key");
+  }
+  return resolved;
+}
 
 @Injectable()
 export class LocalStorageService implements StorageService, OnModuleInit {
@@ -27,13 +40,8 @@ export class LocalStorageService implements StorageService, OnModuleInit {
   }
 
   async upload(file: Buffer, key: string, _contentType: string): Promise<string> {
-    const filePath = join(CLIPS_DIR, key);
-    const resolved = resolve(filePath);
-    if (!resolved.startsWith(resolve(CLIPS_DIR))) {
-      throw new ForbiddenException("Invalid storage key");
-    }
-
-    const dir = resolved.substring(0, resolved.lastIndexOf("/"));
+    const resolved = resolveStoragePath(key);
+    const dir = dirname(resolved);
     await mkdir(dir, { recursive: true });
     await writeFile(resolved, file);
 
@@ -42,13 +50,8 @@ export class LocalStorageService implements StorageService, OnModuleInit {
   }
 
   async uploadFromFile(filePath: string, key: string, _contentType: string): Promise<string> {
-    const destPath = join(CLIPS_DIR, key);
-    const resolvedDest = resolve(destPath);
-    if (!resolvedDest.startsWith(resolve(CLIPS_DIR))) {
-      throw new ForbiddenException("Invalid storage key");
-    }
-
-    const dir = resolvedDest.substring(0, resolvedDest.lastIndexOf("/"));
+    const resolvedDest = resolveStoragePath(key);
+    const dir = dirname(resolvedDest);
     await mkdir(dir, { recursive: true });
 
     const fileBuffer = await readFile(filePath);
@@ -70,21 +73,13 @@ export class LocalStorageService implements StorageService, OnModuleInit {
   }
 
   async delete(key: string): Promise<void> {
-    const filePath = join(CLIPS_DIR, key);
-    const resolved = resolve(filePath);
-    if (!resolved.startsWith(resolve(CLIPS_DIR))) {
-      throw new ForbiddenException("Invalid storage key");
-    }
+    const resolved = resolveStoragePath(key);
     await unlink(resolved);
     this.logger.log(`Deleted file: ${resolved}`);
   }
 
   async createReadStream(key: string): Promise<Readable> {
-    const filePath = join(CLIPS_DIR, key);
-    const resolved = resolve(filePath);
-    if (!resolved.startsWith(resolve(CLIPS_DIR))) {
-      throw new ForbiddenException("Invalid storage key");
-    }
+    const resolved = resolveStoragePath(key);
     return createReadStream(resolved);
   }
 
