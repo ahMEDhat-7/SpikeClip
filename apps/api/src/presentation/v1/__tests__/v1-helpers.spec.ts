@@ -1,7 +1,7 @@
 import { ArgumentsHost, HttpException, HttpStatus } from "@nestjs/common";
 import { ThrottlerException } from "@nestjs/throttler";
 import type { NextFunction, Request, Response } from "express";
-import { asciiFilenameFallback, encodeContentDisposition, isSafeFilename, rfc5987Value } from "../v1-filename";
+import { asciiFilenameFallback, encodeContentDisposition, isSafeFilename, rfc5987Value, toSingleString } from "../v1-filename";
 import {
   resolveTtlSeconds,
   V1RenderDownloadSigner,
@@ -39,6 +39,22 @@ describe("v1 filename encoder (TECH-11)", () => {
 
   it("keeps attr-chars verbatim", () => {
     expect(rfc5987Value("clip_1-2.mp4")).toBe("clip_1-2.mp4");
+  });
+
+  describe("toSingleString (query param may be array or string — CodeQL type confusion)", () => {
+    it("passes a scalar through", () => {
+      expect(toSingleString("clip.mp4")).toBe("clip.mp4");
+    });
+    it("returns undefined for undefined/null", () => {
+      expect(toSingleString(undefined)).toBeUndefined();
+      expect(toSingleString(null)).toBeUndefined();
+    });
+    it("takes the first value of an array (repeated ?name=…)", () => {
+      expect(toSingleString(["a.mp4", "b.mp4"])).toBe("a.mp4");
+    });
+    it("returns undefined for an empty array (?name=)", () => {
+      expect(toSingleString([])).toBeUndefined();
+    });
   });
 });
 

@@ -350,7 +350,11 @@ function compileInner(
   // 9. Deterministic argv (§9.2). The output path lives inside the
   //    server-generated per-job temp dir (§9.1 rule 2); the immutable
   //    storage key is built separately via `buildOutputKey` (§9.3).
-  const tempBase = assets.tempDir.replace(/\/+$/, "");
+  // Trim a trailing run of '/' without a regex — CodeQL heuristically flags
+  // the quantified pattern on library input (ReDoS advisory).
+  const tempDir = assets.tempDir;
+  let tempBase = tempDir;
+  while (tempBase.endsWith("/")) tempBase = tempBase.slice(0, -1);
   if (tempBase === "") {
     return fail("INTERNAL", MSG_INTERNAL);
   }

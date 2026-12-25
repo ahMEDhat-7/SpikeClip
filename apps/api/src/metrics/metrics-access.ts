@@ -21,9 +21,18 @@ export type MetricsAccess =
   | { ok: false; status: 401 | 403; message: string };
 
 function bearerToken(authorizationHeader: string | undefined): string | undefined {
-  if (!authorizationHeader) return undefined;
-  const match = /^Bearer\s+(.+)$/i.exec(authorizationHeader.trim());
-  return match ? match[1] : undefined;
+  const header = authorizationHeader?.trim();
+  if (!header) return undefined;
+  // Parse the `Bearer` scheme without a regex — the header is untrusted input
+  // and the equivalent pattern on it was flagged for ReDoS (CodeQL).
+  const scheme = "bearer";
+  if (header.length <= scheme.length) return undefined;
+  if (header.slice(0, scheme.length).toLowerCase() !== scheme) return undefined;
+  let i = scheme.length;
+  // Skip exactly one run of whitespace between scheme and token.
+  while (i < header.length && /\s/.test(header[i])) i++;
+  if (i >= header.length) return undefined;
+  return header.slice(i);
 }
 
 /** SHA-256 both sides so timingSafeEqual sees equal-length buffers. */

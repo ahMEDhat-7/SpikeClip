@@ -17,7 +17,7 @@ import { STORAGE_SERVICE, type StorageService } from "../../infrastructure/stora
 import { V1Service } from "./v1.service";
 import { V1ProblemDetailsFilter } from "./v1-problem-details.filter";
 import { V1ApiException } from "./v1-exceptions";
-import { encodeContentDisposition, isSafeFilename } from "./v1-filename";
+import { encodeContentDisposition, isSafeFilename, toSingleString } from "./v1-filename";
 
 @ApiTags("v1 files")
 @Controller("v1/renders")
@@ -50,7 +50,7 @@ export class V1FilesController {
       throw new HttpException("Invalid download signature", HttpStatus.FORBIDDEN);
     }
 
-    const fileName = name ?? "download.bin";
+    const fileName = toSingleString(name) ?? "download.bin";
     if (!isSafeFilename(fileName)) {
       throw new V1ApiException("INVALID_IDENTIFIER", "Filename contains disallowed characters.");
     }

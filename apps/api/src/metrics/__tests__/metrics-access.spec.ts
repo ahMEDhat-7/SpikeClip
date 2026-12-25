@@ -62,4 +62,34 @@ describe("checkMetricsAccess (C5 metrics gate)", () => {
       checkMetricsAccess({ authorizationHeader: undefined, configuredToken: "   ", isProduction: false })
     ).toEqual({ ok: true });
   });
+
+  it("is case-insensitive on the bearer scheme", () => {
+    expect(
+      checkMetricsAccess({ authorizationHeader: "bearer s3cret", configuredToken: "s3cret", isProduction: true })
+    ).toEqual({ ok: true });
+    expect(
+      checkMetricsAccess({ authorizationHeader: "BEARER s3cret", configuredToken: "s3cret", isProduction: true })
+    ).toEqual({ ok: true });
+  });
+
+  it("rejects a bearer with no token after whitespace-only remainder", () => {
+    expect(
+      checkMetricsAccess({ authorizationHeader: "Bearer   ", configuredToken: "s3cret", isProduction: true })
+    ).toMatchObject({ ok: false, status: 401 });
+  });
+
+  it("accepts multi-word tokens and extra inner whitespace", () => {
+    expect(
+      checkMetricsAccess({ authorizationHeader: "Bearer s3 cret\t token", configuredToken: "s3 cret\t token", isProduction: true })
+    ).toEqual({ ok: true });
+  });
+
+  it("stays linear on a hostile long 'bearer ' + repeated-space header (ReDoS probe, CodeQL)", () => {
+    // ~100k ' ' repetitions after 'bearer ' — a catastrophic regex would hang.
+    const hostile = "bearer " + " ".repeat(100_000);
+    const start = Date.now();
+    const result = checkMetricsAccess({ authorizationHeader: hostile, configuredToken: "s3cret", isProduction: true });
+    expect(result).toMatchObject({ ok: false, status: 401 });
+    expect(Date.now() - start).toBeLessThan(500);
+  });
 });

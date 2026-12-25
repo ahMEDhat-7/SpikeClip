@@ -25,7 +25,7 @@ import { V1Service } from "./v1.service";
 import { CreateEditRequestDto, CreateRenderRequestDto, SeedCaptionsRequestDto } from "./v1-dto";
 import { V1ProblemDetailsFilter } from "./v1-problem-details.filter";
 import { V1ApiException } from "./v1-exceptions";
-import { encodeContentDisposition, isSafeFilename } from "./v1-filename";
+import { encodeContentDisposition, isSafeFilename, toSingleString } from "./v1-filename";
 import type { RenderJobDto } from "../../domain/repositories/edit-document-records";
 
 const SSE_POLL_MS = 1000;
@@ -257,7 +257,7 @@ export class V1ClipsController {
     @Res() res: Response,
   ): Promise<void> {
     const resolved = await this.service.resolveDownload(clipId, userOf(req), renderId);
-    const fileName = name ?? resolved.displayName;
+    const fileName = toSingleString(name) ?? resolved.displayName;
     if (!isSafeFilename(fileName)) {
       throw new V1ApiException("INVALID_IDENTIFIER", "Filename contains disallowed characters.");
     }

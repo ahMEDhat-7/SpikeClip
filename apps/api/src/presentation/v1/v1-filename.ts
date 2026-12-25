@@ -14,6 +14,21 @@
  * PURE: no I/O, no environment access.
  */
 
+/**
+ * Express (`qs`) decodes repeated query params (`?name=a&name=b`) into a
+ * `string[]`, but these download params are scalar-only. Take the first value
+ * and return `undefined` for an empty repetition. This gives the boundary an
+ * explicit type instead of letting an array flow into string APIs
+ * (CodeQL "type confusion: query param may be array or string").
+ */
+export function toSingleString(
+  value: string | string[] | undefined | null,
+): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (Array.isArray(value)) return value.length > 0 ? value[0] : undefined;
+  return value;
+}
+
 /** Reject CR/LF/NUL/`"`/control chars — header-injection vector. */
 export function isSafeFilename(name: string): boolean {
   for (let i = 0; i < name.length; i++) {

@@ -30,7 +30,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { Request, Response } from "express";
 import { STORAGE_SERVICE, type StorageService } from "../../infrastructure/storage/storage.interface";
 import { Public } from "../../infrastructure/auth/public.decorator";
-import { encodeContentDisposition, isSafeFilename } from "../v1/v1-filename";
+import { encodeContentDisposition, isSafeFilename, toSingleString } from "../v1/v1-filename";
 import { ExportPackageService } from "../../application/services/export-package.service";
 
 type AuthedRequest = Request & { user: { userId: string } };
@@ -85,7 +85,7 @@ export class ExportPackageController {
   ): Promise<void> {
     const target = await this.service.resolveFile(projectId, exportId, expires, sig);
 
-    const fileName = name ?? target.filename;
+    const fileName = toSingleString(name) ?? target.filename;
     if (!isSafeFilename(fileName)) {
       res.status(HttpStatus.BAD_REQUEST).end();
       return;
