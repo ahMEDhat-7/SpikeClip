@@ -24,9 +24,14 @@ describe("resolveClipId (S-C C4)", () => {
     expect(resolveClipId(clips, null, "scene-2")).toBe("clip-b");
   });
 
-  it("falls back to the first clip when neither param matches", () => {
+  it("falls back to the first clip only for a bare editor URL", () => {
     expect(resolveClipId(clips, null, null)).toBe("clip-a");
-    expect(resolveClipId(clips, "clip-gone", "scene-gone")).toBe("clip-a");
+  });
+
+  it("never opens a different clip for an explicit id that matches nothing", () => {
+    expect(resolveClipId(clips, "clip-gone", "scene-gone")).toBeUndefined();
+    expect(resolveClipId(clips, "clip-gone", null)).toBeUndefined();
+    expect(resolveClipId(clips, null, "scene-gone")).toBeUndefined();
   });
 
   it("returns undefined when there are no clips", () => {

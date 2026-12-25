@@ -212,6 +212,9 @@ describe("ProjectEditorPage (B7)", () => {
           document,
         }, 201);
       }
+      if (method === "POST" && url.endsWith("/renders")) {
+        return jsonResponse({ id: "render-1", status: "queued" }, 201);
+      }
       if (method === "GET" && /\/edits\/\d+$/.test(url)) {
         return jsonResponse({
           id: "rev-0",
@@ -323,5 +326,40 @@ describe("ProjectEditorPage (B7)", () => {
       baseRevision: 1,
       commands: [{ type: "UpdateCaptionText", cueId: "cue-0000", text: "أهلا وسهلا" }],
     });
+  });
+
+  /** B1 — Render must flush pending edits and render the saved revision. */
+  it("saves pending edits before rendering the new revision", async () => {
+    render(<ProjectEditorPage />);
+    await screen.findByTestId("cues-empty");
+    fireEvent.click(screen.getByRole("button", { name: /Seed captions/ }));
+    await screen.findByTestId("cue-row-cue-0000");
+
+    const input = screen.getByLabelText("Caption text 1") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "نص جديد" } });
+    fireEvent.blur(input);
+    fireEvent.click(screen.getByRole("button", { name: /^Render$/ }));
+
+    await waitFor(() => expect(calls.some((call) => call.url.endsWith("/renders"))).toBe(true));
+    const editIndex = calls.findIndex((call) => call.method === "POST" && call.url.endsWith("/edits"));
+    const renderIndex = calls.findIndex((call) => call.url.endsWith("/renders"));
+    expect(editIndex).toBeGreaterThanOrEqual(0);
+    expect(editIndex).toBeLessThan(renderIndex);
+    expect(calls[renderIndex].body).toEqual({ revision: 2 });
+  });
+
+  /** B3 — typing must never be blocked by a save in flight. */
+  it("keeps caption inputs editable while saving", async () => {
+    render(<ProjectEditorPage />);
+    await screen.findByTestId("cues-empty");
+    fireEvent.click(screen.getByRole("button", { name: /Seed captions/ }));
+    await screen.findByTestId("cue-row-cue-0000");
+
+    const input = screen.getByLabelText("Caption text 1") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "أهلا" } });
+    fireEvent.blur(input);
+    fireEvent.click(screen.getByRole("button", { name: /^Save$/ }));
+    expect((screen.getByLabelText("Caption text 2") as HTMLInputElement).disabled).toBe(false);
+    await waitFor(() => expect(screen.getByText(/Revision 2/)).toBeTruthy());
   });
 });
