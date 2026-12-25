@@ -1,9 +1,46 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
-  <rect width="1200" height="630" fill="#09090b"/>
-  <rect x="60" y="60" width="1080" height="510" rx="24" fill="#18181b" stroke="#27272a" stroke-width="2"/>
-  <text x="600" y="260" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="72" font-weight="bold" fill="#fafafa">SpikeClip</text>
-  <text x="600" y="340" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="28" fill="#a1a1aa">Find what viewers actually rewatch</text>
-  <text x="600" y="400" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="20" fill="#71717a">YouTube heatmap-driven clip extraction</text>
-  <rect x="460" y="440" width="280" height="48" rx="24" fill="#f97316"/>
-  <text x="600" y="470" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="600" fill="#fff">Get Started Free</text>
+  <defs>
+    <linearGradient id="heat" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#5b5f6e"/>
+      <stop offset="0.35" stop-color="#b39a6b"/>
+      <stop offset="0.6" stop-color="#f5a524"/>
+      <stop offset="0.8" stop-color="#f46a2a"/>
+      <stop offset="1" stop-color="#eb2d4e"/>
+    </linearGradient>
+    <linearGradient id="fill" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#eb2d4e" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#eb2d4e" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.78" cy="0.3" r="0.6">
+      <stop offset="0" stop-color="#eb2d4e" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#0d0d12" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="#0d0d12"/>
+  <rect width="1200" height="630" fill="url(#glow)"/>
+  <g font-family="Inter, Helvetica, Arial, sans-serif">
+    <rect x="72" y="72" width="44" height="44" rx="11" fill="#d6203f"/>
+    <path d="M78 104 L86 99 L91 102 L96 84 L101 100 L106 95 L111 97" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="132" y="104" font-size="30" font-weight="700" fill="#f2f2f2">Spike<tspan fill="#f2566f">Clip</tspan></text>
+    <text x="72" y="236" font-size="64" font-weight="700" fill="#f2f2f2" letter-spacing="-2">Find what viewers</text>
+    <text x="72" y="312" font-size="64" font-weight="700" fill="#f2566f" letter-spacing="-2">actually rewatch.</text>
+    <text x="72" y="372" font-size="26" fill="#a3a3b2">Vertical clips with Arabic &amp; English captions —</text>
+    <text x="72" y="408" font-size="26" fill="#a3a3b2">ready for Shorts, Reels and TikTok.</text>
+  </g>
+  <path d="M72 560 C 160 560, 190 548, 230 540 S 300 470, 330 470 S 380 545, 430 548 S 520 540, 560 520 S 640 420, 680 400 S 740 520, 790 540 S 880 548, 930 500 S 990 455, 1020 470 S 1080 552, 1128 556 L1128 580 L72 580 Z" fill="url(#fill)"/>
+  <path d="M72 560 C 160 560, 190 548, 230 540 S 300 470, 330 470 S 380 545, 430 548 S 520 540, 560 520 S 640 420, 680 400 S 740 520, 790 540 S 880 548, 930 500 S 990 455, 1020 470 S 1080 552, 1128 556" fill="none" stroke="url(#heat)" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="680" cy="400" r="9" fill="#eb2d4e" stroke="#0d0d12" stroke-width="4"/>
+  <g transform="translate(860 120)">
+    <rect width="150" height="266" rx="18" fill="#17171f" stroke="#2a2a36" stroke-width="2"/>
+    <rect x="10" y="10" width="130" height="246" rx="12" fill="#22222c"/>
+    <rect x="22" y="196" width="106" height="12" rx="6" fill="#f2f2f2" opacity="0.9"/>
+    <rect x="34" y="216" width="82" height="10" rx="5" fill="#f2f2f2" opacity="0.6"/>
+    <rect x="20" y="22" width="40" height="20" rx="10" fill="#d6203f"/>
+    <text x="40" y="37" font-family="Inter, Arial" font-size="12" font-weight="700" fill="#fff" text-anchor="middle">94</text>
+  </g>
+  <g transform="translate(1030 170)" opacity="0.75">
+    <rect width="120" height="214" rx="16" fill="#17171f" stroke="#2a2a36" stroke-width="2"/>
+    <rect x="9" y="9" width="102" height="196" rx="10" fill="#22222c"/>
+    <text x="60" y="168" font-family="Noto Sans Arabic, Arial" font-size="15" fill="#f2f2f2" text-anchor="middle">لحظة مميزة</text>
+  </g>
 </svg>

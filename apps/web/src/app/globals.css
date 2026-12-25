@@ -53,137 +53,195 @@ html {
   --tracking-body: -0.01em;
   --tracking-wide: 0.06em;
 
-  /* ── Light mode (warm off-white, Craft-inspired) ── */
+  /* ══ Replay Heat — light ══════════════════════════════════════════
+     Calm warm neutrals; one hot colour (crimson) for the primary action,
+     selection and the playhead. Heat tokens are data-only.
+     See apps/web/docs/DESIGN.md. */
   --color-background: hsl(40 20% 98%);
   --color-foreground: hsl(24 10% 10%);
-
   --color-card: hsl(0 0% 100%);
   --color-card-foreground: hsl(24 10% 10%);
-
   --color-popover: hsl(0 0% 100%);
   --color-popover-foreground: hsl(24 10% 10%);
 
-  --color-primary: hsl(350 80% 55%);
+  /* white on this fill = 5.4:1 */
+  --color-primary: hsl(350 78% 46%);
   --color-primary-foreground: hsl(0 0% 100%);
+  --color-primary-text: hsl(350 78% 42%);
 
   --color-secondary: hsl(40 15% 95%);
   --color-secondary-foreground: hsl(24 10% 10%);
-
   --color-muted: hsl(40 15% 95%);
-  --color-muted-foreground: hsl(24 5% 45%);
+  --color-muted-foreground: hsl(24 6% 38%);
 
-  --color-accent: hsl(152 60% 45%);
-  --color-accent-foreground: hsl(0 0% 100%);
+  /* accent = neutral hover surface (no second brand colour) */
+  --color-accent: hsl(40 12% 92%);
+  --color-accent-foreground: hsl(24 10% 10%);
 
-  --color-destructive: hsl(0 84% 60%);
+  --color-destructive: hsl(0 72% 45%);
   --color-destructive-foreground: hsl(0 0% 100%);
 
-  /* Hairline system — warm 1px borders as primary depth device */
   --color-border: hsl(30 10% 90%);
   --color-hairline: hsl(30 10% 90%);
   --color-hairline-strong: hsl(30 10% 80%);
-  --color-input: hsl(30 10% 90%);
-  --color-ring: hsl(350 80% 55%);
+  --color-input: hsl(30 10% 86%);
+  --color-ring: hsl(350 78% 46%);
 
-  --color-surface: hsl(40 15% 95%);
+  --color-surface: hsl(40 15% 96%);
   --color-surface-hover: hsl(40 12% 92%);
   --color-surface-active: hsl(40 10% 89%);
   --color-surface-card: hsl(0 0% 100%);
+  --color-surface-raised: hsl(40 15% 96%);
 
-  --color-chart-primary: hsl(350 80% 55%);
+  --color-chart-primary: hsl(350 78% 46%);
   --color-chart-secondary: hsl(350 60% 70%);
 
-  --color-success: hsl(152 60% 45%);
-  --color-warning: hsl(38 92% 50%);
+  /* status — always paired with an icon and a word */
+  --color-success: hsl(152 62% 30%);
+  --color-warning: hsl(32 90% 36%);
+  --color-danger: hsl(0 72% 45%);
+  --color-info: hsl(214 70% 42%);
 
-  /* ── AI Timeline pastels ── */
-  --color-timeline-thinking: hsl(18 55% 78%);
-  --color-timeline-grep: hsl(130 30% 71%);
-  --color-timeline-read: hsl(214 52% 75%);
-  --color-timeline-edit: hsl(270 35% 74%);
-  --color-timeline-done: hsl(36 55% 50%);
+  /* heat scale — scores, heat curves, engagement only */
+  --color-heat-0: hsl(220 10% 72%);
+  --color-heat-1: hsl(38 40% 66%);
+  --color-heat-2: hsl(36 92% 52%);
+  --color-heat-3: hsl(18 92% 52%);
+  --color-heat-4: hsl(350 82% 50%);
+
+  /* production phases */
+  --color-stage-understand: hsl(214 45% 55%);
+  --color-stage-discover: hsl(36 80% 48%);
+  --color-stage-compose: hsl(350 70% 52%);
+  --color-stage-deliver: hsl(152 45% 38%);
+
+  /* legacy aliases — do not use in new code */
+  --color-timeline-thinking: var(--color-stage-understand);
+  --color-timeline-grep: var(--color-stage-discover);
+  --color-timeline-read: var(--color-stage-understand);
+  --color-timeline-edit: var(--color-stage-compose);
+  --color-timeline-done: var(--color-stage-deliver);
+
+  --font-arabic: var(--font-noto-arabic), "Noto Sans Arabic", "Segoe UI", Tahoma, sans-serif;
 }
 
-/* ── Dark mode (Huly-inspired warm dark) ── */
+/* ══ Replay Heat — dark ══ */
 .dark {
   --color-background: hsl(240 15% 6%);
   --color-foreground: hsl(0 0% 95%);
-
-  --color-card: hsl(240 12% 12%);
+  --color-card: hsl(240 12% 10%);
   --color-card-foreground: hsl(0 0% 95%);
-
   --color-popover: hsl(240 12% 12%);
   --color-popover-foreground: hsl(0 0% 95%);
 
-  --color-primary: hsl(350 80% 58%);
+  --color-primary: hsl(350 78% 50%);
   --color-primary-foreground: hsl(0 0% 100%);
+  --color-primary-text: hsl(350 85% 66%);
 
-  --color-secondary: hsl(240 12% 15%);
+  --color-secondary: hsl(240 12% 14%);
   --color-secondary-foreground: hsl(0 0% 95%);
+  --color-muted: hsl(240 12% 12%);
+  --color-muted-foreground: hsl(240 8% 66%);
 
-  --color-muted: hsl(240 12% 10%);
-  --color-muted-foreground: hsl(240 10% 55%);
+  --color-accent: hsl(240 10% 15%);
+  --color-accent-foreground: hsl(0 0% 95%);
 
-  --color-accent: hsl(152 60% 50%);
-  --color-accent-foreground: hsl(0 0% 100%);
-
-  --color-destructive: hsl(0 62% 50%);
+  --color-destructive: hsl(0 70% 52%);
   --color-destructive-foreground: hsl(0 0% 100%);
 
-  /* Hairline system — refined for dark mode */
   --color-border: hsl(240 10% 18%);
-  --color-hairline: hsl(240 10% 18%);
-  --color-hairline-strong: hsl(240 10% 25%);
-  --color-input: hsl(240 10% 18%);
-  --color-ring: hsl(350 80% 58%);
+  --color-hairline: hsl(240 10% 17%);
+  --color-hairline-strong: hsl(240 10% 26%);
+  --color-input: hsl(240 10% 22%);
+  --color-ring: hsl(350 85% 62%);
 
-  --color-surface: hsl(240 12% 10%);
+  --color-surface: hsl(240 12% 9%);
   --color-surface-hover: hsl(240 10% 14%);
   --color-surface-active: hsl(240 8% 18%);
-  --color-surface-card: hsl(240 12% 12%);
+  --color-surface-card: hsl(240 12% 10%);
+  --color-surface-raised: hsl(240 12% 13%);
 
-  --color-chart-primary: hsl(350 80% 58%);
+  --color-chart-primary: hsl(350 85% 60%);
   --color-chart-secondary: hsl(350 60% 50%);
 
-  --color-success: hsl(152 60% 50%);
-  --color-warning: hsl(38 92% 55%);
+  --color-success: hsl(152 55% 52%);
+  --color-warning: hsl(38 92% 60%);
+  --color-danger: hsl(0 80% 66%);
+  --color-info: hsl(214 80% 68%);
 
-  /* AI Timeline pastels (dark mode variants) */
-  --color-timeline-thinking: hsl(18 50% 45%);
-  --color-timeline-grep: hsl(130 25% 40%);
-  --color-timeline-read: hsl(214 45% 45%);
-  --color-timeline-edit: hsl(270 30% 45%);
-  --color-timeline-done: hsl(36 50% 35%);
+  --color-heat-0: hsl(230 10% 38%);
+  --color-heat-1: hsl(38 35% 55%);
+  --color-heat-2: hsl(36 95% 56%);
+  --color-heat-3: hsl(18 95% 58%);
+  --color-heat-4: hsl(350 90% 60%);
+
+  --color-stage-understand: hsl(214 60% 66%);
+  --color-stage-discover: hsl(38 85% 60%);
+  --color-stage-compose: hsl(350 85% 64%);
+  --color-stage-deliver: hsl(152 50% 52%);
 }
 
-html,
-body {
-  margin: 0;
-  min-height: 100vh;
-  overflow-x: hidden;
-  font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  transition: none !important;
+/* Resets live in the base layer so Tailwind utilities (e.g. a button's
+   text-primary-foreground on an asChild <a>) always win over them. */
+@layer base {
+  html,
+  body {
+    margin: 0;
+    min-height: 100vh;
+    overflow-x: hidden;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  :lang(ar),
+  [dir="rtl"] {
+    font-family: var(--font-arabic);
+  }
 }
 
-* {
-  box-sizing: border-box;
+/* ── Replay Heat helpers ── */
+.font-arabic {
+  font-family: var(--font-arabic);
 }
 
-a {
-  color: inherit;
-  text-decoration: none;
+.tabular {
+  font-variant-numeric: tabular-nums;
 }
+
+.heat-gradient {
+  background: linear-gradient(
+    90deg,
+    var(--color-heat-0),
+    var(--color-heat-1) 35%,
+    var(--color-heat-2) 60%,
+    var(--color-heat-3) 80%,
+    var(--color-heat-4)
+  );
+}
+
+@keyframes heat-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+.heat-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: heat-draw 1.1s ease-out both;
+}
+
 
 .container {
   max-width: 1200px;
-}
-
-@media (max-width: 640px) {
-  html {
-    font-size: 14px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -256,14 +314,14 @@ a {
 
 /* ── Gradient text ── */
 .gradient-text {
-  background: linear-gradient(135deg, var(--color-primary), hsl(350 80% 70%));
+  background: linear-gradient(135deg, var(--color-primary-text), var(--color-heat-3));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
 }
 
 .gradient-text-accent {
-  background: linear-gradient(135deg, var(--color-accent), hsl(152 60% 60%));
+  background: linear-gradient(135deg, var(--color-heat-3), var(--color-heat-2));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -283,7 +341,7 @@ a {
   inset: -2px;
   border-radius: inherit;
   padding: 2px;
-  background: linear-gradient(135deg, var(--color-primary), hsl(350 80% 70%), var(--color-accent));
+  background: linear-gradient(135deg, var(--color-primary), var(--color-heat-3), var(--color-heat-2));
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
@@ -314,14 +372,14 @@ a {
 }
 
 .glow-accent {
-  background: radial-gradient(circle, hsl(152 60% 45% / 0.12) 0%, transparent 70%);
+  background: radial-gradient(circle, hsl(18 92% 52% / 0.10) 0%, transparent 70%);
 }
 
 .dark .glow-primary {
   background: radial-gradient(circle, hsl(350 80% 58% / 0.15) 0%, transparent 70%);
 }
 .dark .glow-accent {
-  background: radial-gradient(circle, hsl(152 60% 50% / 0.15) 0%, transparent 70%);
+  background: radial-gradient(circle, hsl(18 92% 58% / 0.12) 0%, transparent 70%);
 }
 
 /* ── Hairline divider ── */

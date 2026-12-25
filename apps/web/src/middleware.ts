@@ -6,10 +6,11 @@ import { sanitizeCallbackUrl } from "@/lib/callback-url";
  * S-C (C2): gate the routes that actually exist. `/projects` and
  * `/organizations` were missing, so an anonymous visitor got a page that only
  * failed later with API 401s instead of a login redirect carrying
- * `callbackUrl`. `/invite/[token]` stays public — the API enforces auth when
+ * `callbackUrl`. The project studio lives under `/projects/[id]/studio` and is
+ * covered by `/projects`. `/invite/[token]` stays public — the API enforces auth when
  * the invitation is accepted.
  */
-const protectedRoutes = ["/studio", "/dashboard", "/profile", "/projects", "/organizations"];
+const protectedRoutes = ["/profile", "/projects", "/organizations"];
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -33,8 +34,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/studio/:path*",
-    "/dashboard/:path*",
     "/profile/:path*",
     "/projects/:path*",
     "/organizations/:path*",

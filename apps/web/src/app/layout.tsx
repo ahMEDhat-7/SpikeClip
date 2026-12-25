@@ -1,45 +1,65 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { Inter, JetBrains_Mono, Noto_Sans_Arabic } from "next/font/google";
 import { Toaster } from "sonner";
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
 import { ThemeProvider } from "@/presentation/providers/ThemeProvider";
-import { Header } from "@/presentation/components/layout/Header";
-import { Footer } from "@/presentation/components/layout/Footer";
-import { CursorCircle } from "@/presentation/components/layout/CursorCircle";
+import { SiteChrome } from "@/presentation/components/layout/SiteChrome";
 import { Providers } from "@/application/providers/providers";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+const inter = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-inter", display: "swap" });
+// Arabic captions and UI text (B33) — applied via :lang(ar), [dir=rtl], .font-arabic.
+const notoArabic = Noto_Sans_Arabic({
+  subsets: ["arabic"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-noto-arabic",
+  display: "swap",
+});
 const jetbrains = JetBrains_Mono({
   subsets: ["latin"],
   variable: "--font-jetbrains",
+  display: "swap",
 });
 
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://spikeclip.app";
+const DESCRIPTION =
+  "Turn long videos into ready-to-post vertical clips with Arabic and English captions. SpikeClip finds the moments viewers actually rewatch, then frames, captions and packages them for Shorts, Reels and TikTok.";
+
+// Real <script type="application/ld+json"> (B31) — metadata.other renders a <meta> tag.
+const JSON_LD = [
+  { "@context": "https://schema.org", "@type": "Organization", name: "SpikeClip", url: SITE_URL, logo: `${SITE_URL}/logo.svg` },
+  { "@context": "https://schema.org", "@type": "WebSite", name: "SpikeClip", url: SITE_URL, description: DESCRIPTION },
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "SpikeClip",
+    applicationCategory: "MultimediaApplication",
+    operatingSystem: "Web",
+    description: DESCRIPTION,
+    inLanguage: ["en", "ar"],
+  },
+];
+
 export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL || "https://spikeclip.app"
-  ),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "SpikeClip — Find what viewers actually rewatch",
     template: "%s | SpikeClip",
   },
-  description:
-    "Extract the most-replayed moments from YouTube videos using real audience heatmap data. No AI guesses — just actual viewer behavior.",
+  description: DESCRIPTION,
   openGraph: {
     type: "website",
     locale: "en_US",
     siteName: "SpikeClip",
     title: "SpikeClip — Find what viewers actually rewatch",
-    description:
-      "Extract the most-replayed moments from YouTube videos using real audience heatmap data.",
-    images: [{ url: "/og-image.png", width: 1200, height: 630 }],
+    description: DESCRIPTION,
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "SpikeClip — heat-guided vertical clips" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "SpikeClip — Find what viewers actually rewatch",
-    description:
-      "Extract the most-replayed moments from YouTube videos using real audience heatmap data.",
+    description: DESCRIPTION,
     images: ["/og-image.png"],
   },
   icons: {
@@ -49,25 +69,6 @@ export const metadata: Metadata = {
   robots: {
     index: true,
     follow: true,
-  },
-  other: {
-    "application/ld+json": JSON.stringify([
-      {
-        "@context": "https://schema.org",
-        "@type": "Organization",
-        name: "SpikeClip",
-        url: process.env.NEXT_PUBLIC_SITE_URL || "https://spikeclip.app",
-        logo: `${process.env.NEXT_PUBLIC_SITE_URL || "https://spikeclip.app"}/logo.svg`,
-      },
-      {
-        "@context": "https://schema.org",
-        "@type": "WebSite",
-        name: "SpikeClip",
-        url: process.env.NEXT_PUBLIC_SITE_URL || "https://spikeclip.app",
-        description:
-          "Extract the most-replayed moments from YouTube videos using real audience heatmap data.",
-      },
-    ]),
   },
 };
 
@@ -80,14 +81,13 @@ export default function RootLayout({
     <html
       lang="en"
       data-scroll-behavior="smooth"
-      className={`${inter.variable} ${jetbrains.variable}`}
+      className={`${inter.variable} ${jetbrains.variable} ${notoArabic.variable}`}
       suppressHydrationWarning
     >
       <head>
         <script
-          dangerouslySetInnerHTML={{
-            __html: `try{var t=JSON.parse(localStorage.getItem('theme')||'{}');if(t.theme==='dark'||(!('theme' in t)&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.classList.add('dark')}}catch(e){}`,
-          }}
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD).replace(/</g, "\\u003c") }}
         />
       </head>
       <body className="antialiased">
@@ -104,12 +104,7 @@ export default function RootLayout({
             >
               Skip to content
             </a>
-            <div className="relative flex min-h-screen flex-col">
-              <CursorCircle />
-              <Header />
-              <main id="main-content" className="flex-1 pt-24">{children}</main>
-              <Footer />
-            </div>
+            <SiteChrome>{children}</SiteChrome>
           </Providers>
           <Toaster
             richColors
