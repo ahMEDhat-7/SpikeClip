@@ -13,7 +13,7 @@
   "dependencies": {
     "@radix-ui/react-slot": "^1.1.0",
     "@sentry/nextjs": "^10.75.2",
-    "@spikeclip/shared": "*",
+    "@spikeclip/shared": "workspace:*",
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.0.0",
     "baseline-browser-mapping": "^2.11.0",
