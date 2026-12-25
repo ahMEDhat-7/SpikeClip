@@ -8,6 +8,8 @@ diff --git a/node_modules/query-string/index.js b/node_modules/query-string/inde
  const splitOnFirst = require('split-on-first');
  const filterObject = require('filter-obj');
 
+ const isNullOrUndefined = value => value === null || value === undefined;
+
 @@ -231,7 +230,11 @@
  function decode(value, options) {
  	if (options.decode) {
@@ -29,6 +31,5 @@ diff --git a/node_modules/query-string/package.json b/node_modules/query-string/
 -		"decode-uri-component": "^0.2.2",
  		"filter-obj": "^1.1.0",
  		"split-on-first": "^1.0.0",
--		"strict-uri-encode": "^2.0.0"
-+		"strict-uri-encode": "^2.0.0"
+ 		"strict-uri-encode": "^2.0.0"
  	},
