@@ -1,3 +1,4 @@
+import { BadRequestException } from "@nestjs/common";
 import { SceneService } from "../scene.service";
 import { ProjectAccessService } from "../../../application/services/project-access.service";
 import { BudgetExceededError } from "../../../domain/exceptions/budget-exceeded.exception";
@@ -198,6 +199,28 @@ describe("SceneService", () => {
 
       await service.update("user-1", "project-1", "scene-1", { startTime: 5, endTime: 15 });
       expect(sceneRepo.update).toHaveBeenCalledWith("scene-1", expect.objectContaining({ duration: 10 }));
+    });
+  });
+
+  describe("update time validation", () => {
+    it("rejects negative, non-finite, or reversed scene ranges", async () => {
+      const scene = { id: "scene-1", projectId: "project-1", sourceId: "source-1", startTime: 10, endTime: 20, duration: 10 };
+      const sceneRepo = createMockSceneRepo([scene]);
+      const service = createService(sceneRepo, createMockSourceRepo(), undefined, createMockQueueService());
+
+      await expect(service.update("user-1", "project-1", "scene-1", { startTime: -1 })).rejects.toThrow(BadRequestException);
+      await expect(service.update("user-1", "project-1", "scene-1", { endTime: Number.NaN })).rejects.toThrow(BadRequestException);
+      await expect(service.update("user-1", "project-1", "scene-1", { startTime: 25, endTime: 15 })).rejects.toThrow(BadRequestException);
+      expect(sceneRepo.update).not.toHaveBeenCalled();
+    });
+
+    it("recalculates duration when only one boundary changes", async () => {
+      const scene = { id: "scene-1", projectId: "project-1", sourceId: "source-1", startTime: 10, endTime: 20, duration: 10 };
+      const sceneRepo = createMockSceneRepo([scene]);
+      const service = createService(sceneRepo, createMockSourceRepo(), undefined, createMockQueueService());
+
+      await service.update("user-1", "project-1", "scene-1", { startTime: 5 });
+      expect(sceneRepo.update).toHaveBeenCalledWith("scene-1", expect.objectContaining({ duration: 15 }));
     });
   });
 

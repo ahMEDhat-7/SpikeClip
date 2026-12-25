@@ -31,4 +31,5 @@ export interface UserRepository {
   incrementAnalyses(userId: string): Promise<boolean>;
   decrementAnalyses(userId: string): Promise<boolean>;
   incrementClips(userId: string, count: number): Promise<boolean>;
+  decrementClips(userId: string, count: number): Promise<boolean>;
 }

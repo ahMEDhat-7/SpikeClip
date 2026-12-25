@@ -31,13 +31,9 @@ export class SourceService {
   async add(userId: string, projectId: string, videoId: string) {
     await this.access.requireEdit(projectId, userId);
     const existing = await this.sourceRepo.findByProjectIdAndVideoId(projectId, videoId);
-    if (existing) {
-      return existing.toRaw();
-    }
+    if (existing) return existing.toRaw();
 
     const video = await this.youtubeProvider.getVideo(videoId);
-    // YouTube reports ISO 8601 ("PT1H2M"); parse both provider shapes so the
-    // C3 duration cap (PRD §16, 3 hours) sees a real number on this path too.
     const durationSeconds = parseSourceDuration(video.duration) ?? 0;
     this.assertSourceDurationWithinLimit(durationSeconds);
     const source = await this.sourceRepo.create({
@@ -60,27 +56,23 @@ export class SourceService {
 
   async addByUrl(userId: string, projectId: string, url: string) {
     await this.access.requireEdit(projectId, userId);
-
     const videoId = this.extractVideoId(url);
     if (!videoId) {
-      throw new BadRequestException("Invalid YouTube URL. Must be a youtube.com or youtu.be link.");
+      throw new BadRequestException("Invalid YouTube URL. Must be an HTTPS youtube.com or youtu.be link.");
     }
 
     const existing = await this.sourceRepo.findByProjectIdAndVideoId(projectId, videoId);
-    if (existing) {
-      return existing.toRaw();
-    }
+    if (existing) return existing.toRaw();
 
-    const metadata = await this.ytdlpService.extractMetadata(url);
-
-    // yt-dlp reports seconds; validate before persisting (C3, PRD §16).
+    const canonicalUrl = `https://www.youtube.com/watch?v=${videoId}`;
+    const metadata = await this.ytdlpService.extractMetadata(canonicalUrl);
     const durationSeconds = parseSourceDuration(metadata.duration) ?? 0;
     this.assertSourceDurationWithinLimit(durationSeconds);
 
     const source = await this.sourceRepo.create({
       projectId,
       youtubeVideoId: videoId,
-      youtubeUrl: `https://www.youtube.com/watch?v=${videoId}`,
+      youtubeUrl: canonicalUrl,
       title: metadata.title,
       thumbnailUrl: metadata.thumbnail,
       duration: durationSeconds,
@@ -91,23 +83,29 @@ export class SourceService {
     return source.toRaw();
   }
 
-  private extractVideoId(url: string): string | null {
-    const patterns = [
-      /(?:youtube\.com\/watch\?[^#]*v=|youtu\.be\/|youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/,
-    ];
-    for (const p of patterns) {
-      const m = url.match(p);
-      if (m) return m[1];
+  private extractVideoId(input: string): string | null {
+    try {
+      const parsed = new URL(input);
+      const host = parsed.hostname.toLowerCase();
+      const allowedHosts = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be", "www.youtu.be"]);
+      if (parsed.protocol !== "https:" || !allowedHosts.has(host) || parsed.username || parsed.password) {
+        return null;
+      }
+
+      let candidate: string | null = null;
+      if (host === "youtu.be" || host === "www.youtu.be") {
+        candidate = parsed.pathname.split("/").filter(Boolean)[0] ?? null;
+      } else if (parsed.pathname === "/watch") {
+        candidate = parsed.searchParams.get("v");
+      } else {
+        candidate = parsed.pathname.match(/^\/(?:embed|shorts|live)\/([a-zA-Z0-9_-]{11})\/?$/)?.[1] ?? null;
+      }
+      return candidate && /^[a-zA-Z0-9_-]{11}$/.test(candidate) ? candidate : null;
+    } catch {
+      return null;
     }
-    return null;
   }
 
-  /**
-   * C3 — source duration cap (PRD §16 decision record: 3 hours maximum).
-   * Runs at validation, before the source row exists, so an over-long video
-   * never reaches acquisition or the pipeline. The message states the actual
-   * and allowed durations so the user can act on it.
-   */
   private assertSourceDurationWithinLimit(durationSeconds: number): void {
     if (durationSeconds > MAX_SOURCE_DURATION_SECONDS) {
       throw new BadRequestException(
@@ -119,23 +117,22 @@ export class SourceService {
 
   async remove(userId: string, projectId: string, sourceId: string) {
     await this.access.requireEdit(projectId, userId);
+    const source = await this.sourceRepo.findById(sourceId);
+    if (!source || source.projectId !== projectId) throw new NotFoundException("Source not found");
     return this.sourceRepo.delete(sourceId);
   }
 
   async updateMediaStatus(userId: string, projectId: string, sourceId: string, status: string, storageKey?: string, errorMessage?: string) {
     await this.access.requireEdit(projectId, userId);
+    const source = await this.sourceRepo.findById(sourceId);
+    if (!source || source.projectId !== projectId) throw new NotFoundException("Source not found");
     return this.sourceRepo.update(sourceId, { mediaStatus: status, storageKey, errorMessage });
   }
 
   async confirmRights(userId: string, projectId: string, sourceId: string) {
     await this.access.requireEdit(projectId, userId);
     const source = await this.sourceRepo.findById(sourceId);
-    if (!source || source.projectId !== projectId) {
-      throw new NotFoundException("Source not found");
-    }
-    // Audited BEFORE the write: if the write fails the event would claim
-    // confirmation that never persisted — a false positive here is worse than
-    // a missing row (the error log still carries the attempt).
+    if (!source || source.projectId !== projectId) throw new NotFoundException("Source not found");
     await this.audit.record({
       actorUserId: userId,
       projectId,
@@ -151,4 +148,3 @@ export class SourceService {
     });
   }
 }
-

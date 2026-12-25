@@ -1,4 +1,4 @@
-import { Injectable, Inject, Logger, NotFoundException } from "@nestjs/common";
+import { Injectable, Inject, Logger, NotFoundException, BadRequestException } from "@nestjs/common";
 import { PROJECT_SCENE_REPOSITORY, type ProjectSceneRepository } from "../../domain/repositories/project-scene.repository";
 import { PROJECT_SOURCE_REPOSITORY, type ProjectSourceRepository } from "../../domain/repositories/project-source.repository";
 import { QUEUE_SERVICE, type QueueService } from "../../domain/services/queue";
@@ -25,8 +25,12 @@ export class SceneService {
 
   async listBySource(userId: string, projectId: string, sourceId: string) {
     await this.access.requireView(projectId, userId);
+    const source = await this.sourceRepo.findById(sourceId);
+    if (!source || source.projectId !== projectId) {
+      throw new NotFoundException("Source not found");
+    }
     const scenes = await this.sceneRepo.findBySourceId(sourceId);
-    return scenes.map((s) => s.toRaw());
+    return scenes.filter((scene) => scene.projectId === projectId).map((s) => s.toRaw());
   }
 
   async generateScenes(userId: string, projectId: string, sourceId: string) {
@@ -41,9 +45,6 @@ export class SceneService {
       return { status: "already_running" as const, message: "Scene generation already in progress" };
     }
 
-    // C3c — PRD §16 fail-closed monthly cap: after authz, before the
-    // provider spend this job initiates (an already-running source spends
-    // nothing new, so it is answered before the gate).
     await this.budget.assertWithinBudget();
 
     const bullJobId = await this.queueService.addSceneGenerationJob({
@@ -63,8 +64,24 @@ export class SceneService {
       throw new NotFoundException("Scene not found");
     }
     const updateData: { startTime?: number; endTime?: number; status?: string; duration?: number } = { ...data };
-    if (data.startTime !== undefined && data.endTime !== undefined) {
-      updateData.duration = data.endTime - data.startTime;
+    if (data.startTime !== undefined || data.endTime !== undefined) {
+      const startTime = data.startTime ?? scene.startTime;
+      const endTime = data.endTime ?? scene.endTime;
+      if (!Number.isFinite(startTime) || !Number.isFinite(endTime) || startTime < 0 || endTime <= startTime) {
+        throw new BadRequestException("Invalid scene time range");
+      }
+      if (scene.sourceId) {
+        const source = await this.sourceRepo.findById(scene.sourceId);
+        if (
+          source?.projectId === projectId &&
+          source.duration !== null &&
+          source.duration > 0 &&
+          endTime > source.duration
+        ) {
+          throw new BadRequestException("Scene end time exceeds the source duration");
+        }
+      }
+      updateData.duration = endTime - startTime;
     }
     const updated = await this.sceneRepo.update(sceneId, updateData);
     return updated.toRaw();
@@ -72,7 +89,10 @@ export class SceneService {
 
   async remove(userId: string, projectId: string, sceneId: string) {
     await this.access.requireEdit(projectId, userId);
+    const scene = await this.sceneRepo.findById(sceneId);
+    if (!scene || scene.projectId !== projectId) {
+      throw new NotFoundException("Scene not found");
+    }
     return this.sceneRepo.delete(sceneId);
   }
 }
-

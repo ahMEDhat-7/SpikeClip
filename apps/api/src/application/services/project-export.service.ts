@@ -30,8 +30,11 @@ export class ProjectExportService {
     // do it, only non-members and unknown projects get 404.
     await this.access.requireExport(projectId, userId);
 
-    if (!sceneIds.length) {
+    if (!Array.isArray(sceneIds) || sceneIds.length === 0) {
       throw new BadRequestException("At least one scene ID is required");
+    }
+    if (new Set(sceneIds).size !== sceneIds.length) {
+      throw new BadRequestException("Duplicate scene IDs are not allowed");
     }
 
     // Fetch scenes and verify they belong to the project
@@ -45,7 +48,36 @@ export class ProjectExportService {
       throw new BadRequestException("One or more scenes do not belong to this project");
     }
 
-    // Check free-tier clip quota
+    const sources = await Promise.all(
+      scenes.map((scene) => this.sourceRepo.findById(scene!.sourceId)),
+    );
+    const invalidSource = sources.find(
+      (source) => !source || source.projectId !== projectId || !source.rightsConfirmed,
+    );
+    if (invalidSource) {
+      throw new BadRequestException("Every exported scene must have a project-owned source with confirmed processing rights");
+    }
+
+    const invalidTimeRange = scenes.some((scene, index) => {
+      const source = sources[index];
+      return (
+        !scene ||
+        !Number.isFinite(scene.startTime) ||
+        !Number.isFinite(scene.endTime) ||
+        scene.startTime < 0 ||
+        scene.endTime <= scene.startTime ||
+        (source?.duration !== null &&
+          source?.duration !== undefined &&
+          source.duration > 0 &&
+          scene.endTime > source.duration)
+      );
+    });
+    if (invalidTimeRange) {
+      throw new BadRequestException("Every exported scene must have a valid time range within its source duration");
+    }
+
+    // Check the current allowance for a useful error, then reserve the batch
+    // with one conditional SQL update to make the decision race-safe.
     const user = await this.userRepo.findById(userId);
     if (!user) {
       throw new NotFoundException("User not found");
@@ -55,43 +87,65 @@ export class ProjectExportService {
         `Clip export limit reached. You have ${user.clipsLimit - user.clipsUsed} clips remaining on your current plan.`,
       );
     }
-
-    const clipIds: string[] = [];
-
-    for (const scene of scenes) {
-      // Get the source for this scene to get the video URL
-      const source = await this.sourceRepo.findById(scene!.sourceId);
-      if (!source || source.projectId !== projectId) {
-        throw new BadRequestException(`Source not found for scene ${scene!.id}`);
-      }
-
-      const clip = await this.clipRepo.create({
-        projectId,
-        sceneId: scene!.id,
-        sourceId: source.id,
-        platform: config?.platform,
-        aspectRatio: "9:16",
-        duration: scene!.duration,
-      });
-
-      await this.queueService.addProjectExportJob({
-        clipId: clip.id,
-        projectId,
-        sourceId: source.id,
-        sceneId: scene!.id,
-        videoUrl: source.youtubeUrl,
-        startTime: scene!.startTime,
-        endTime: scene!.endTime,
-        platform: config?.platform,
-        quality: config?.quality,
-        format: config?.format,
-      });
-
-      clipIds.push(clip.id);
+    const reserved = await this.userRepo.incrementClips(userId, sceneIds.length);
+    if (!reserved) {
+      throw new BadRequestException("Clip export limit reached on your current plan");
     }
 
-    // Increment clip usage
-    await this.userRepo.incrementClips(userId, sceneIds.length);
+    const clipIds: string[] = [];
+    let pendingClipId: string | undefined;
+
+    try {
+      for (let index = 0; index < scenes.length; index += 1) {
+        const scene = scenes[index]!;
+        const source = sources[index]!;
+
+        const clip = await this.clipRepo.create({
+          projectId,
+          sceneId: scene.id,
+          sourceId: source.id,
+          platform: config?.platform,
+          aspectRatio: "9:16",
+          duration: scene.duration,
+        });
+        pendingClipId = clip.id;
+
+        await this.queueService.addProjectExportJob({
+          clipId: clip.id,
+          projectId,
+          sourceId: source.id,
+          sceneId: scene.id,
+          videoUrl: source.youtubeUrl,
+          startTime: scene.startTime,
+          endTime: scene.endTime,
+          platform: config?.platform,
+          quality: config?.quality,
+          format: config?.format,
+        });
+
+        clipIds.push(clip.id);
+        pendingClipId = undefined;
+      }
+    } catch (error) {
+      // Keep quota for jobs that were successfully enqueued. Remove the
+      // current unqueued row and release all remaining reservations.
+      if (pendingClipId) {
+        await this.clipRepo.delete(pendingClipId).catch((cleanupError) => {
+          this.logger.error(`Failed to remove unqueued clip ${pendingClipId}: ${cleanupError}`);
+        });
+      }
+      const unusedReservations = sceneIds.length - clipIds.length;
+      if (unusedReservations > 0) {
+        const released = await this.userRepo.decrementClips(userId, unusedReservations).catch((releaseError) => {
+          this.logger.error(`Failed to release ${unusedReservations} clip quota reservations: ${releaseError}`);
+          return false;
+        });
+        if (!released) {
+          this.logger.error(`Clip quota reservation release did not update user ${userId}`);
+        }
+      }
+      throw error;
+    }
 
     this.logger.log(`Enqueued ${clipIds.length} clip export(s) for project ${projectId}`);
 
