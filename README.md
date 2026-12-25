@@ -1,79 +1,204 @@
-# SpikeClip Product & Engineering Package
+<div align="center">
 
-This package is the working product specification and OpenCode project setup for evolving the existing SpikeClip repository into a general-purpose, bilingual, automated long-form-to-short-form video production platform.
+<img src="media/readme-hero.svg" alt="SpikeClip — Find the moments worth replaying" width="100%" />
 
-## Start here
+# SpikeClip
 
-1. Read `docs/PRD.md`.
-2. Read `docs/REPOSITORY-BASELINE.md` before changing existing code.
-3. Read `docs/PIPELINE-SPECIFICATION.md` and `docs/ARCHITECTURE.md`.
-4. Read `docs/FIGMA-UI-UX-SPEC.md` for the complete design handoff.
-5. Merge `AGENTS.md` guidance into the repository's existing `AGENTS.md`; do not blindly overwrite it.
-6. Use `.opencode/` agents, commands, and skills after confirming the current OpenCode CLI version and model catalog.
+### Turn long-form video into short-form content worth watching.
 
-## Deployment configuration (authentication)
+**Find the moments people replay. Shape them into clips. Ship them with confidence.**
 
-Authentication runs on **Better Auth** (see `docs/SECURITY-AUTH.md`): email/password sign-in and Google sign-in both live under `/api/auth/*`, and the API validates the httpOnly `better-auth.session_token` cookie server-side on every request.
+<p>
+  <a href="https://github.com/ahMEDhat-7/SpikeClip"><img src="https://img.shields.io/badge/status-active%20development-E85A72?style=flat-square" alt="Active development" /></a>
+  <a href="https://github.com/ahMEDhat-7/SpikeClip/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-43B883?style=flat-square" alt="MIT License" /></a>
+  <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-20%2B-43B883?style=flat-square&logo=node.js&logoColor=white" alt="Node.js 20+" /></a>
+  <a href="https://pnpm.io/"><img src="https://img.shields.io/badge/pnpm-9-F69220?style=flat-square&logo=pnpm&logoColor=white" alt="pnpm 9" /></a>
+</p>
 
-- The signing secret is `BETTER_AUTH_SECRET`, falling back to `JWT_SECRET`; one of them must be set.
-- For Google login set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the API environment. The redirect URI is **derived from `FRONTEND_URL`** (`<FRONTEND_URL>/api/auth/callback/google`) — register that exact URI in Google Cloud Console → Credentials → Authorized redirect URIs, or login fails with `redirect_uri_mismatch`. There is no `GOOGLE_CALLBACK_URL` variable.
-- `FRONTEND_URL` must be the public web origin the browser uses (it drives redirects, the session cookie origin and Better Auth's Origin check).
-- The web app proxies `/api/*` to the API (`apps/web/src/app/api/[...path]/route.ts`), so keep `INTERNAL_API_URL` pointing at the API service and set `FRONTEND_URL`/`ALLOWED_ORIGINS` to the public web origin.
-- `STRIPE_WEBHOOK_SECRET` must be set for the payments webhook to return anything other than 503. It is empty in the local dev env by design.
-- `CONTAINER_IMAGE_DIGEST` must be a real `sha256:<64 hex>` digest of the renderer image; render creation is fail-closed without it. Never substitute a made-up value in production.
+[Explore the code](https://github.com/ahMEDhat-7/SpikeClip) · [Report a vulnerability](https://github.com/ahMEDhat-7/SpikeClip/security/advisories/new) · [Read the security policy](SECURITY.md)
 
-## Important status labels
+</div>
 
-- **Confirmed**: explicitly decided by the product owner.
-- **Proposed**: a recommended default that still requires validation.
-- **Open decision**: must be resolved before the related feature is implemented.
-- **P0 / P1 / P2**: release priority, not engineering severity.
+---
 
-## Product decisions confirmed
+## The signal is already in the video.
 
-- Primary users: individual creators, professional creators, and agencies.
-- Automation: fully automatic and assisted workflows.
-- Initial post-rendering outcome: downloadable files and packages; direct publishing/scheduling is out of initial scope.
-- Content: general YouTube genres, not podcasts only.
-- Languages: Arabic and English initially, including Egyptian Arabic and Arabic-English code-switching.
-- Sources: existing YouTube videos, primarily content the user owns or has permission to repurpose.
-- Pipeline: source validation, acquisition, preparation, content understanding, discovery, ranking, boundary optimization, composition, captions, editing, rendering, QA, export.
-- Authentication: Better Auth is the selected authentication framework. Authorization and tenant/resource access control remain explicit application responsibilities.
+The best moments aren't always the loudest ones. SpikeClip uses **real audience rewatch heatmaps** to find moments viewers return to, then helps turn those moments into polished short-form videos.
 
-## Existing repository baseline
+No black-box guesswork at the discovery step: the core spike-detection algorithm works with measurable audience signals, scores candidate moments, and selects strong non-overlapping scenes.
 
-The public repository README currently describes a monorepo with Next.js 16 / React 19, NestJS 11, PostgreSQL 18, Prisma, Redis 8, BullMQ, MinIO, Nginx, an existing heatmap spike detection flow, an OpenReel-based clip studio, browser rendering using WebCodecs/WebGPU, and FFmpeg fallback. Treat those as the documented baseline, not proof that every feature is fully implemented or production-ready. Audit the checked-out code before implementation.
+## From long video to ready-to-share clips
 
-**Verified rendering status (C7, audit §9/S-7):** every render operation runs on **server-side FFmpeg** (render worker queue, never inside an HTTP request). The browser WebCodecs/WebGPU path does not exist in the codebase and is deferred to P2 (PRD §16 decision record) — do not document or demo it as available.
+<div align="center">
 
-## Package contents
+| 01 · DISCOVER | 02 · SHAPE | 03 · PRODUCE |
+|:---:|:---:|:---:|
+| Find audience-interest spikes | Refine scenes and composition | Render downloadable clips |
+| <img src="https://img.shields.io/badge/HEATMAP-E85A72?style=flat-square" alt="Heatmap" /> | <img src="https://img.shields.io/badge/STUDIO-E85A72?style=flat-square" alt="Studio" /> | <img src="https://img.shields.io/badge/EXPORT-43B883?style=flat-square" alt="Export" /> |
 
-- `docs/PRD.md` — product requirements and acceptance criteria.
-- `docs/REPOSITORY-BASELINE.md` — existing product capabilities and migration guardrails.
-- `docs/PIPELINE-SPECIFICATION.md` — all 13 processing stages.
-- `docs/ARCHITECTURE.md` — target modular architecture and diagrams.
-- `docs/DOMAIN-MODEL.md` — core entities and artifact lifecycle.
-- `docs/AI-ENGINE.md` — multimodal analysis and moment ranking.
-- `docs/VIDEO-ENGINE.md` — composition, captions, EDL, rendering and QA.
-- `docs/SECURITY-AUTH.md` — Better Auth, authorization, rights, security.
-- `docs/FIGMA-UI-UX-SPEC.md` — design system, pages, flows, states and interactions.
-- `docs/ROADMAP.md` — phased implementation plan and definition of done.
-- `docs/OPENCODE-WORKFLOW.md` — model-agnostic OpenCode workflow.
-- `.opencode/agents/` — specialized agent definitions.
-- `.opencode/commands/` — repeatable slash commands.
-- `.opencode/skills/` — project-specific reusable skills.
-- `AGENTS.md` — proposed project instruction baseline; merge with the repository's current file.
+</div>
 
-## Testing
+```mermaid
+flowchart LR
+    A["Long-form video"] --> B["Audience heatmap"]
+    B --> C["Normalize & merge spikes"]
+    C --> D["Score candidate scenes"]
+    D --> E["Select standout moments"]
+    E --> F["Edit & compose"]
+    F --> G["Server-side render"]
+    G --> H["Short-form clips"]
+    style B fill:#fce7ec,stroke:#e85a72,color:#35151e
+    style E fill:#fce7ec,stroke:#e85a72,color:#35151e
+    style G fill:#e3f5eb,stroke:#43b883,color:#153c2a
+```
 
-Three test surfaces, all green before any slice is committed:
+## What makes SpikeClip different?
 
-- `pnpm test` — unit/integration tests for `shared`, `api` and `web` (jest, with coverage).
-- `pnpm test:e2e` — API end-to-end tests (`apps/api/test/`) against real Postgres/Redis/MinIO containers; workers do not start, so tests seed rows directly.
-- `pnpm test:ui` — browser end-to-end tests (`apps/web/e2e/`, Playwright) that boot `pnpm dev:api` + `pnpm dev:web` when they are not already running (`reuseExistingServer`) and drive the real Better Auth cookie flow through the Next.js `/api` proxy. Requires the system Google Chrome (`channel: "chrome"`) — no browser download. Accounts are created through the sign-up form with unique `ui-*@example.test` addresses.
+<table>
+<tr>
+<td width="50%" valign="top">
 
-CI runs `prisma:validate`, lint, unit tests with coverage (shared, API and web), the API e2e suites against service containers, the Playwright browser suites, the backup→restore drill, build, and the warn-only repo-map/depcruise checks. The same e2e surfaces also run locally (`pnpm test:e2e`, `pnpm test:ui`).
+### ◉ Audience-led discovery
 
-## Do not treat generated visual references as final Figma assets
+The heatmap pipeline normalizes replay intensity, merges nearby spikes, scores candidate windows, and selects high-value moments while respecting duration and spacing constraints.
 
-The PNGs in `docs/assets/` are visual direction references. They are not editable Figma frames, production screenshots, or proof of a completed Figma file. Use the Figma handoff specification to create the actual editable design system and frames in the connected Figma workspace.
+</td>
+<td width="50%" valign="top">
+
+### ◫ A real editing workspace
+
+Move from automatic discovery into a visual clip workflow. The Studio is built around editable scene actions and a reusable editing model.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### ⏵ Production-minded rendering
+
+Rendering is handled by the server-side FFmpeg pipeline and background processing—not by tying long-running work to an HTTP request.
+
+</td>
+<td width="50%" valign="top">
+
+### ⌘ Built to integrate
+
+A modular API foundation and shared domain logic make video workflows easier to automate and integrate beyond the web interface.
+
+</td>
+</tr>
+</table>
+
+## A little design, a lot of signal
+
+The product interface follows the same principles as the pipeline: clarity, focus, and useful feedback.
+
+- **Warm minimal surfaces** with a dark mode for long editing sessions.
+- **SpikeClip coral** for focus, selection, and primary actions.
+- **Signal green** for successful and completed states.
+- **Fine borders, dotted textures, and glass panels** to add depth without visual noise.
+- **Subtle motion**—scroll reveals, floating details, and restrained icon movement.
+- **Accessible motion** with reduced-motion preferences respected by the application.
+
+## Technology
+
+| Layer | Technologies |
+|---|---|
+| Web | Next.js 16, React 19, TypeScript, Tailwind CSS |
+| API | NestJS 11, TypeScript |
+| Data | PostgreSQL 18, Prisma |
+| Jobs | Redis 8, BullMQ |
+| Media | MinIO-compatible object storage, FFmpeg |
+| Monorepo | pnpm workspaces, Turborepo |
+| Quality | Jest, Playwright, ESLint, dependency-cruiser |
+
+## Project map
+
+```text
+SpikeClip/
+├── apps/
+│   ├── web/          # Next.js application and creator experience
+│   └── api/          # NestJS API and background processing
+├── packages/
+│   └── shared/       # Shared types, domain logic and heatmap algorithm
+├── deploy/           # Deployment configuration
+├── docker/           # Container assets
+├── docs/             # Product, architecture and engineering docs
+├── media/            # Repository media and README artwork
+├── docker-compose.yml
+└── pnpm-workspace.yaml
+```
+
+## Get started
+
+### Requirements
+
+- Node.js 20+
+- pnpm 9
+- Docker and Docker Compose
+
+### Run locally
+
+```bash
+# Install dependencies
+pnpm install
+
+# Start infrastructure services
+docker compose up -d
+
+# Configure your local environment
+cp .env.example .env
+# Fill in the required values for your environment.
+
+# Generate the Prisma client and apply migrations
+pnpm prisma:migrate
+
+# Start the applications
+pnpm dev
+```
+
+For deployment configuration, environment variables, and service details, see [DEPLOYMENT.md](DEPLOYMENT.md).
+
+## Quality checks
+
+Run the checks relevant to your change before opening a pull request:
+
+```bash
+pnpm lint
+pnpm test
+pnpm test:e2e
+pnpm test:ui
+pnpm build
+```
+
+The end-to-end suites require the supporting services and browser setup described in the repository's engineering documentation.
+
+## Security
+
+Security is part of the product, not a README badge. The repository includes a [security policy](SECURITY.md) with vulnerability-reporting instructions and documented application and infrastructure controls.
+
+- **Live alerts:** [GitHub Security and quality](https://github.com/ahMEDhat-7/SpikeClip/security)
+- **Private vulnerability reports:** [Report a vulnerability](https://github.com/ahMEDhat-7/SpikeClip/security/advisories/new)
+- **Policy:** [SECURITY.md](SECURITY.md)
+
+The Security and quality page is the source of truth for current Dependabot, code-scanning, and secret-scanning alert status. Alert counts are intentionally not copied into this README because they change over time.
+
+## Documentation
+
+- [Product requirements](PRD.md)
+- [Algorithm overview](ALGORITHM.md)
+- [API reference](API.md)
+- [Schema reference](SCHEMA.md)
+- [Deployment guide](DEPLOYMENT.md)
+- [Contributing](CONTRIBUTING.md)
+- [Security policy](SECURITY.md)
+
+---
+
+<div align="center">
+
+**Make every replay count.**
+
+<sub>Built for creators, editors, teams, and developers who want a better way to find and produce the moments that matter.</sub>
+
+</div>
