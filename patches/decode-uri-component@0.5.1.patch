@@ -1,6 +1,6 @@
-diff --git a/node_modules/decode-uri-component/index.js b/node_modules/decode-uri-component/index.js
---- a/node_modules/decode-uri-component/index.js
-+++ b/node_modules/decode-uri-component/index.js
+diff --git a/index.js b/index.js
+--- a/index.js
++++ b/index.js
 @@ -139,1 +139,1 @@
 -export default function decodeUriComponent(encodedURI) {
 +function decodeUriComponent(encodedURI) {
@@ -8,9 +8,9 @@ diff --git a/node_modules/decode-uri-component/index.js b/node_modules/decode-ur
  }
 +module.exports = decodeUriComponent;
 +module.exports.default = decodeUriComponent;
-diff --git a/node_modules/decode-uri-component/package.json b/node_modules/decode-uri-component/package.json
---- a/node_modules/decode-uri-component/package.json
-+++ b/node_modules/decode-uri-component/package.json
+diff --git a/package.json b/package.json
+--- a/package.json
++++ b/package.json
 @@ -13,1 +13,1 @@
 -	"type": "module",
 +	"type": "commonjs",
