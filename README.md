@@ -34,7 +34,7 @@ No black-box guesswork at the discovery step: the core spike-detection algorithm
 | 01 · DISCOVER | 02 · SHAPE | 03 · PRODUCE |
 |:---:|:---:|:---:|
 | Find audience-interest spikes | Refine scenes and composition | Render downloadable clips |
-| <img src="https://img.shields.io/badge/HEATMAP- E85A72?style=flat-square" alt="Heatmap" /> | <img src="https://img.shields.io/badge/STUDIO- E85A72?style=flat-square" alt="Studio" /> | <img src="https://img.shields.io/badge/EXPORT-43B883?style=flat-square" alt="Export" /> |
+| <img src="https://img.shields.io/badge/HEATMAP-E85A72?style=flat-square" alt="Heatmap" /> | <img src="https://img.shields.io/badge/STUDIO-E85A72?style=flat-square" alt="Studio" /> | <img src="https://img.shields.io/badge/EXPORT-43B883?style=flat-square" alt="Export" /> |
 
 </div>
 
