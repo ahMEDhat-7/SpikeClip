@@ -11,6 +11,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { toastSuccess } from "@/lib/toast";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/application/hooks/use-auth";
 import {
@@ -133,25 +135,25 @@ export default function OrganizationDetailPage() {
     [organizationId, renameValue, run, load, flash],
   );
 
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    title: string;
+    description: string;
+    confirmLabel: string;
+    action: () => void;
+  } | null>(null);
+
   const handleDelete = useCallback(() => {
-    if (
-      !window.confirm(
-        "Delete this organization? Its projects move to your personal workspace — they are not deleted.",
-      )
-    ) {
-      return;
-    }
-    void run(async () => {
-      const result = await deleteOrganization(organizationId);
-      router.push("/organizations");
-      window.setTimeout(
-        () =>
-          window.alert(
-            `Organization deleted. ${result.transferredProjects} project(s) moved to your personal workspace.`,
-          ),
-        0,
-      );
-    }, "Delete failed");
+    setPendingConfirm({
+      title: "Delete organization?",
+      description: "Its projects move to your personal workspace — they are not deleted.",
+      confirmLabel: "Delete organization",
+      action: () =>
+        void run(async () => {
+          const result = await deleteOrganization(organizationId);
+          toastSuccess(`Organization deleted. ${result.transferredProjects} project(s) moved to your personal workspace.`);
+          router.push("/organizations");
+        }, "Delete failed"),
+    });
   }, [organizationId, router, run]);
 
   const handleRoleChange = useCallback(
@@ -167,19 +169,23 @@ export default function OrganizationDetailPage() {
 
   const handleRemoveMember = useCallback(
     (userId: string, isSelf: boolean) => {
-      const message = isSelf
-        ? "Leave this organization?"
-        : "Remove this member from the organization?";
-      if (!window.confirm(message)) return;
-      void run(async () => {
-        await removeMember(organizationId, userId);
-        if (isSelf) {
-          router.push("/organizations");
-        } else {
-          await load();
-          flash("Member removed");
-        }
-      }, "Remove failed");
+      setPendingConfirm({
+        title: isSelf ? "Leave organization?" : "Remove member?",
+        description: isSelf
+          ? "You'll lose access to this organization's projects."
+          : "They'll lose access to this organization's projects.",
+        confirmLabel: isSelf ? "Leave" : "Remove member",
+        action: () =>
+          void run(async () => {
+            await removeMember(organizationId, userId);
+            if (isSelf) {
+              router.push("/organizations");
+            } else {
+              await load();
+              flash("Member removed");
+            }
+          }, "Remove failed"),
+      });
     },
     [organizationId, run, load, flash, router],
   );
@@ -528,6 +534,19 @@ export default function OrganizationDetailPage() {
 
         {canManage && <OrganizationAuditFeed organizationId={detail.id} />}
       </div>
+      <ConfirmDialog
+        open={pendingConfirm !== null}
+        title={pendingConfirm?.title ?? ""}
+        description={pendingConfirm?.description}
+        confirmLabel={pendingConfirm?.confirmLabel}
+        tone="danger"
+        onConfirm={() => {
+          const action = pendingConfirm?.action;
+          setPendingConfirm(null);
+          action?.();
+        }}
+        onCancel={() => setPendingConfirm(null)}
+      />
     </div>
   );
 }

@@ -1,54 +1,65 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans, DM_Sans, JetBrains_Mono } from "next/font/google";
+import { Inter, JetBrains_Mono, Noto_Sans_Arabic } from "next/font/google";
 import { Toaster } from "sonner";
+import { Analytics } from "@vercel/analytics/react";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
 import { ThemeProvider } from "@/presentation/providers/ThemeProvider";
-import { Header } from "@/presentation/components/layout/Header";
-import { Footer } from "@/presentation/components/layout/Footer";
+import { SiteChrome } from "@/presentation/components/layout/SiteChrome";
 import { Providers } from "@/application/providers/providers";
 
-const displayFont = Plus_Jakarta_Sans({
-  subsets: ["latin"],
+const inter = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-inter", display: "swap" });
+// Arabic captions and UI text (B33) — applied via :lang(ar), [dir=rtl], .font-arabic.
+const notoArabic = Noto_Sans_Arabic({
+  subsets: ["arabic"],
   weight: ["400", "500", "600", "700"],
-  variable: "--font-display",
+  variable: "--font-noto-arabic",
+  display: "swap",
 });
-
-const bodyFont = DM_Sans({
+const jetbrains = JetBrains_Mono({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-body",
-});
-
-const monoFont = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
   variable: "--font-jetbrains",
+  display: "swap",
 });
+
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://spikeclip.app";
+const DESCRIPTION =
+  "Turn long videos into ready-to-post vertical clips with Arabic and English captions. SpikeClip finds the moments viewers actually rewatch, then frames, captions and packages them for Shorts, Reels and TikTok.";
+
+// Real <script type="application/ld+json"> (B31) — metadata.other renders a <meta> tag.
+const JSON_LD = [
+  { "@context": "https://schema.org", "@type": "Organization", name: "SpikeClip", url: SITE_URL, logo: `${SITE_URL}/logo.svg` },
+  { "@context": "https://schema.org", "@type": "WebSite", name: "SpikeClip", url: SITE_URL, description: DESCRIPTION },
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "SpikeClip",
+    applicationCategory: "MultimediaApplication",
+    operatingSystem: "Web",
+    description: DESCRIPTION,
+    inLanguage: ["en", "ar"],
+  },
+];
 
 export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL || "https://spikeclip.app"
-  ),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "SpikeClip — Find what viewers actually rewatch",
     template: "%s | SpikeClip",
   },
-  description:
-    "Extract the most-replayed moments from YouTube videos using real audience heatmap data. No AI guesses — just actual viewer behavior.",
+  description: DESCRIPTION,
   openGraph: {
     type: "website",
     locale: "en_US",
     siteName: "SpikeClip",
     title: "SpikeClip — Find what viewers actually rewatch",
-    description:
-      "Extract the most-replayed moments from YouTube videos using real audience heatmap data.",
-    images: [{ url: "/og-image.png", width: 1200, height: 630 }],
+    description: DESCRIPTION,
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "SpikeClip — heat-guided vertical clips" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "SpikeClip — Find what viewers actually rewatch",
-    description:
-      "Extract the most-replayed moments from YouTube videos using real audience heatmap data.",
+    description: DESCRIPTION,
     images: ["/og-image.png"],
   },
   icons: {
@@ -58,25 +69,6 @@ export const metadata: Metadata = {
   robots: {
     index: true,
     follow: true,
-  },
-  other: {
-    "application/ld+json": JSON.stringify([
-      {
-        "@context": "https://schema.org",
-        "@type": "Organization",
-        name: "SpikeClip",
-        url: process.env.NEXT_PUBLIC_SITE_URL || "https://spikeclip.app",
-        logo: `${process.env.NEXT_PUBLIC_SITE_URL || "https://spikeclip.app"}/logo.svg`,
-      },
-      {
-        "@context": "https://schema.org",
-        "@type": "WebSite",
-        name: "SpikeClip",
-        url: process.env.NEXT_PUBLIC_SITE_URL || "https://spikeclip.app",
-        description:
-          "Extract the most-replayed moments from YouTube videos using real audience heatmap data.",
-      },
-    ]),
   },
 };
 
@@ -89,17 +81,16 @@ export default function RootLayout({
     <html
       lang="en"
       data-scroll-behavior="smooth"
-      className={`${displayFont.variable} ${bodyFont.variable} ${monoFont.variable}`}
+      className={`${inter.variable} ${jetbrains.variable} ${notoArabic.variable}`}
       suppressHydrationWarning
     >
       <head>
         <script
-          dangerouslySetInnerHTML={{
-            __html: `try{var t=localStorage.getItem('theme');if(t==='dark'||(!t||t==='system')&&window.matchMedia('(prefers-color-scheme: dark)').matches){document.documentElement.classList.add('dark')}}catch(e){}`,
-          }}
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD).replace(/</g, "\\u003c") }}
         />
       </head>
-      <body className="antialiased bg-background text-foreground selection:bg-primary/15 selection:text-foreground">
+      <body className="antialiased">
         <ThemeProvider
           attribute="class"
           defaultTheme="system"
@@ -113,22 +104,18 @@ export default function RootLayout({
             >
               Skip to content
             </a>
-            <div className="relative flex min-h-screen flex-col">
-              <Header />
-              <main id="main-content" className="flex-1 pt-16">
-                {children}
-              </main>
-              <Footer />
-            </div>
+            <SiteChrome>{children}</SiteChrome>
           </Providers>
           <Toaster
             richColors
             position="top-right"
-            duration={4500}
+            duration={5000}
             closeButton
-            toastOptions={{ className: "max-w-md rounded-lg border border-hairline" }}
+            toastOptions={{ className: "max-w-md" }}
           />
         </ThemeProvider>
+        <Analytics />
+        <SpeedInsights />
       </body>
     </html>
   );

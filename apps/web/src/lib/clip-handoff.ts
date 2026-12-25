@@ -1,9 +1,10 @@
 /**
- * S-C (C4) — URL handoff resolution for the editor.
+ * URL handoff resolution for the editor (B5).
  *
- * The project page pushes `?clipId=` when the scene already has a clip and
- * `?sceneId=` otherwise; without this resolution "Open editor" from a scene
- * silently opened `clips[0]`.
+ * The project page pushes `?clipId=`. A `sceneId` resolves to the clip made
+ * from that moment. Only a bare editor URL (no params) falls back to the
+ * first clip — an explicit id that matches nothing returns `undefined`, so
+ * the editor says so instead of silently opening a different clip.
  */
 
 interface ClipRef {
@@ -11,10 +12,6 @@ interface ClipRef {
   readonly sceneId: string;
 }
 
-/**
- * Resolve the clip to open: an explicit `clipId` wins, then a `sceneId`
- * (the clip generated from that scene), then the first clip.
- */
 export function resolveClipId(
   clips: ReadonlyArray<ClipRef>,
   clipIdParam: string | null,
@@ -25,5 +22,6 @@ export function resolveClipId(
     const byScene = clips.find((clip) => clip.sceneId === sceneIdParam);
     if (byScene !== undefined) return byScene.id;
   }
-  return clips[0]?.id;
+  if (clipIdParam === null && sceneIdParam === null) return clips[0]?.id;
+  return undefined;
 }
