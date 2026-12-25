@@ -28,7 +28,7 @@ overrides:
 
 patchedDependencies:
   query-string@7.1.3:
-    hash: oay6al6rylhlel2mzj34ceec6a
+    hash: 4wzikpyiwnymuumcoilplwfmii
     path: patches/query-string@7.1.3.patch
 
 importers:
@@ -9853,7 +9853,7 @@ snapshots:
       ipaddr.js: 2.4.0
       lodash: 4.18.1
       mime-types: 2.1.35
-      query-string: 7.1.3(patch_hash=oay6al6rylhlel2mzj34ceec6a)
+      query-string: 7.1.3(patch_hash=4wzikpyiwnymuumcoilplwfmii)
       stream-json: 1.9.1
       through2: 4.0.2
       xml2js: 0.6.2
@@ -10249,7 +10249,7 @@ snapshots:
       es-define-property: 1.0.1
       side-channel: 1.1.1
 
-  query-string@7.1.3(patch_hash=oay6al6rylhlel2mzj34ceec6a):
+  query-string@7.1.3(patch_hash=4wzikpyiwnymuumcoilplwfmii):
     dependencies:
       decode-uri-component: 0.5.1
       filter-obj: 1.1.0
