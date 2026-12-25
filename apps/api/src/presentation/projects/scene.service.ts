@@ -1,4 +1,4 @@
-import { Injectable, Inject, Logger, NotFoundException } from "@nestjs/common";
+import { Injectable, Inject, Logger, NotFoundException, BadRequestException } from "@nestjs/common";
 import { PROJECT_SCENE_REPOSITORY, type ProjectSceneRepository } from "../../domain/repositories/project-scene.repository";
 import { PROJECT_SOURCE_REPOSITORY, type ProjectSourceRepository } from "../../domain/repositories/project-source.repository";
 import { QUEUE_SERVICE, type QueueService } from "../../domain/services/queue";
@@ -64,8 +64,24 @@ export class SceneService {
       throw new NotFoundException("Scene not found");
     }
     const updateData: { startTime?: number; endTime?: number; status?: string; duration?: number } = { ...data };
-    if (data.startTime !== undefined && data.endTime !== undefined) {
-      updateData.duration = data.endTime - data.startTime;
+    if (data.startTime !== undefined || data.endTime !== undefined) {
+      const startTime = data.startTime ?? scene.startTime;
+      const endTime = data.endTime ?? scene.endTime;
+      if (!Number.isFinite(startTime) || !Number.isFinite(endTime) || startTime < 0 || endTime <= startTime) {
+        throw new BadRequestException("Invalid scene time range");
+      }
+      if (scene.sourceId) {
+        const source = await this.sourceRepo.findById(scene.sourceId);
+        if (
+          source?.projectId === projectId &&
+          source.duration !== null &&
+          source.duration > 0 &&
+          endTime > source.duration
+        ) {
+          throw new BadRequestException("Scene end time exceeds the source duration");
+        }
+      }
+      updateData.duration = endTime - startTime;
     }
     const updated = await this.sceneRepo.update(sceneId, updateData);
     return updated.toRaw();

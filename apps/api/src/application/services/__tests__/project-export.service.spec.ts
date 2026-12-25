@@ -82,6 +82,13 @@ describe("ProjectExportService", () => {
     expect(userRepo.incrementClips).not.toHaveBeenCalled();
   });
 
+  it("rejects invalid scene ranges before reserving quota", async () => {
+    const invalidScene = { ...scene("scene-1"), startTime: 20, endTime: 10 };
+    const { service, userRepo } = makeService({ scenes: [invalidScene] });
+    await expect(service.exportClips("user-1", "project-1", ["scene-1"])).rejects.toThrow("valid time range");
+    expect(userRepo.incrementClips).not.toHaveBeenCalled();
+  });
+
   it("uses a conditional quota reservation before creating export jobs", async () => {
     const incrementClips = jest.fn().mockResolvedValue(false);
     const { service, clipRepo } = makeService({ incrementClips });

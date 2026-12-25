@@ -30,7 +30,7 @@ export class ProjectExportService {
     // do it, only non-members and unknown projects get 404.
     await this.access.requireExport(projectId, userId);
 
-    if (!sceneIds.length) {
+    if (!Array.isArray(sceneIds) || sceneIds.length === 0) {
       throw new BadRequestException("At least one scene ID is required");
     }
     if (new Set(sceneIds).size !== sceneIds.length) {
@@ -56,6 +56,24 @@ export class ProjectExportService {
     );
     if (invalidSource) {
       throw new BadRequestException("Every exported scene must have a project-owned source with confirmed processing rights");
+    }
+
+    const invalidTimeRange = scenes.some((scene, index) => {
+      const source = sources[index];
+      return (
+        !scene ||
+        !Number.isFinite(scene.startTime) ||
+        !Number.isFinite(scene.endTime) ||
+        scene.startTime < 0 ||
+        scene.endTime <= scene.startTime ||
+        (source?.duration !== null &&
+          source?.duration !== undefined &&
+          source.duration > 0 &&
+          scene.endTime > source.duration)
+      );
+    });
+    if (invalidTimeRange) {
+      throw new BadRequestException("Every exported scene must have a valid time range within its source duration");
     }
 
     // Check the current allowance for a useful error, then reserve the batch
