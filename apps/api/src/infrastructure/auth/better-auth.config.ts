@@ -43,8 +43,20 @@ function assertProductionConfiguration(): void {
     }
   };
 
-  requireStrongSecret("BETTER_AUTH_SECRET/JWT_SECRET", secret);
+  // JWT_SECRET is still consumed by the legacy JWT boundary; validate it
+  // independently even when Better Auth has its own signing secret.
+  requireStrongSecret("JWT_SECRET", process.env.JWT_SECRET);
+  if (process.env.BETTER_AUTH_SECRET) {
+    requireStrongSecret("BETTER_AUTH_SECRET", process.env.BETTER_AUTH_SECRET);
+  }
   requireStrongSecret("CLIP_SIGNING_SECRET", process.env.CLIP_SIGNING_SECRET);
+  const previousClipSecrets = (process.env.CLIP_SIGNING_SECRET_PREVIOUS || "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+  previousClipSecrets.forEach((value, index) => {
+    requireStrongSecret(`CLIP_SIGNING_SECRET_PREVIOUS[${index}]`, value);
+  });
   const encryptionKey = process.env.TOKEN_ENCRYPTION_KEY;
   if (!encryptionKey || !/^[a-fA-F0-9]{64}$/.test(encryptionKey)) {
     throw new Error("TOKEN_ENCRYPTION_KEY must be a unique 32-byte key encoded as 64 hexadecimal characters");
@@ -62,7 +74,9 @@ function assertProductionConfiguration(): void {
   let redisPassword = process.env.REDIS_PASSWORD;
   if (process.env.REDIS_URL) {
     try {
-      redisPassword = new URL(process.env.REDIS_URL).password;
+      // Some deployments keep credentials in REDIS_PASSWORD while REDIS_URL
+      // contains only the host. Prefer an embedded URL password when present.
+      redisPassword = new URL(process.env.REDIS_URL).password || redisPassword;
     } catch {
       redisPassword = undefined;
     }
