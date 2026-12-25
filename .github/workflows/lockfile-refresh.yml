@@ -1,0 +1,28 @@
+name: Temporary lockfile refresh
+
+on:
+  push:
+    branches: [security/hardening-and-branch-sync]
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.0
+        with:
+          version: 9.0.0
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: "22"
+      - name: Resolve patched dependency graph
+        run: pnpm install --lockfile-only --no-frozen-lockfile
+      - name: Emit regenerated lockfile for repository update
+        run: |
+          echo "LOCKFILE_CONTENT_BEGIN"
+          base64 -w0 pnpm-lock.yaml
+          echo
+          echo "LOCKFILE_CONTENT_END"

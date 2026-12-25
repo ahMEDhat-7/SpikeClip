@@ -1,6 +1,6 @@
 import { Injectable, Logger, OnModuleInit, ForbiddenException } from "@nestjs/common";
 import { open, readFile, lstat, mkdir, realpath, unlink, access } from "fs/promises";
-import { constants as fsConstants, createReadStream } from "fs";
+import { constants as fsConstants, createReadStream, open as openFile } from "fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "path";
 import { Readable } from "stream";
 import { StorageService } from "./storage.interface";
@@ -110,9 +110,13 @@ export class LocalStorageService implements StorageService, OnModuleInit {
 
   async createReadStream(key: string): Promise<Readable> {
     const resolved = await resolveStoragePath(key);
-    return createReadStream(resolved, {
-      flags: fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW,
+    const fd = await new Promise<number>((resolveFd, rejectFd) => {
+      openFile(resolved, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW, (error, descriptor) => {
+        if (error) rejectFd(error);
+        else resolveFd(descriptor);
+      });
     });
+    return createReadStream(resolved, { fd, autoClose: true });
   }
 
   static verifySignature(key: string, expires: number, sig: string): boolean {
