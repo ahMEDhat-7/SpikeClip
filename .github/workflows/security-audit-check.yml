@@ -1,0 +1,26 @@
+name: Temporary security audit verification
+
+on:
+  push:
+    branches: [security/hardening-and-branch-sync]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.0
+        with:
+          version: 9.0.0
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: "22"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Fail on high or critical advisories
+        run: pnpm audit --audit-level=high
