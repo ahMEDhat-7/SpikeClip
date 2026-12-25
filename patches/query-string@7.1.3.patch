@@ -1,0 +1,33 @@
+diff --git a/node_modules/query-string/index.js b/node_modules/query-string/index.js
+--- a/node_modules/query-string/index.js
++++ b/node_modules/query-string/index.js
+@@ -1,7 +1,6 @@
+ 'use strict';
+ const strictUriEncode = require('strict-uri-encode');
+-const decodeComponent = require('decode-uri-component');
+ const splitOnFirst = require('split-on-first');
+ const filterObject = require('filter-obj');
+
+@@ -231,9 +230,12 @@
+ function decode(value, options) {
+ 	if (options.decode) {
+-		return decodeComponent(value);
++		try {
++			return decodeURIComponent(value);
++		} catch {
++			return value;
++		}
+ 	}
+
+ 	return value;
+ }
+diff --git a/node_modules/query-string/package.json b/node_modules/query-string/package.json
+--- a/node_modules/query-string/package.json
++++ b/node_modules/query-string/package.json
+@@ -39,7 +39,6 @@
+ 	],
+ 	"dependencies": {
+-		"decode-uri-component": "^0.2.2",
+ 		"filter-obj": "^1.1.0",
+ 		"split-on-first": "^1.0.0",
+ 		"strict-uri-encode": "^2.0.0"
