@@ -25,6 +25,6 @@ jobs:
       - name: Emit regenerated lockfile for repository update
         run: |
           echo "LOCKFILE_CONTENT_BEGIN"
-          base64 -w0 pnpm-lock.yaml
+          base64 -w76 pnpm-lock.yaml
           echo
           echo "LOCKFILE_CONTENT_END"
