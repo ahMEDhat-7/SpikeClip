@@ -61,7 +61,7 @@
       "parse5": "8.1.1"
     },
     "patchedDependencies": {
-      "query-string@7.1.3": "patches/query-string@7.1.3.patch"
+      "decode-uri-component@0.5.1": "patches/decode-uri-component@0.5.1.patch"
     }
   }
 }

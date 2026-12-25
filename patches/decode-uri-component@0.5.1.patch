@@ -1,0 +1,19 @@
+diff --git a/node_modules/decode-uri-component/index.js b/node_modules/decode-uri-component/index.js
+--- a/node_modules/decode-uri-component/index.js
++++ b/node_modules/decode-uri-component/index.js
+@@ -139,7 +139,7 @@
+-export default function decodeUriComponent(encodedURI) {
++function decodeUriComponent(encodedURI) {
+ 	if (typeof encodedURI !== 'string') {
+ 		throw new TypeError(`Expected \x60encodedURI\x60 to be of type \x60string\x60, got \x60${typeof encodedURI}\x60`);
+ 	}
+@@ -151,1 +151,3 @@
+ }
++module.exports = decodeUriComponent;
++module.exports.default = decodeUriComponent;
+diff --git a/node_modules/decode-uri-component/package.json b/node_modules/decode-uri-component/package.json
+--- a/node_modules/decode-uri-component/package.json
++++ b/node_modules/decode-uri-component/package.json
+@@ -13,1 +13,1 @@
+-	"type": "module",
++	"type": "commonjs",
