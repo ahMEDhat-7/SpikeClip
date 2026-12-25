@@ -9,8 +9,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { History, RefreshCw, ShieldCheck } from "lucide-react";
+import { History, RefreshCw } from "lucide-react";
 import {
   getOrganizationAudit,
   type AuditEventView,
@@ -85,11 +84,11 @@ export function OrganizationAuditFeed({ organizationId }: { organizationId: stri
         )}
 
         {state.status === "ready" && state.events.length > 0 && (
-          <ul className="space-y-2">
+          <ul className="divide-y divide-hairline border-t border-hairline">
             {state.events.map((event) => (
               <li
                 key={event.id}
-                className="flex items-start justify-between gap-3 rounded-xl border border-hairline p-3"
+                className="flex flex-wrap items-start justify-between gap-3 py-3"
               >
                 <div className="min-w-0 space-y-0.5">
                   <p className="text-sm">
@@ -101,17 +100,16 @@ export function OrganizationAuditFeed({ organizationId }: { organizationId: stri
                       </span>
                     )}
                   </p>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground tabular-nums">
                     {event.actorUserId === null
                       ? "system"
                       : `actor ${event.actorUserId.slice(0, 8)}…`}{" "}
                     · {new Date(event.createdAt).toLocaleString()}
                   </p>
                 </div>
-                <Badge variant="outline" className="shrink-0 text-[11px]">
-                  <ShieldCheck className="h-3 w-3 mr-1" aria-hidden="true" />
+                <span className="shrink-0 text-xs font-mono text-muted-foreground">
                   {event.targetType}
-                </Badge>
+                </span>
               </li>
             ))}
           </ul>

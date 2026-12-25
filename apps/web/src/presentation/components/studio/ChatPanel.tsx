@@ -26,6 +26,12 @@ interface ChatPanelProps {
   disabled?: boolean;
 }
 
+const STARTER_PROMPTS = [
+  "Add bold top hook caption",
+  "Balance audio loudness with soft fade",
+  "Subtle zoom-in for the first 4 seconds",
+];
+
 export function ChatPanel({
   messages,
   onSendMessage,
@@ -53,20 +59,40 @@ export function ChatPanel({
   );
 
   return (
-    <div className="flex flex-col h-full border-r bg-background">
-      <div className="flex items-center gap-2 px-4 py-3 border-b">
-        <Sparkles className="h-4 w-4 text-primary" />
-        <span className="text-sm font-medium">AI Editor</span>
+    <div className="flex flex-col h-full bg-background">
+      <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-hairline">
+        <div className="flex items-center gap-2">
+          <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+          <span className="text-sm font-medium tracking-tight">AI Editor</span>
+        </div>
+        <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+          {messages.length}
+        </span>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-4 py-3 space-y-4">
+      <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3.5">
         {messages.length === 0 && (
-          <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground">
-            <Sparkles className="h-8 w-8 mb-3 opacity-50" />
-            <p className="text-sm font-medium">Edit with natural language</p>
-            <p className="text-xs mt-1 max-w-[200px]">
-              Describe what you want to change about this clip
+          <div className="flex flex-col items-center justify-center h-full text-center py-6 px-2">
+            <div className="flex h-9 w-9 items-center justify-center rounded-md border border-hairline bg-surface mb-3">
+              <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
+            </div>
+            <p className="text-sm font-medium text-foreground">Edit with natural language</p>
+            <p className="text-xs text-muted-foreground mt-1 max-w-[220px] leading-relaxed">
+              Describe caption styles, audio mix, pacing, or framing changes.
             </p>
+            <div className="mt-4 w-full space-y-1.5">
+              {STARTER_PROMPTS.map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  disabled={disabled || isLoading}
+                  onClick={() => onSuggestionClick(prompt)}
+                  className="w-full text-left rounded-md border border-hairline bg-card px-2.5 py-2 text-xs text-muted-foreground hover:text-foreground hover:bg-surface-hover hover:border-hairline-strong transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
@@ -74,18 +100,18 @@ export function ChatPanel({
           <div key={msg.id} className={cn("flex", msg.role === "user" ? "justify-end" : "justify-start")}>
             <div
               className={cn(
-                "max-w-[85%] rounded-xl px-3 py-2 text-sm",
+                "max-w-[88%] rounded-md px-3 py-2 text-sm",
                 msg.role === "user"
                   ? "bg-primary text-primary-foreground"
-                  : "bg-muted"
+                  : "bg-surface border border-hairline text-foreground"
               )}
             >
               {msg.role === "assistant" && msg.actions && msg.actions.length > 0 && (
-                <div className="flex flex-wrap gap-1 mb-1.5">
+                <div className="flex flex-wrap gap-1.5 mb-1.5">
                   {msg.actions.map((a, i) => (
                     <span
                       key={i}
-                      className="inline-flex items-center gap-1 rounded-md bg-background/60 px-1.5 py-0.5 text-[10px] font-medium"
+                      className="font-mono text-[10px] font-medium text-primary"
                     >
                       {a.action}
                     </span>
@@ -96,16 +122,17 @@ export function ChatPanel({
               {msg.role === "assistant" && msg.clarification ? (
                 <div>
                   <div className="flex items-start gap-1.5">
-                    <HelpCircle className="h-3.5 w-3.5 mt-0.5 shrink-0 opacity-70" />
-                    <p>{msg.clarification.question}</p>
+                    <HelpCircle className="h-3.5 w-3.5 mt-0.5 shrink-0 opacity-70" aria-hidden="true" />
+                    <p className="leading-relaxed">{msg.clarification.question}</p>
                   </div>
                   <div className="flex flex-wrap gap-1.5 mt-2">
                     {msg.clarification.suggestions.map((s, i) => (
                       <button
                         key={i}
+                        type="button"
                         onClick={() => onSuggestionClick(s)}
                         disabled={disabled}
-                        className="rounded-md bg-background/80 px-2 py-1 text-xs font-medium hover:bg-background transition-colors disabled:opacity-50"
+                        className="rounded-md border border-hairline bg-card px-2 py-1 text-xs font-medium hover:bg-surface-hover transition-colors disabled:opacity-50 cursor-pointer"
                       >
                         {s}
                       </button>
@@ -113,10 +140,12 @@ export function ChatPanel({
                   </div>
                 </div>
               ) : (
-                <p className="whitespace-pre-wrap">{msg.content}</p>
+                <p dir="auto" className="whitespace-pre-wrap leading-relaxed">
+                  {msg.content}
+                </p>
               )}
 
-              <p className="text-[10px] mt-1 opacity-50">
+              <p className="text-[10px] mt-1 opacity-60 font-mono tabular-nums">
                 {new Date(msg.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
               </p>
             </div>
@@ -125,9 +154,9 @@ export function ChatPanel({
 
         {isLoading && (
           <div className="flex justify-start">
-            <div className="bg-muted rounded-xl px-3 py-2 text-sm flex items-center gap-2">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              <span>Thinking...</span>
+            <div className="rounded-md border border-hairline bg-surface px-3 py-2 text-xs text-muted-foreground flex items-center gap-2">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" aria-hidden="true" />
+              <span>Translating edit…</span>
             </div>
           </div>
         )}
@@ -135,25 +164,27 @@ export function ChatPanel({
         <div ref={messagesEndRef} />
       </div>
 
-      <form onSubmit={handleSubmit} className="flex items-center gap-2 px-4 py-3 border-t">
+      <form onSubmit={handleSubmit} className="flex items-center gap-2 px-3 py-3 border-t border-hairline bg-surface-2/40">
         <Input
           ref={inputRef}
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="e.g. Add bold captions saying 'Highlight'..."
+          placeholder="Describe an edit..."
+          aria-label="Edit prompt"
           disabled={disabled || isLoading}
-          className="flex-1"
+          className="flex-1 bg-card"
         />
         <Button
           type="submit"
           size="icon"
           disabled={!input.trim() || disabled || isLoading}
-          className="shrink-0"
+          className="shrink-0 h-9 w-9"
+          aria-label="Send prompt"
         >
           {isLoading ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           ) : (
-            <Send className="h-4 w-4" />
+            <Send className="h-4 w-4" aria-hidden="true" />
           )}
         </Button>
       </form>

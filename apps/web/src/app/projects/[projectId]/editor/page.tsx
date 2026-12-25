@@ -34,7 +34,6 @@ import {
 } from "@spikeclip/shared";
 import { useProjectDetails } from "@/application/hooks/use-projects";
 import { editApi } from "@/infrastructure/api/edit-api.client";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -68,8 +67,8 @@ const AUTOSAVE_IDLE_MS = 1500;
 
 function EditorLoading() {
   return (
-    <div className="flex min-h-screen items-center justify-center px-4">
-      <div className="flex items-center gap-2 text-muted-foreground">
+    <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center px-4">
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
         <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
         <span>Loading editor…</span>
       </div>
@@ -421,22 +420,22 @@ function EditorContent() {
   const busy = saving || seeding || rendering || docLoading;
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-10 border-b border-hairline bg-background/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-3">
+    <div className="min-h-[calc(100vh-4rem)] bg-background">
+      <header className="sticky top-16 z-20 border-b border-hairline bg-background/95 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-2.5 px-4 sm:px-6 py-3">
           <Button asChild variant="ghost" size="sm">
             <Link href={`/projects/${projectId}`}>
-              <ArrowLeft className="mr-1 h-4 w-4" aria-hidden="true" />
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               Project
             </Link>
           </Button>
-          <h1 className="text-base font-semibold">Clip editor</h1>
+          <h1 className="text-sm font-semibold tracking-tight">Clip editor</h1>
           <label className="sr-only" htmlFor="clip-select">
             Clip
           </label>
           <select
             id="clip-select"
-            className="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
+            className="h-9 rounded-md border border-input bg-card px-2.5 text-sm font-mono focus:outline-none focus:border-ring focus:ring-2 focus:ring-ring/20"
             value={clipId}
             onChange={(event) => {
               const next = event.target.value;
@@ -449,10 +448,14 @@ function EditorContent() {
               </option>
             ))}
           </select>
-          <Badge variant={dirty ? "default" : "secondary"}>
+          <span
+            className={`font-mono text-xs tabular-nums ${
+              dirty ? "font-medium text-primary" : "text-muted-foreground"
+            }`}
+          >
             Revision {revision}
             {autosaving ? " · autosaving…" : dirty ? ` · ${pending.length} unsaved` : ""}
-          </Badge>
+          </span>
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <Button
               type="button"
@@ -509,20 +512,22 @@ function EditorContent() {
                 data-testid="render-job-status"
                 data-status={renderJob.status}
               >
-                <span className="font-medium">Render {renderJob.id.slice(0, 8)}</span>
-                <Badge
-                  variant={
+                <span className="font-medium font-mono">Render {renderJob.id.slice(0, 8)}</span>
+                <span
+                  className={`text-xs font-medium capitalize ${
                     renderJob.status === "completed"
-                      ? "default"
+                      ? "text-success"
                       : renderJob.status === "failed"
-                        ? "destructive"
-                        : "secondary"
-                  }
+                        ? "text-destructive"
+                        : "text-primary"
+                  }`}
                 >
                   {renderJob.status}
-                </Badge>
+                </span>
                 {renderJob.progress !== null && (
-                  <span className="text-muted-foreground">{renderJob.progress}%</span>
+                  <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                    {renderJob.progress}%
+                  </span>
                 )}
                 {renderJob.qaOutcome !== null && (
                   <span className="text-muted-foreground">QA: {renderJob.qaOutcome}</span>
@@ -548,8 +553,8 @@ function EditorContent() {
         )}
       </header>
 
-      <div className="mx-auto grid max-w-7xl gap-4 px-4 py-4 lg:grid-cols-2">
-        <section className="space-y-4">
+      <div className="mx-auto grid max-w-7xl gap-5 px-4 sm:px-6 py-6 lg:grid-cols-2">
+        <section className="space-y-4 min-w-0">
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-semibold">Preview</CardTitle>
@@ -564,7 +569,7 @@ function EditorContent() {
                 <p className="text-sm text-muted-foreground">No document available.</p>
               ) : (
                 <>
-                  <div className="relative overflow-hidden rounded-md bg-black">
+                  <div className="relative overflow-hidden rounded-[10px] border border-hairline bg-black">
                     {previewUrl !== null ? (
                       <video
                         src={previewUrl}
@@ -671,7 +676,7 @@ function EditorContent() {
           </Card>
         </section>
 
-        <section className="space-y-4">
+        <section className="space-y-4 min-w-0">
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="flex items-center justify-between text-sm font-semibold">
@@ -723,7 +728,7 @@ function EditorContent() {
                     </label>
                     <select
                       id="style-alignment"
-                      className="h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm"
+                      className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-sm focus:outline-none focus:border-ring focus:ring-2 focus:ring-ring/20"
                       value={style.alignment}
                       disabled={busy}
                       onChange={(event) =>

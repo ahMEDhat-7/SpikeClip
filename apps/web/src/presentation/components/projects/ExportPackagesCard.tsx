@@ -11,7 +11,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, Package, Download, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useProjectApi } from "@/application/providers/api-provider";
 import type { ExportPackageView } from "@/domain/ports/project-api.port";
@@ -22,11 +21,11 @@ const POLL_INTERVAL_MS = 3000;
 /** `EXPORT_PACKAGE_STATUSES` = queued | running | ready | failed. */
 const ACTIVE_STATUSES: ReadonlySet<string> = new Set(["queued", "running"]);
 
-function statusVariant(status: string): "default" | "secondary" | "destructive" | "outline" {
-  if (status === "ready") return "default";
-  if (status === "failed") return "destructive";
-  if (ACTIVE_STATUSES.has(status)) return "secondary";
-  return "outline";
+function statusClass(status: string): string {
+  if (status === "ready") return "text-success";
+  if (status === "failed") return "text-destructive";
+  if (ACTIVE_STATUSES.has(status)) return "text-primary";
+  return "text-muted-foreground";
 }
 
 export function ExportPackagesCard({
@@ -94,9 +93,9 @@ export function ExportPackagesCard({
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0">
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <Package className="h-4 w-4" aria-hidden="true" />
+      <CardHeader className="flex flex-col gap-3 space-y-0 sm:flex-row sm:items-center sm:justify-between">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Package className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           Export packages
         </CardTitle>
         <Button
@@ -138,19 +137,19 @@ export function ExportPackagesCard({
         ) : packages.length === 0 ? (
           <p className="py-3 text-center text-sm text-muted-foreground">No packages yet.</p>
         ) : (
-          <ul className="space-y-2">
+          <ul className="divide-y divide-hairline border-t border-b border-hairline">
             {packages.map((pkg) => (
               <li
                 key={pkg.id}
-                className="flex flex-col gap-2 rounded-md border border-hairline p-3 sm:flex-row sm:items-center"
+                className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center"
                 data-testid="export-package"
                 data-status={pkg.status}
               >
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">
+                  <p className="truncate text-sm font-medium font-mono">
                     Package {pkg.id.slice(0, 8)}
                   </p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
+                  <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
                     {pkg.includedCount}/{pkg.clipCount} clips included
                     {pkg.bytes !== null ? ` · ${formatFileSize(pkg.bytes)}` : ""} ·{" "}
                     {new Date(pkg.createdAt).toLocaleString()}
@@ -161,8 +160,10 @@ export function ExportPackagesCard({
                     </p>
                   )}
                 </div>
-                <div className="flex items-center gap-2 self-start sm:self-auto">
-                  <Badge variant={statusVariant(pkg.status)}>{pkg.status}</Badge>
+                <div className="flex items-center gap-3 self-start sm:self-auto shrink-0">
+                  <span className={`text-xs font-medium capitalize ${statusClass(pkg.status)}`}>
+                    {pkg.status}
+                  </span>
                   {pkg.status === "ready" && (
                     <Button
                       type="button"
@@ -173,9 +174,9 @@ export function ExportPackagesCard({
                       aria-label={`Download package ${pkg.id.slice(0, 8)}`}
                     >
                       {downloadingId === pkg.id ? (
-                        <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                       ) : (
-                        <Download className="h-3 w-3" aria-hidden="true" />
+                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
                       )}
                     </Button>
                   )}

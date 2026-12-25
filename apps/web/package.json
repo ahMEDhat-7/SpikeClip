@@ -3,9 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --turbopack",
+    "dev": "next dev --turbopack -p 3000 -H 0.0.0.0",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -p 3000 -H 0.0.0.0",
     "lint": "tsc --noEmit --project tsconfig.lint.json",
     "test": "jest",
     "test:watch": "jest --watch"
@@ -13,9 +13,7 @@
   "dependencies": {
     "@radix-ui/react-slot": "^1.1.0",
     "@sentry/nextjs": "^10.75.2",
-    "@spikeclip/shared": "workspace:*",
-    "@vercel/analytics": "^2.0.1",
-    "@vercel/speed-insights": "^2.0.0",
+    "@spikeclip/shared": "*",
     "baseline-browser-mapping": "^2.11.0",
     "brace-expansion": "^5.0.9",
     "browserslist": "^4.28.7",

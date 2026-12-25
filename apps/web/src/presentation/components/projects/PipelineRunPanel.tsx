@@ -2,17 +2,10 @@
 
 /**
  * S-C (C5) — pipeline progress screen for a project (FR-008…FR-011 surface).
- *
- * - Start a run for a selected source (idempotencyKey per click; 402 budget /
- *   403 rights errors from the S-B API surface as toasts).
- * - Run history newest-first with the full 11-stage rail: per-stage status,
- *   attempts, current-stage highlight and failure messages.
- * - Polls the active run every 2 s (hook) and offers cooperative cancel.
  */
 import { useMemo, useState } from "react";
 import { Loader2, Play, XCircle, CheckCircle2, Clock, Circle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { usePipelineRuns } from "@/application/hooks/use-pipeline-runs";
 import type { PipelineRunView, PipelineStageView } from "@/domain/ports/project-api.port";
@@ -36,36 +29,38 @@ function stageLabel(stage: string): string {
   return STAGE_LABELS[stage] ?? stage;
 }
 
-function statusBadge(status: string): { label: string; variant: "default" | "secondary" | "destructive" | "outline" } {
+function statusMeta(status: string): { label: string; className: string } {
   switch (status) {
     case "completed":
-      return { label: "completed", variant: "default" };
+      return { label: "completed", className: "text-success" };
     case "failed":
-      return { label: "failed", variant: "destructive" };
+      return { label: "failed", className: "text-destructive" };
     case "running":
-      return { label: "running", variant: "secondary" };
+      return { label: "running", className: "text-primary" };
     case "skipped":
-      return { label: "manual", variant: "outline" };
+      return { label: "manual", className: "text-muted-foreground" };
     default:
-      return { label: "pending", variant: "outline" };
+      return { label: "pending", className: "text-muted-foreground" };
   }
 }
 
 function StageRail({ stages, currentStage }: { stages: PipelineStageView[]; currentStage: string | null }) {
   return (
-    <ol className="space-y-1.5" aria-label="Pipeline stages">
+    <ol className="divide-y divide-hairline border-t border-b border-hairline" aria-label="Pipeline stages">
       {stages.map((stage) => {
-        const badge = statusBadge(stage.status);
+        const meta = statusMeta(stage.status);
         const isCurrent = stage.stage === currentStage && stage.status === "running";
         return (
           <li
             key={stage.stage}
-            className="flex items-center gap-2 rounded-md border border-hairline px-2 py-1.5 text-xs"
+            className={`flex flex-wrap items-center gap-2 py-2 text-xs ${
+              isCurrent ? "bg-surface/60 px-2 -mx-2 rounded-sm" : ""
+            }`}
             data-testid={`stage-${stage.stage}`}
             data-status={stage.status}
           >
             {stage.status === "completed" ? (
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-green-500" aria-hidden="true" />
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-success" aria-hidden="true" />
             ) : stage.status === "failed" ? (
               <XCircle className="h-3.5 w-3.5 shrink-0 text-destructive" aria-hidden="true" />
             ) : stage.status === "running" ? (
@@ -75,17 +70,17 @@ function StageRail({ stages, currentStage }: { stages: PipelineStageView[]; curr
             ) : (
               <Clock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
             )}
-            <span className={isCurrent ? "font-medium text-foreground" : "text-foreground/80"}>
+            <span className={isCurrent ? "font-medium text-foreground" : "text-foreground/85"}>
               {stageLabel(stage.stage)}
             </span>
-            <span className="ml-auto flex items-center gap-2">
+            <span className="ml-auto flex items-center gap-2 tabular-nums">
               {stage.attempts > 1 && (
                 <span className="text-muted-foreground">attempt {stage.attempts}</span>
               )}
-              <Badge variant={badge.variant}>{badge.label}</Badge>
+              <span className={`font-medium ${meta.className}`}>{meta.label}</span>
             </span>
             {stage.errorMessage !== null && (
-              <p className="basis-full whitespace-pre-wrap text-destructive">{stage.errorMessage}</p>
+              <p className="basis-full whitespace-pre-wrap pt-1 text-destructive">{stage.errorMessage}</p>
             )}
           </li>
         );
@@ -94,7 +89,7 @@ function StageRail({ stages, currentStage }: { stages: PipelineStageView[]; curr
   );
 }
 
-function RunCard({
+function RunSection({
   run,
   cancelling,
   onCancel,
@@ -103,50 +98,47 @@ function RunCard({
   cancelling: boolean;
   onCancel: (runId: string) => void;
 }) {
-  const status = statusBadge(run.status);
+  const status = statusMeta(run.status);
   const active = run.status === "pending" || run.status === "running";
   const completedStages = run.stages.filter((stage) => stage.status === "completed").length;
 
   return (
-    <Card data-testid="pipeline-run" data-status={run.status}>
-      <CardHeader className="flex flex-row items-center gap-2 space-y-0 pb-2">
-        <CardTitle className="text-sm font-semibold">
+    <div className="space-y-2.5 border-t border-hairline pt-4" data-testid="pipeline-run" data-status={run.status}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm font-semibold font-mono">
           Run {run.id.slice(0, 8)}
-        </CardTitle>
-        <Badge variant={status.variant}>{run.status}</Badge>
-        <span className="text-xs text-muted-foreground">
+        </span>
+        <span className={`text-xs font-medium ${status.className}`}>{run.status}</span>
+        <span className="text-xs text-muted-foreground tabular-nums">
           {completedStages}/{run.stages.length} stages
           {run.currentStage !== null && active ? ` · ${stageLabel(run.currentStage)}` : ""}
         </span>
-        <div className="ml-auto flex items-center gap-2">
-          {active && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => onCancel(run.id)}
-              disabled={cancelling}
-              aria-label={`Cancel run ${run.id.slice(0, 8)}`}
-            >
-              {cancelling ? <Loader2 className="mr-1 h-3 w-3 animate-spin" aria-hidden="true" /> : null}
-              Cancel
-            </Button>
-          )}
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-2">
-        {run.errorMessage !== null && (
-          <p className="whitespace-pre-wrap rounded-md border border-destructive/40 bg-destructive/10 px-2 py-1.5 text-xs text-destructive">
-            {run.errorMessage}
-          </p>
+        {active && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="ml-auto"
+            onClick={() => onCancel(run.id)}
+            disabled={cancelling}
+            aria-label={`Cancel run ${run.id.slice(0, 8)}`}
+          >
+            {cancelling ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : null}
+            Cancel
+          </Button>
         )}
-        <StageRail stages={run.stages} currentStage={run.currentStage} />
-        <p className="text-xs text-muted-foreground">
-          Started {run.startedAt !== null ? new Date(run.startedAt).toLocaleString() : "—"}
-          {run.completedAt !== null ? ` · finished ${new Date(run.completedAt).toLocaleString()}` : ""}
+      </div>
+      {run.errorMessage !== null && (
+        <p className="whitespace-pre-wrap rounded-md border border-destructive/30 bg-destructive/5 px-2.5 py-1.5 text-xs text-destructive">
+          {run.errorMessage}
         </p>
-      </CardContent>
-    </Card>
+      )}
+      <StageRail stages={run.stages} currentStage={run.currentStage} />
+      <p className="text-xs text-muted-foreground tabular-nums">
+        Started {run.startedAt !== null ? new Date(run.startedAt).toLocaleString() : "—"}
+        {run.completedAt !== null ? ` · finished ${new Date(run.completedAt).toLocaleString()}` : ""}
+      </p>
+    </div>
   );
 }
 
@@ -171,7 +163,6 @@ export function PipelineRunPanel({
       return;
     }
     try {
-      // Unique per click: a retried POST is idempotent, a second click is a new run.
       await start({
         sourceId: selectedSourceId,
         idempotencyKey: `${projectId}-${selectedSourceId}-${Date.now().toString(36)}`,
@@ -194,20 +185,20 @@ export function PipelineRunPanel({
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between space-y-0">
-        <CardTitle className="text-lg">Pipeline</CardTitle>
+        <CardTitle className="text-base">Pipeline</CardTitle>
         <Button type="button" variant="outline" size="sm" onClick={() => void refresh()}>
           Refresh
         </Button>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="flex flex-wrap items-end gap-2">
-          <div className="space-y-1.5">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+          <div className="space-y-1.5 flex-1 min-w-0">
             <label htmlFor={`run-source-${projectId}`} className="text-xs font-medium text-muted-foreground">
               Source
             </label>
             <select
               id={`run-source-${projectId}`}
-              className="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
+              className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring/20 disabled:opacity-50"
               value={selectedSourceId}
               onChange={(event) => setSelectedSourceId(event.target.value)}
               disabled={startableSources.length === 0}
@@ -227,21 +218,22 @@ export function PipelineRunPanel({
           <Button
             type="button"
             size="sm"
+            className="h-9"
             onClick={() => void handleStart()}
             disabled={starting || selectedSourceId === ""}
             aria-label="Start pipeline run"
           >
             {starting ? (
-              <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden="true" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
             ) : (
-              <Play className="mr-1 h-4 w-4" aria-hidden="true" />
+              <Play className="h-3.5 w-3.5" aria-hidden="true" />
             )}
             Start run
           </Button>
         </div>
 
         {error !== null && (
-          <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
+          <p className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">
             {error}
           </p>
         )}
@@ -252,13 +244,13 @@ export function PipelineRunPanel({
             Loading runs…
           </div>
         ) : runs.length === 0 ? (
-          <p className="py-4 text-center text-sm text-muted-foreground">
+          <p className="border-t border-hairline pt-4 pb-2 text-center text-sm text-muted-foreground">
             No runs yet. Confirm rights, then start a run to process the source automatically.
           </p>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-4">
             {runs.map((run) => (
-              <RunCard key={run.id} run={run} cancelling={cancelling} onCancel={(id) => void handleCancel(id)} />
+              <RunSection key={run.id} run={run} cancelling={cancelling} onCancel={(id) => void handleCancel(id)} />
             ))}
           </div>
         )}

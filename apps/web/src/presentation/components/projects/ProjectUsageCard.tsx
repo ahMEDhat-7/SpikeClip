@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatFileSize } from "@/lib/format";
 import {
@@ -51,8 +50,8 @@ export function ProjectUsageCard({ projectId }: { projectId: string }) {
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle className="text-lg">Usage</CardTitle>
+      <CardHeader className="flex flex-row items-center justify-between space-y-0">
+        <CardTitle className="text-base">Usage</CardTitle>
         <Button variant="ghost" size="sm" onClick={() => void load()} aria-label="Refresh usage">
           <RefreshCw className={`h-3.5 w-3.5 ${state.status === "loading" ? "animate-spin" : ""}`} />
         </Button>
@@ -84,7 +83,7 @@ function UsageBody({ report }: { report: ProjectUsageReport }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-px overflow-hidden rounded-[8px] border border-hairline bg-hairline">
         <Stat
           icon={<AudioLines className="h-3.5 w-3.5" aria-hidden="true" />}
           label="Transcription"
@@ -111,19 +110,20 @@ function UsageBody({ report }: { report: ProjectUsageReport }) {
         />
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
         <Coins className="h-3.5 w-3.5" aria-hidden="true" />
         <span>
           Estimated cost:{" "}
-          <span className="font-medium text-foreground">
+          <span className="font-mono font-medium text-foreground">
             ${costDollars.toFixed(costDollars < 0.01 && costDollars > 0 ? 4 : 2)}
           </span>
         </span>
-        <Badge variant="outline">estimate · table {report.estimatedCost.version}</Badge>
+        <span aria-hidden="true">·</span>
+        <span className="font-mono">estimate table {report.estimatedCost.version}</span>
       </div>
 
       {report.transcription.byProvider.length > 0 && (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-muted-foreground tabular-nums">
           ASR:{" "}
           {report.transcription.byProvider
             .map((p) => `${p.provider}/${p.model} (${p.count}×, ${p.minutes} min)`)
@@ -131,13 +131,13 @@ function UsageBody({ report }: { report: ProjectUsageReport }) {
         </p>
       )}
       {report.renders.processingMs > 0 && (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-muted-foreground tabular-nums">
           Render processing time: {renderMinutes} min · output{" "}
           {report.renders.outputMinutes} min
         </p>
       )}
       {report.storage.byKind.length > 0 && (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-muted-foreground tabular-nums">
           {report.storage.byKind
             .map((k) => `${k.kind}: ${formatFileSize(Number(k.bytes))} (${k.count})`)
             .join(" · ")}
@@ -159,13 +159,13 @@ function Stat({
   sub: string;
 }) {
   return (
-    <div className="rounded-lg border p-3 space-y-1">
+    <div className="bg-surface/40 p-3.5 space-y-1">
       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
         {icon}
         {label}
       </div>
-      <p className="text-lg font-medium leading-none">{value}</p>
-      <p className="text-xs text-muted-foreground">{sub}</p>
+      <p className="text-lg font-semibold font-mono leading-none tabular-nums">{value}</p>
+      <p className="text-xs text-muted-foreground tabular-nums">{sub}</p>
     </div>
   );
 }

@@ -4,8 +4,9 @@ import {
   SignUpInput,
   UserResponse,
 } from "../../domain/ports/auth-api.port";
+import { getApiBase } from "../../lib/api-base";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api";
+const API_BASE = getApiBase();
 
 /** Error body Better Auth returns on a failed auth endpoint. */
 interface AuthErrorBody {
@@ -20,6 +21,11 @@ async function parseJson<T>(res: Response): Promise<T> {
 
 /** Never leak Better Auth's raw code to the UI; map to a user-readable message. */
 async function throwAuthError(res: Response, fallback: string): Promise<never> {
+  if (res.status === 502 || res.status === 504) {
+    throw new Error(
+      "Authentication service is unavailable right now. Start the backend API server and try again."
+    );
+  }
   const body = await parseJson<AuthErrorBody>(res).catch(() => ({} as AuthErrorBody));
   const message = typeof body.message === "string" && body.message.length > 0
     ? body.message

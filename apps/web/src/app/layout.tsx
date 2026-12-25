@@ -1,18 +1,27 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { Plus_Jakarta_Sans, DM_Sans, JetBrains_Mono } from "next/font/google";
 import { Toaster } from "sonner";
-import { Analytics } from "@vercel/analytics/react";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
 import { ThemeProvider } from "@/presentation/providers/ThemeProvider";
 import { Header } from "@/presentation/components/layout/Header";
 import { Footer } from "@/presentation/components/layout/Footer";
-import { CursorCircle } from "@/presentation/components/layout/CursorCircle";
 import { Providers } from "@/application/providers/providers";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const jetbrains = JetBrains_Mono({
+const displayFont = Plus_Jakarta_Sans({
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-display",
+});
+
+const bodyFont = DM_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-body",
+});
+
+const monoFont = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
   variable: "--font-jetbrains",
 });
 
@@ -80,17 +89,17 @@ export default function RootLayout({
     <html
       lang="en"
       data-scroll-behavior="smooth"
-      className={`${inter.variable} ${jetbrains.variable}`}
+      className={`${displayFont.variable} ${bodyFont.variable} ${monoFont.variable}`}
       suppressHydrationWarning
     >
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var t=JSON.parse(localStorage.getItem('theme')||'{}');if(t.theme==='dark'||(!('theme' in t)&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.classList.add('dark')}}catch(e){}`,
+            __html: `try{var t=localStorage.getItem('theme');if(t==='dark'||(!t||t==='system')&&window.matchMedia('(prefers-color-scheme: dark)').matches){document.documentElement.classList.add('dark')}}catch(e){}`,
           }}
         />
       </head>
-      <body className="antialiased">
+      <body className="antialiased bg-background text-foreground selection:bg-primary/15 selection:text-foreground">
         <ThemeProvider
           attribute="class"
           defaultTheme="system"
@@ -105,22 +114,21 @@ export default function RootLayout({
               Skip to content
             </a>
             <div className="relative flex min-h-screen flex-col">
-              <CursorCircle />
               <Header />
-              <main id="main-content" className="flex-1 pt-24">{children}</main>
+              <main id="main-content" className="flex-1 pt-16">
+                {children}
+              </main>
               <Footer />
             </div>
           </Providers>
           <Toaster
             richColors
             position="top-right"
-            duration={5000}
+            duration={4500}
             closeButton
-            toastOptions={{ className: "max-w-md" }}
+            toastOptions={{ className: "max-w-md rounded-lg border border-hairline" }}
           />
         </ThemeProvider>
-        <Analytics />
-        <SpeedInsights />
       </body>
     </html>
   );

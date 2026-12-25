@@ -7,7 +7,9 @@
  * it so two reports with different assumptions are never compared silently.
  */
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api";
+import { getApiBase } from "./api-base";
+
+const API_BASE = getApiBase();
 
 export interface ProviderUsageRow {
   provider: string;

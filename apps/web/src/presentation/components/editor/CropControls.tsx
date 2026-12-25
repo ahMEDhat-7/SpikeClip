@@ -105,15 +105,15 @@ export function CropControls({
         value={crop[axis]}
         onChange={(event) => onCommit(Number(event.target.value))}
         disabled={disabled}
-        className="h-8"
+        className="h-9 font-mono tabular-nums"
       />
     </div>
   );
 
   return (
     <div className="space-y-3" data-testid="crop-controls">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">
           Normalized crop on a 0–1 grid (4 decimal places).
         </p>
         <Button
@@ -133,8 +133,8 @@ export function CropControls({
         {field("width", "Width", applyWidth)}
         {field("height", "Height", applyHeight)}
       </div>
-      <p className="text-xs text-muted-foreground">
-        Output: 1080×1920 (9:16). Source frame: {sourceWidth}×{sourceHeight}.
+      <p className="text-xs text-muted-foreground font-mono tabular-nums">
+        Output: 1080×1920 (9:16) · Source: {sourceWidth}×{sourceHeight}
       </p>
     </div>
   );

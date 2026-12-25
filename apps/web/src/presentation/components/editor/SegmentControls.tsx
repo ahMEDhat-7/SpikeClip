@@ -81,7 +81,7 @@ export function SegmentControls({
               commit(event.target.value, end);
             }}
             disabled={disabled}
-            className="h-8"
+            className="h-9 font-mono tabular-nums"
           />
         </div>
         <div className="space-y-1">
@@ -99,12 +99,12 @@ export function SegmentControls({
               commit(start, event.target.value);
             }}
             disabled={disabled}
-            className="h-8"
+            className="h-9 font-mono tabular-nums"
           />
         </div>
-        <div className="space-y-1">
+        <div className="space-y-1 col-span-2 sm:col-span-1">
           <span className="text-xs font-medium text-muted-foreground">Duration (s)</span>
-          <p className="flex h-9 items-center rounded-md border border-hairline px-3 text-sm">
+          <p className="flex h-9 items-center rounded-md border border-hairline bg-surface/50 px-3 font-mono text-sm tabular-nums">
             {durationSeconds.toFixed(3)}
           </p>
         </div>

@@ -2,7 +2,6 @@
 
 import { Platform, PLATFORMS } from "@/domain/entities/platform";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Youtube, Instagram, Music2, Check } from "lucide-react";
 
 const ICONS: Record<string, React.ElementType> = {
@@ -19,9 +18,7 @@ interface PlatformSelectorProps {
 export function PlatformSelector({ selected, onSelect }: PlatformSelectorProps) {
   return (
     <div className="space-y-3">
-      <div>
-        <h2 className="text-base font-semibold">Choose Platform</h2>
-      </div>
+      <h2 className="text-base font-semibold tracking-tight">Choose Platform</h2>
 
       <div className="grid gap-3 sm:grid-cols-3">
         {PLATFORMS.map((p) => {
@@ -31,10 +28,12 @@ export function PlatformSelector({ selected, onSelect }: PlatformSelectorProps) 
           return (
             <Card
               key={p.id}
-              className={`cursor-pointer transition-all hover:border-primary ${
+              role="button"
+              aria-pressed={isSelected}
+              className={`cursor-pointer transition-[border-color,background-color] duration-150 ${
                 isSelected
                   ? "border-primary bg-primary/5 ring-2 ring-primary/20"
-                  : ""
+                  : "hover:border-hairline-strong hover:bg-surface/40"
               }`}
               onClick={() => onSelect(p)}
               tabIndex={0}
@@ -45,30 +44,27 @@ export function PlatformSelector({ selected, onSelect }: PlatformSelectorProps) 
                 }
               }}
             >
-              <CardContent className="p-3 space-y-2">
+              <CardContent className="p-4 space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
-                    <Icon className="h-5 w-5 text-primary" />
+                  <div className="flex h-8 w-8 items-center justify-center rounded-md bg-surface border border-hairline">
+                    <Icon className="h-4 w-4 text-foreground/80" aria-hidden="true" />
                   </div>
                   {isSelected && (
-                    <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground animate-in fade-in zoom-in duration-200">
-                      <Check className="h-3 w-3" />
-                    </div>
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                      <Check className="h-3 w-3" aria-hidden="true" />
+                    </span>
                   )}
                 </div>
 
                 <div>
-                  <h3 className="font-medium">{p.name}</h3>
-                  <p className="text-xs text-muted-foreground mt-1">{p.description}</p>
+                  <h3 className="text-sm font-medium">{p.name}</h3>
+                  <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{p.description}</p>
                 </div>
 
-                <div className="flex gap-2">
-                  <Badge variant="secondary" className="text-xs font-mono">
-                    {p.aspectRatio}
-                  </Badge>
-                  <Badge variant="secondary" className="text-xs font-mono">
-                    max {p.maxDuration}s
-                  </Badge>
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+                  <span className="font-mono text-foreground/80">{p.aspectRatio}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono">max {p.maxDuration}s</span>
                 </div>
 
                 {isSelected && (

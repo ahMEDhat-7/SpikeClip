@@ -1,12 +1,23 @@
 "use client";
 
 import { useState, useCallback, useRef, useEffect } from "react";
-import { ArrowLeft, Loader2, Play, Pause, SkipBack, SkipForward } from "lucide-react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  Loader2,
+  Play,
+  Pause,
+  SkipBack,
+  SkipForward,
+  SlidersHorizontal,
+  MessageSquare,
+  ListChecks,
+  MonitorPlay,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { ChatPanel, type ChatMessage } from "./ChatPanel";
 import { ActionListPanel } from "./ActionListPanel";
-import { cn } from "@/lib/utils";
 import type { StudioAction } from "@spikeclip/shared";
 
 interface StudioLayoutProps {
@@ -32,6 +43,8 @@ interface PreviewResponse {
   cached: boolean;
 }
 
+type MobilePane = "chat" | "preview" | "actions";
+
 export function StudioLayout({
   projectId,
   sceneId,
@@ -44,6 +57,7 @@ export function StudioLayout({
 }: StudioLayoutProps) {
   const router = useRouter();
   const videoRef = useRef<HTMLVideoElement>(null);
+  const [mobilePane, setMobilePane] = useState<MobilePane>("preview");
   const [actions, setActions] = useState<StudioAction[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -84,6 +98,11 @@ export function StudioLayout({
     },
     [actions, pushUndo]
   );
+
+  const handleClearAll = useCallback(() => {
+    setActions([]);
+    pushUndo([]);
+  }, [pushUndo]);
 
   const handleSendMessage = useCallback(
     async (prompt: string) => {
@@ -163,7 +182,7 @@ export function StudioLayout({
 
   const handleSuggestionClick = useCallback(
     (suggestion: string) => {
-      handleSendMessage(suggestion);
+      void handleSendMessage(suggestion);
     },
     [handleSendMessage]
   );
@@ -193,7 +212,6 @@ export function StudioLayout({
   const handleExport = useCallback(async () => {
     setIsExporting(true);
     try {
-      // Generate final export
       const res = await fetch(`/api/studio/preview/${jobId}/0`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -204,7 +222,6 @@ export function StudioLayout({
       if (!res.ok) throw new Error("Export failed");
 
       const data: PreviewResponse = await res.json();
-      // Trigger download
       const link = document.createElement("a");
       link.href = data.previewUrl;
       link.download = `clip-${sceneId}.mp4`;
@@ -217,14 +234,14 @@ export function StudioLayout({
   }, [actions, jobId, platform, sceneId]);
 
   const togglePlay = useCallback(() => {
-    if (!videoRef.current) return;
-    if (isPlaying) {
-      videoRef.current.pause();
+    const video = videoRef.current;
+    if (!video) return;
+    if (video.paused) {
+      void video.play();
     } else {
-      videoRef.current.play();
+      video.pause();
     }
-    setIsPlaying(!isPlaying);
-  }, [isPlaying]);
+  }, []);
 
   const skipBack = useCallback(() => {
     if (videoRef.current) {
@@ -257,30 +274,116 @@ export function StudioLayout({
     };
   }, []);
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const isEditing =
+        target?.tagName === "INPUT" ||
+        target?.tagName === "TEXTAREA" ||
+        target?.tagName === "SELECT" ||
+        target?.isContentEditable;
+      if (isEditing) return;
+
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        if (event.shiftKey) handleRedo();
+        else handleUndo();
+        return;
+      }
+
+      if (event.code === "Space" && target?.tagName !== "BUTTON" && target?.tagName !== "A") {
+        event.preventDefault();
+        togglePlay();
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [handleRedo, handleUndo, togglePlay]);
+
+  const platformLabel = platform.replace("-", " ").replace(/\b\w/g, (l) => l.toUpperCase());
+
   return (
-    <div className="h-screen flex flex-col bg-background">
-      <header className="flex items-center gap-3 border-b bg-background/80 px-4 py-2 backdrop-blur-sm shrink-0">
+    <div className="flex h-[calc(100vh-4rem)] flex-col bg-background overflow-hidden">
+      {/* Studio top bar */}
+      <header className="flex flex-wrap items-center gap-2.5 border-b border-hairline bg-background px-4 sm:px-5 py-2.5 shrink-0">
         <Button
           variant="ghost"
           size="sm"
           onClick={() => router.push(`/projects/${projectId}`)}
+          className="text-muted-foreground hover:text-foreground"
         >
-          <ArrowLeft className="mr-1 h-4 w-4" />
-          Project
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <span className="hidden sm:inline">Project</span>
         </Button>
-        <span className="truncate text-sm font-medium text-foreground/80">
+        <span className="text-border hidden sm:inline" aria-hidden="true">/</span>
+        <span className="truncate text-sm font-medium text-foreground max-w-[180px] sm:max-w-xs">
           {projectName}
         </span>
-        <div className="ml-auto flex items-center gap-2">
-          <span className="text-xs text-muted-foreground">
-            {platform.replace("-", " ").replace(/\b\w/g, (l) => l.toUpperCase())}
+
+        <div className="ml-auto flex items-center gap-3 shrink-0">
+          <span className="hidden md:inline font-mono text-xs text-muted-foreground tabular-nums">
+            {platformLabel} · {(sceneEnd - sceneStart).toFixed(1)}s
           </span>
+          <Button asChild variant="outline" size="sm">
+            <Link
+              href={`/projects/${projectId}/editor?sceneId=${encodeURIComponent(sceneId)}&platform=${encodeURIComponent(platform)}`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Clip Editor</span>
+              <span className="sm:hidden">Editor</span>
+            </Link>
+          </Button>
         </div>
       </header>
 
-      <div className="flex-1 flex overflow-hidden min-h-0">
+      {/* Mobile / Tablet pane switcher */}
+      <div
+        className="flex lg:hidden border-b border-hairline bg-surface-2/60 px-2 py-1.5 gap-1 shrink-0"
+        role="tablist"
+        aria-label="Studio workspace panes"
+      >
+        {(
+          [
+            { id: "chat", label: "Chat", icon: MessageSquare, count: messages.length },
+            { id: "preview", label: "Preview", icon: MonitorPlay, count: null },
+            { id: "actions", label: "Actions", icon: ListChecks, count: actions.length },
+          ] as const
+        ).map(({ id, label, icon: Icon, count }) => {
+          const active = mobilePane === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setMobilePane(id)}
+              className={`flex-1 inline-flex h-8 items-center justify-center gap-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                active
+                  ? "bg-card text-foreground border border-hairline"
+                  : "text-muted-foreground hover:text-foreground border border-transparent"
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{label}</span>
+              {count !== null && count > 0 && (
+                <span className="font-mono text-[10px] tabular-nums text-muted-foreground">
+                  {count}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Main 3-pane workspace */}
+      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden min-h-0">
         {/* Left: Chat Panel */}
-        <div className="w-80 shrink-0">
+        <div
+          className={`${
+            mobilePane === "chat" ? "flex flex-col flex-1" : "hidden"
+          } lg:flex lg:flex-col lg:w-80 lg:flex-none shrink-0 lg:border-r border-hairline min-h-0`}
+        >
           <ChatPanel
             messages={messages}
             onSendMessage={handleSendMessage}
@@ -290,69 +393,88 @@ export function StudioLayout({
         </div>
 
         {/* Center: Video Preview */}
-        <div className="flex-1 flex flex-col min-w-0">
-          <div className="flex-1 flex items-center justify-center bg-black/5 p-4">
-            <div className="relative w-full max-w-[400px] aspect-[9/16] bg-black rounded-xl overflow-hidden shadow-2xl">
-              {previewUrl ? (
-                <video
-                  ref={videoRef}
-                  src={previewUrl}
-                  className="w-full h-full object-contain"
-                  controls={false}
-                />
-              ) : (
-                <video
-                  ref={videoRef}
-                  src={sourceUrl}
-                  className="w-full h-full object-contain"
-                  controls={false}
-                />
-              )}
+        <div
+          className={`${
+            mobilePane === "preview" ? "flex flex-col flex-1" : "hidden"
+          } lg:flex lg:flex-col lg:flex-1 min-w-0 min-h-0`}
+        >
+          <div className="flex-1 flex items-center justify-center bg-surface-2/60 p-4 sm:p-6 overflow-hidden">
+            <div className="relative h-full max-h-[540px] aspect-[9/16] bg-black rounded-[10px] overflow-hidden border border-hairline shadow-lg">
+              <video
+                ref={videoRef}
+                src={previewUrl ?? sourceUrl}
+                className="w-full h-full object-contain"
+                controls={false}
+              />
 
               {isGeneratingPreview && (
-                <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-                  <Loader2 className="h-8 w-8 animate-spin text-white" />
+                <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center gap-2">
+                  <Loader2 className="h-5 w-5 animate-spin text-white" aria-hidden="true" />
+                  <span className="font-mono text-[11px] text-white/85">Rendering preview…</span>
                 </div>
               )}
             </div>
           </div>
 
-          {/* Video Controls */}
-          <div className="flex items-center justify-center gap-2 px-4 py-3 border-t">
-            <Button variant="ghost" size="icon" onClick={skipBack}>
-              <SkipBack className="h-4 w-4" />
-            </Button>
-            <Button variant="ghost" size="icon" onClick={togglePlay}>
-              {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-            </Button>
-            <Button variant="ghost" size="icon" onClick={skipForward}>
-              <SkipForward className="h-4 w-4" />
-            </Button>
-            <div className="ml-4 text-xs text-muted-foreground">
-              {sceneStart.toFixed(1)}s — {sceneEnd.toFixed(1)}s
-            </div>
-            {actions.length > 0 && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleGeneratePreview}
-                disabled={isGeneratingPreview}
-                className="ml-auto"
-              >
-                {isGeneratingPreview ? (
-                  <Loader2 className="mr-1 h-3 w-3 animate-spin" />
-                ) : null}
-                Preview Actions
+          {/* Transport Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-2.5 border-t border-hairline bg-background shrink-0">
+            <div className="flex items-center gap-1">
+              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={skipBack} aria-label="Skip back 5 seconds">
+                <SkipBack className="h-3.5 w-3.5" aria-hidden="true" />
               </Button>
-            )}
+              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={togglePlay} aria-label={isPlaying ? "Pause" : "Play"}>
+                {isPlaying ? (
+                  <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+              </Button>
+              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={skipForward} aria-label="Skip forward 5 seconds">
+                <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+              <span className="ml-2 text-xs text-muted-foreground font-mono tabular-nums">
+                {sceneStart.toFixed(1)}s — {sceneEnd.toFixed(1)}s
+              </span>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <span className="hidden xl:inline text-[11px] text-muted-foreground">
+                <kbd className="rounded border border-hairline bg-surface px-1.5 py-0.5 font-mono text-[10px]">
+                  Space
+                </kbd>{" "}
+                play ·{" "}
+                <kbd className="rounded border border-hairline bg-surface px-1.5 py-0.5 font-mono text-[10px]">
+                  ⌘Z
+                </kbd>{" "}
+                undo
+              </span>
+              {actions.length > 0 && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void handleGeneratePreview()}
+                  disabled={isGeneratingPreview}
+                >
+                  {isGeneratingPreview ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  ) : null}
+                  Preview Actions
+                </Button>
+              )}
+            </div>
           </div>
         </div>
 
         {/* Right: Actions Panel */}
-        <div className="w-72 shrink-0">
+        <div
+          className={`${
+            mobilePane === "actions" ? "flex flex-col flex-1" : "hidden"
+          } lg:flex lg:flex-col lg:w-72 lg:flex-none shrink-0 lg:border-l border-hairline min-h-0`}
+        >
           <ActionListPanel
             actions={actions}
             onRemoveAction={handleRemoveAction}
+            onClearAll={handleClearAll}
             onUndo={handleUndo}
             onRedo={handleRedo}
             canUndo={undoIndex.current > 0}

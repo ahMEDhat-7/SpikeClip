@@ -14,7 +14,6 @@ const cspDirectives = [
 ];
 
 const securityHeaders = [
-  { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-XSS-Protection", value: "1; mode=block" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -30,7 +29,7 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  // output: "standalone",
+  output: "standalone",
   // Next 16 writes AGENTS.md/CLAUDE.md into the app on dev/build by default.
   // Keep the repository authoritative — generated agent rules are not source.
   agentRules: false,

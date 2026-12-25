@@ -26,7 +26,7 @@
     "@nestjs/throttler": "^6.0.0",
     "@prisma/client": "^6.19.3",
     "@sentry/nestjs": "^9.0.0",
-    "@spikeclip/shared": "workspace:*",
+    "@spikeclip/shared": "*",
     "better-auth": "^1.7.30",
     "bullmq": "^5.30.0",
     "class-transformer": "^0.5.1",

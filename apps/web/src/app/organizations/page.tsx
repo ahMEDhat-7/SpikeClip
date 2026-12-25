@@ -3,19 +3,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/application/hooks/use-auth";
-import { Loader2, Users, Plus, ArrowRight } from "lucide-react";
-import { listOrganizations, createOrganization, type OrganizationSummary } from "@/lib/organizations";
+import { Loader2, ArrowRight } from "lucide-react";
+import {
+  listOrganizations,
+  createOrganization,
+  type OrganizationSummary,
+} from "@/lib/organizations";
 
 export default function OrganizationsPage() {
   const router = useRouter();
@@ -64,16 +60,16 @@ export default function OrganizationsPage() {
         setCreating(false);
       }
     },
-    [name, router],
+    [name, router]
   );
 
   if (authLoading || (user && loading)) {
     return (
-      <div className="container mx-auto p-4 sm:p-6" aria-busy="true" aria-live="polite">
+      <div className="container mx-auto px-4 sm:px-6 py-10 sm:py-14" aria-busy="true" aria-live="polite">
         <div className="max-w-3xl mx-auto space-y-6">
-          <div className="h-8 w-56 bg-muted rounded animate-pulse" />
-          <div className="h-28 w-full bg-muted rounded-xl animate-pulse" />
-          <div className="h-28 w-full bg-muted rounded-xl animate-pulse" />
+          <div className="h-8 w-52 bg-surface rounded-md animate-pulse" />
+          <div className="h-28 w-full bg-surface rounded-xl animate-pulse" />
+          <div className="h-36 w-full bg-surface rounded-xl animate-pulse" />
         </div>
       </div>
     );
@@ -82,102 +78,102 @@ export default function OrganizationsPage() {
   if (!user) return null;
 
   return (
-    <div className="container mx-auto p-4 sm:p-6">
-      <div className="max-w-3xl mx-auto space-y-6">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-normal tracking-tight">Organizations</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Shared workspaces for teams — projects, members and roles in one place
+    <div className="container mx-auto px-4 sm:px-6 py-10 sm:py-14">
+      <div className="max-w-3xl mx-auto space-y-8">
+        <div className="space-y-1.5 border-b border-hairline pb-6">
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">
+            Organizations
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Shared workspaces for teams—projects, members, and roles in one place.
           </p>
         </div>
 
         {error && (
           <div
             role="alert"
-            className="p-3 text-sm text-destructive bg-destructive/5 border border-destructive/20 rounded-lg"
+            className="p-3 text-sm text-destructive bg-destructive/10 border border-destructive/20 rounded-lg"
           >
             {error}
           </div>
         )}
 
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <Plus className="h-5 w-5 text-primary" aria-hidden="true" />
-              <CardTitle>Create an organization</CardTitle>
-            </div>
-            <CardDescription>
-              You become its owner. Invite teammates afterwards from the organization page.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleCreate} className="flex flex-col sm:flex-row gap-3">
-              <label htmlFor="org-name" className="sr-only">
-                Organization name
-              </label>
-              <Input
-                id="org-name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Acme Media"
-                required
-                minLength={2}
-                maxLength={80}
-                className="flex-1"
-              />
-              <Button type="submit" disabled={creating || name.trim().length < 2}>
-                {creating ? (
-                  <>
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    Creating...
-                  </>
-                ) : (
-                  "Create"
-                )}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
+        <div className="rounded-xl border border-hairline bg-card p-6 space-y-4">
+          <div className="space-y-1">
+            <h2 className="text-base font-semibold text-foreground">
+              Create an organization
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              You start as owner and can invite teammates via shareable links.
+            </p>
+          </div>
+          <form onSubmit={handleCreate} className="flex flex-col sm:flex-row gap-3">
+            <label htmlFor="org-name" className="sr-only">
+              Organization name
+            </label>
+            <Input
+              id="org-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Acme Media"
+              required
+              minLength={2}
+              maxLength={80}
+              className="flex-1"
+            />
+            <Button type="submit" disabled={creating || name.trim().length < 2}>
+              {creating ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Creating...
+                </>
+              ) : (
+                "Create"
+              )}
+            </Button>
+          </form>
+        </div>
 
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <Users className="h-5 w-5 text-primary" aria-hidden="true" />
-              <CardTitle>My organizations</CardTitle>
-            </div>
-          </CardHeader>
-          <CardContent>
-            {organizations.length === 0 ? (
+        <div className="rounded-xl border border-hairline bg-card overflow-hidden">
+          <div className="px-6 py-4 border-b border-hairline">
+            <h2 className="text-base font-semibold text-foreground">
+              My organizations
+            </h2>
+          </div>
+
+          {organizations.length === 0 ? (
+            <div className="p-8 text-center">
               <p className="text-sm text-muted-foreground">
                 You don&apos;t belong to any organization yet.
               </p>
-            ) : (
-              <ul className="space-y-2">
-                {organizations.map((org) => (
-                  <li key={org.id}>
-                    <Link
-                      href={`/organizations/${org.id}`}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-hairline p-4 hover:bg-muted transition-colors"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium truncate">{org.name}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {org.memberCount} member{org.memberCount === 1 ? "" : "s"}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <Badge variant="secondary" className="capitalize">
-                          {org.myRole}
-                        </Badge>
-                        <ArrowRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                      </div>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+            </div>
+          ) : (
+            <ul className="divide-y divide-hairline">
+              {organizations.map((org) => (
+                <li key={org.id}>
+                  <Link
+                    href={`/organizations/${org.id}`}
+                    className="flex items-center justify-between gap-4 px-6 py-4 hover:bg-surface/50 transition-colors"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="text-sm font-medium text-foreground truncate">
+                        {org.name}
+                      </p>
+                      <p className="text-xs text-muted-foreground tabular-nums">
+                        {org.memberCount} member{org.memberCount === 1 ? "" : "s"} ·{" "}
+                        <span className="capitalize">{org.myRole}</span>
+                      </p>
+                    </div>
+                    <ArrowRight
+                      className="h-4 w-4 text-muted-foreground shrink-0"
+                      aria-hidden="true"
+                    />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
     </div>
   );

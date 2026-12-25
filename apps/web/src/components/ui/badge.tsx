@@ -3,18 +3,17 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
+  "inline-flex items-center whitespace-nowrap rounded-[5px] border px-1.5 py-0.5 text-[11px] font-medium tabular-nums transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
   {
     variants: {
       variant: {
         default:
-          "border-transparent bg-primary text-primary-foreground hover:bg-primary/80",
+          "border-transparent bg-primary text-primary-foreground",
         secondary:
-          "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80",
+          "border-hairline bg-surface text-foreground",
         destructive:
-          "border-transparent bg-destructive text-destructive-foreground hover:bg-destructive/80",
-        outline: "text-foreground",
-        /* Cursor-inspired: AI Timeline pastel pills */
+          "border-transparent bg-destructive/10 text-destructive",
+        outline: "border-hairline text-muted-foreground",
         "timeline-thinking":
           "border-transparent bg-timeline-thinking text-foreground",
         "timeline-grep":
@@ -23,11 +22,10 @@ const badgeVariants = cva(
           "border-transparent bg-timeline-read text-foreground",
         "timeline-edit":
           "border-transparent bg-timeline-edit text-foreground",
-    "timeline-done":
-      "border-transparent bg-timeline-done text-primary-foreground",
-        /* Hairline pill for tags */
-        "hairline":
-          "border-hairline bg-transparent text-foreground",
+        "timeline-done":
+          "border-transparent bg-timeline-done text-primary-foreground",
+        hairline:
+          "border-hairline bg-transparent text-muted-foreground",
       },
     },
     defaultVariants: {

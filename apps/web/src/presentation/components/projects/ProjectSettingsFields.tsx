@@ -69,7 +69,7 @@ export function toSettingsValues(raw: unknown): ProjectSettingsValues {
   };
 }
 
-const SELECT_CLASS = "h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm";
+const SELECT_CLASS = "h-9 w-full rounded-md border border-input bg-card px-2.5 text-sm focus:outline-none focus:border-ring focus:ring-2 focus:ring-ring/20 disabled:opacity-50";
 
 function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: ReactNode }) {
   return (

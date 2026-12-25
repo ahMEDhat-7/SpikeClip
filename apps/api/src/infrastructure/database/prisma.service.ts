@@ -7,10 +7,20 @@ export class PrismaService
   implements OnModuleInit, OnModuleDestroy
 {
   async onModuleInit() {
-    await this.$connect();
+    try {
+      await this.$connect();
+    } catch (err) {
+      console.warn(
+        `[AI Studio] Database not connected — continuing without live PostgreSQL: ${err instanceof Error ? err.message : err}`,
+      );
+    }
   }
 
   async onModuleDestroy() {
-    await this.$disconnect();
+    try {
+      await this.$disconnect();
+    } catch {
+      // ignore disconnect errors when not connected
+    }
   }
 }

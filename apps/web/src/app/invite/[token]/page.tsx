@@ -11,7 +11,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/application/hooks/use-auth";
 import { Loader2, UserCheck, UserX, ExternalLink } from "lucide-react";
 import {
@@ -109,20 +108,20 @@ export default function InvitePage() {
   };
 
   return (
-    <main className="container mx-auto p-4 sm:p-6">
+    <main className="container mx-auto px-4 sm:px-6 py-16 sm:py-24">
       <div className="max-w-md mx-auto">
         <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Organization invitation</CardTitle>
+          <CardHeader className="border-b border-hairline pb-5 mb-5">
+            <CardTitle className="text-lg">Organization invitation</CardTitle>
             <CardDescription>
               Signed in as {user.email}
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-5">
             {error && (
               <div
                 role="alert"
-                className="p-3 text-sm text-destructive bg-destructive/5 border border-destructive/20 rounded-lg"
+                className="p-3 text-sm text-destructive bg-destructive/10 border border-destructive/20 rounded-lg"
               >
                 {error}
               </div>
@@ -130,19 +129,14 @@ export default function InvitePage() {
 
             {resolved && (
               <>
-                <div className="space-y-2">
-                  <p className="text-sm text-muted-foreground">You&apos;ve been invited to join</p>
-                  <p className="text-lg font-medium">{resolved.organizationName}</p>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm text-muted-foreground">as</span>
-                    <Badge variant="secondary" className="capitalize">
-                      {resolved.role}
-                    </Badge>
-                    {resolved.isMember && (
-                      <Badge variant="outline">already a member</Badge>
-                    )}
-                  </div>
-                  <p className="text-xs text-muted-foreground">
+                <div className="space-y-1.5">
+                  <p className="text-xs text-muted-foreground">You&apos;ve been invited to join</p>
+                  <p className="text-xl font-semibold tracking-tight">{resolved.organizationName}</p>
+                  <p className="text-xs text-muted-foreground capitalize tabular-nums">
+                    Role: {resolved.role}
+                    {resolved.isMember ? " · already a member" : ""}
+                  </p>
+                  <p className="text-xs text-muted-foreground pt-1 tabular-nums">
                     Invited for {resolved.email} · expires{" "}
                     {new Date(resolved.expiresAt).toLocaleString()}
                   </p>

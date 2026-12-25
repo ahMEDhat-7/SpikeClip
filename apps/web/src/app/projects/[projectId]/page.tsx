@@ -3,10 +3,9 @@
 import { Suspense, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import React from "react";
-import { Loader2, ArrowLeft, Plus, Link, Youtube, Download, CheckCircle2, XCircle } from "lucide-react";
+import { Loader2, ArrowLeft, Link, Youtube, Download, CheckCircle2, XCircle, Sparkles, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { VideoBrowser } from "@/presentation/components/youtube/VideoBrowser";
 import { UrlSourceInput } from "@/presentation/components/projects/UrlSourceInput";
@@ -17,7 +16,7 @@ import { PipelineRunPanel } from "@/presentation/components/projects/PipelineRun
 import { ProjectSettingsCard } from "@/presentation/components/projects/ProjectSettingsCard";
 import { ExportPackagesCard } from "@/presentation/components/projects/ExportPackagesCard";
 import { PlatformSelector } from "@/presentation/components/studio/PlatformSelector";
-import { PLATFORMS, type Platform, type PlatformId } from "@/domain/entities/platform";
+import { PLATFORMS, type Platform } from "@/domain/entities/platform";
 import { useProjectDetails } from "@/application/hooks/use-projects";
 import { useYoutubeConnection } from "@/application/hooks/use-youtube-connection";
 import { toastError, toastSuccess } from "@/lib/toast";
@@ -137,17 +136,17 @@ function ProjectDetailContent() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
       </div>
     );
   }
 
   if (error || !data) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4">
-        <p className="text-muted-foreground">{error ?? "Project not found"}</p>
-        <Button variant="outline" onClick={() => router.push("/projects")}>
+      <div className="flex min-h-[calc(100vh-4rem)] flex-col items-center justify-center gap-4 px-4 text-center">
+        <p className="text-sm text-muted-foreground">{error ?? "Project not found"}</p>
+        <Button variant="outline" size="sm" onClick={() => router.push("/projects")}>
           Back to Projects
         </Button>
       </div>
@@ -176,100 +175,152 @@ function ProjectDetailContent() {
   };
 
   const steps = [
-    { label: "Source", done: hasSource },
-    { label: "Analyze", done: hasAnalyzed, active: isAnalyzing },
-    { label: "Scenes", done: hasScenes },
-    { label: "Export", done: hasClips },
+    { label: "Source", href: "#section-sources", done: hasSource },
+    { label: "Analyze", href: "#section-pipeline", done: hasAnalyzed, active: isAnalyzing },
+    { label: "Scenes", href: "#section-scenes", done: hasScenes },
+    { label: "Export", href: hasClips ? "#section-clips" : "#section-exports", done: hasClips },
   ];
 
+  const firstSceneId = data.scenes[0]?.id;
+
   return (
-    <div className="min-h-screen bg-background">
-      <div className="flex items-center gap-3 border-b bg-background/80 px-4 py-2 backdrop-blur-sm">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => router.push("/projects")}
-        >
-          <ArrowLeft className="mr-1 h-4 w-4" />
-          Projects
-        </Button>
-        <span className="truncate text-sm font-medium text-foreground/80">
-          {data.project.name}
-        </span>
+    <div className="min-h-[calc(100vh-4rem)] bg-background">
+      <div className="border-b border-hairline bg-background">
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 sm:px-6 py-2.5">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => router.push("/projects")}
+            className="text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Projects
+          </Button>
+          <span className="text-border" aria-hidden="true">/</span>
+          <span className="truncate text-sm font-medium text-foreground">
+            {data.project.name}
+          </span>
+        </div>
       </div>
 
-      <div className="mx-auto max-w-6xl space-y-6 p-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold">{data.project.name}</h1>
+      <div className="mx-auto max-w-6xl space-y-8 px-4 sm:px-6 py-8 sm:py-10">
+        <div className="flex flex-col gap-4 border-b border-hairline pb-6 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0 space-y-1">
+            <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight truncate">
+              {data.project.name}
+            </h1>
             {data.project.description && (
-              <p className="text-muted-foreground">{data.project.description}</p>
+              <p className="text-sm text-muted-foreground">{data.project.description}</p>
+            )}
+            {connected && channel && (
+              <p className="text-xs text-muted-foreground font-mono tabular-nums pt-0.5">
+                {channel.title} · {channel.videoCount} videos
+              </p>
             )}
           </div>
-          <div className="flex items-center gap-2">
-            {connected && channel && (
-              <span className="text-sm text-muted-foreground">
-                {channel.title} ({channel.videoCount} videos)
-              </span>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {firstSceneId && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  router.push(
+                    `/projects/${projectId}/studio?sceneId=${encodeURIComponent(firstSceneId)}&platform=${selectedPlatform?.id || "youtube-shorts"}`,
+                  )
+                }
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                Open Studio
+              </Button>
+            )}
+            {hasClips && (
+              <Button
+                size="sm"
+                onClick={() => router.push(`/projects/${projectId}/editor`)}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                Open Editor
+              </Button>
             )}
           </div>
         </div>
 
-        {/* Step Indicator */}
-        <div className="flex items-center justify-center gap-2 py-2">
+        {/* Clickable workflow rail */}
+        <nav
+          aria-label="Project workflow steps"
+          className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-[8px] border border-hairline bg-surface-2/50 px-4 py-2.5"
+        >
           {steps.map((step, i) => (
             <React.Fragment key={step.label}>
               {i > 0 && (
-                <div className={`h-px w-8 transition-colors ${step.done ? "bg-green-500" : "bg-muted"}`} />
+                <div
+                  className={`hidden sm:block h-px w-8 transition-colors ${
+                    step.done ? "bg-success" : "bg-hairline"
+                  }`}
+                  aria-hidden="true"
+                />
               )}
-              <div className="flex items-center gap-1.5">
-                <div className={`h-2 w-2 rounded-full transition-colors ${
-                  step.done ? "bg-green-500" : step.active ? "bg-blue-500 animate-pulse" : "bg-muted"
-                }`} />
-                <span className={`text-xs transition-colors ${
-                  step.done || step.active ? "text-foreground" : "text-muted-foreground"
-                }`}>
+              <a
+                href={step.href}
+                className="flex items-center gap-2 rounded-md px-1.5 py-0.5 transition-colors hover:bg-surface-hover"
+              >
+                <span
+                  className={`flex h-5 w-5 items-center justify-center rounded-full border text-[10px] font-mono tabular-nums transition-colors ${
+                    step.done
+                      ? "border-success bg-success/10 text-success"
+                      : step.active
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-hairline text-muted-foreground"
+                  }`}
+                >
+                  {i + 1}
+                </span>
+                <span
+                  className={`text-xs transition-colors ${
+                    step.done || step.active ? "font-medium text-foreground" : "text-muted-foreground"
+                  }`}
+                >
                   {step.label}
                 </span>
-              </div>
+              </a>
             </React.Fragment>
           ))}
-        </div>
+        </nav>
 
         {/* Suggested next step */}
         {!hasSource && (
-          <Card className="border-dashed">
-            <CardContent className="py-4 text-center">
-              <p className="text-sm text-muted-foreground">
-                Paste a YouTube URL above to get started
-              </p>
-            </CardContent>
-          </Card>
+          <div className="rounded-[8px] border border-dashed border-hairline bg-surface/40 px-4 py-3 text-center">
+            <p className="text-xs text-muted-foreground">
+              Confirm usage rights and paste a YouTube URL below to start analyzing scenes.
+            </p>
+          </div>
         )}
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <div className="space-y-6">
-            <PipelineRunPanel
-              projectId={projectId}
-              sources={data.sources.map((source) => ({
-                id: source.id,
-                title: source.title,
-                youtubeUrl: source.youtubeUrl,
-                rightsConfirmed: source.rightsConfirmed,
-              }))}
-            />
+          <div className="space-y-6 min-w-0">
+            <div id="section-pipeline" className="scroll-mt-24">
+              <PipelineRunPanel
+                projectId={projectId}
+                sources={data.sources.map((source) => ({
+                  id: source.id,
+                  title: source.title,
+                  youtubeUrl: source.youtubeUrl,
+                  rightsConfirmed: source.rightsConfirmed,
+                }))}
+              />
+            </div>
             <ProjectSettingsCard projectId={projectId} settings={data.project.settings ?? null} />
 
-            <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle className="text-lg">Sources ({data.sources.length})</CardTitle>
-              <div className="flex gap-1">
+            <Card id="section-sources" className="scroll-mt-24">
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <CardTitle className="text-base tabular-nums">Sources ({data.sources.length})</CardTitle>
+              <div className="flex flex-wrap gap-1.5">
                 <Button
                   variant={addMode === "url" ? "default" : "outline"}
                   size="sm"
                   onClick={() => setAddMode("url")}
                 >
-                  <Link className="mr-1 h-3 w-3" />
+                  <Link className="h-3.5 w-3.5" aria-hidden="true" />
                   Paste URL
                 </Button>
                 <Button
@@ -277,19 +328,19 @@ function ProjectDetailContent() {
                   size="sm"
                   onClick={() => setAddMode("browse")}
                 >
-                  <Youtube className="mr-1 h-3 w-3" />
+                  <Youtube className="h-3.5 w-3.5" aria-hidden="true" />
                   Browse
                 </Button>
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
-              <label className="flex items-start gap-2 rounded-md border bg-muted/30 p-3 text-xs text-muted-foreground">
+              <label className="flex items-start gap-2.5 rounded-md border border-hairline bg-surface-2/60 p-3 text-xs text-muted-foreground cursor-pointer">
                 <Checkbox
                   checked={rightsAcknowledged}
                   onChange={(e) => setRightsAcknowledged(e.target.checked)}
                   className="mt-0.5"
                 />
-                <span>
+                <span className="leading-relaxed">
                   I own this content or have permission to repurpose it. Public availability does
                   not grant download or derivative-work rights.
                 </span>
@@ -314,12 +365,8 @@ function ProjectDetailContent() {
           </Card>
           </div>
 
-          <div className="space-y-6">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle className="text-lg">Scenes ({data.scenes.length})</CardTitle>
-              </CardHeader>
-              <CardContent>
+          <div className="space-y-6 min-w-0">
+            <div id="section-scenes" className="scroll-mt-24">
               <SceneResults
                 scenes={data.scenes}
                 onRefresh={refresh}
@@ -330,27 +377,26 @@ function ProjectDetailContent() {
                 onExport={handleExport}
                 exporting={exporting}
               />
-              </CardContent>
-            </Card>
+            </div>
 
             <PlatformSelector selected={selectedPlatform} onSelect={setSelectedPlatform} />
           </div>
         </div>
 
         {data.clips.length > 0 && (
-          <Card>
+          <Card id="section-clips" className="scroll-mt-24">
             <CardHeader>
-              <CardTitle className="text-lg">Clips ({data.clips.length})</CardTitle>
+              <CardTitle className="text-base tabular-nums">Clips ({data.clips.length})</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="space-y-2">
+              <div className="divide-y divide-hairline border-t border-b border-hairline">
                 {data.clips.map((clip) => (
                   <div
                     key={clip.id}
-                    className="flex flex-col gap-3 rounded-md border p-3 sm:flex-row sm:items-center"
+                    className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">
+                      <p className="truncate text-sm font-medium font-mono">
                         Clip {clip.id.slice(0, 8)}
                       </p>
                       {clip.errorMessage && (
@@ -359,14 +405,35 @@ function ProjectDetailContent() {
                         </p>
                       )}
                     </div>
-                    <div className="flex items-center gap-2 self-start sm:self-auto">
-                      <Badge variant={
-                        clip.status === "completed" ? "default" :
-                        clip.status === "failed" ? "destructive" :
-                        "secondary"
-                      }>
+                    <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto shrink-0">
+                      <span
+                        className={`inline-flex items-center gap-1.5 text-xs font-medium capitalize ${
+                          clip.status === "completed"
+                            ? "text-success"
+                            : clip.status === "failed"
+                              ? "text-destructive"
+                              : "text-primary"
+                        }`}
+                      >
+                        {clip.status === "completed" && (
+                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                        {clip.status === "failed" && (
+                          <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
                         {clip.status}
-                      </Badge>
+                      </span>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          router.push(
+                            `/projects/${projectId}/editor?clipId=${encodeURIComponent(clip.id)}&platform=${selectedPlatform?.id || "youtube-shorts"}`,
+                          )
+                        }
+                      >
+                        Edit
+                      </Button>
                       {clip.status === "completed" && (
                         <Button
                           variant="outline"
@@ -374,14 +441,8 @@ function ProjectDetailContent() {
                           onClick={() => handleDownloadClip(clip.id)}
                           aria-label={`Download clip ${clip.id.slice(0, 8)}`}
                         >
-                          <Download className="h-3 w-3" />
+                          <Download className="h-3.5 w-3.5" aria-hidden="true" />
                         </Button>
-                      )}
-                      {clip.status === "failed" && (
-                        <XCircle className="h-4 w-4 text-destructive" aria-hidden="true" />
-                      )}
-                      {clip.status === "completed" && (
-                        <CheckCircle2 className="h-4 w-4 text-green-500" aria-hidden="true" />
                       )}
                     </div>
                   </div>
@@ -391,7 +452,9 @@ function ProjectDetailContent() {
           </Card>
         )}
 
-        <ExportPackagesCard projectId={projectId} hasCompletedClips={hasCompletedClips} />
+        <div id="section-exports" className="scroll-mt-24">
+          <ExportPackagesCard projectId={projectId} hasCompletedClips={hasCompletedClips} />
+        </div>
 
         <ProjectUsageCard projectId={projectId} />
       </div>

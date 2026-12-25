@@ -10,7 +10,8 @@ interface UrlSourceInputProps {
   disabled?: boolean;
 }
 
-const YOUTUBE_URL_PATTERN = /(?:youtube\.com\/watch\?.*?v=|youtu\.be\/|youtube\.com\/embed\/)[a-zA-Z0-9_-]{11}/;
+const YOUTUBE_URL_PATTERN =
+  /(?:youtube\.com\/watch\?.*?v=|youtu\.be\/|youtube\.com\/embed\/)[a-zA-Z0-9_-]{11}/;
 
 export function UrlSourceInput({ onAddUrl, disabled }: UrlSourceInputProps) {
   const [url, setUrl] = useState("");
@@ -22,7 +23,7 @@ export function UrlSourceInput({ onAddUrl, disabled }: UrlSourceInputProps) {
     setError(null);
 
     if (!YOUTUBE_URL_PATTERN.test(url)) {
-      setError("Invalid YouTube URL");
+      setError("Enter a valid YouTube watch, youtu.be, or embed URL.");
       return;
     }
 
@@ -38,23 +39,44 @@ export function UrlSourceInput({ onAddUrl, disabled }: UrlSourceInputProps) {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-2">
-      <div className="flex gap-2">
+    <form onSubmit={handleSubmit} className="space-y-2">
+      <div className="flex flex-col gap-2 sm:flex-row">
         <div className="relative flex-1">
-          <Link className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Link
+            className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
           <Input
-            placeholder="Paste YouTube URL..."
+            placeholder="https://youtube.com/watch?v=..."
             value={url}
-            onChange={(e) => setUrl(e.target.value)}
+            onChange={(e) => {
+              setUrl(e.target.value);
+              if (error) setError(null);
+            }}
             disabled={loading || disabled}
-            className="pl-9"
+            aria-label="YouTube video URL"
+            aria-invalid={Boolean(error)}
+            className="pl-8 font-mono text-xs sm:text-sm"
           />
         </div>
-        <Button type="submit" disabled={loading || !url.trim() || disabled}>
-          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Add Source"}
+        <Button
+          type="submit"
+          size="sm"
+          className="h-9 shrink-0"
+          disabled={loading || !url.trim() || disabled}
+        >
+          {loading ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+          ) : (
+            "Add Source"
+          )}
         </Button>
       </div>
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && (
+        <p className="text-xs text-destructive" role="alert">
+          {error}
+        </p>
+      )}
     </form>
   );
 }

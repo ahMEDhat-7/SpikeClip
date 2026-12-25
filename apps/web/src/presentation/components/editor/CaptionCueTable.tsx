@@ -10,7 +10,6 @@
  */
 import { useState } from "react";
 import type { CaptionCue } from "@spikeclip/shared";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -66,12 +65,12 @@ export function CaptionCueTable({
 
   return (
     <div className="space-y-4" data-testid="caption-cue-table">
-      <div className="max-h-80 overflow-y-auto rounded-md border border-hairline">
-        <table className="w-full text-sm">
+      <div className="max-h-80 overflow-x-auto overflow-y-auto rounded-md border border-hairline">
+        <table className="w-full min-w-[520px] text-sm">
           <caption className="sr-only">Caption cues for this clip</caption>
-          <thead className="sticky top-0 bg-muted/40 text-left">
+          <thead className="sticky top-0 bg-surface text-left text-xs text-muted-foreground border-b border-hairline">
             <tr>
-              <th scope="col" className="px-2 py-2 font-medium">
+              <th scope="col" className="px-2.5 py-2 font-medium">
                 Text
               </th>
               <th scope="col" className="w-24 px-2 py-2 font-medium">
@@ -80,7 +79,7 @@ export function CaptionCueTable({
               <th scope="col" className="w-24 px-2 py-2 font-medium">
                 End (s)
               </th>
-              <th scope="col" className="w-20 px-2 py-2 font-medium">
+              <th scope="col" className="w-16 px-2 py-2 font-medium">
                 Dir
               </th>
               <th scope="col" className="w-20 px-2 py-2 text-right font-medium">
@@ -92,10 +91,10 @@ export function CaptionCueTable({
             {cues.map((cue, index) => (
               <tr
                 key={cue.id}
-                className={cue.id === activeCueId ? "bg-primary/10" : "border-t border-hairline"}
+                className={cue.id === activeCueId ? "bg-primary/8 border-t border-hairline" : "border-t border-hairline hover:bg-surface/60 transition-colors"}
                 data-testid={`cue-row-${cue.id}`}
               >
-                <td className="px-2 py-1.5">
+                <td className="px-2.5 py-1.5">
                   <label className="sr-only" htmlFor={`cue-text-${cue.id}`}>
                     Caption text {index + 1}
                   </label>
@@ -109,7 +108,7 @@ export function CaptionCueTable({
                     }
                     onBlur={() => commitDraft(cue)}
                     disabled={disabled}
-                    className="h-8"
+                    className="h-9"
                   />
                 </td>
                 <td className="px-2 py-1.5">
@@ -127,7 +126,7 @@ export function CaptionCueTable({
                       if (Number.isFinite(startMs)) onTimingChange(cue.id, startMs, cue.endMs);
                     }}
                     disabled={disabled}
-                    className="h-8"
+                    className="h-9 font-mono tabular-nums"
                   />
                 </td>
                 <td className="px-2 py-1.5">
@@ -145,13 +144,17 @@ export function CaptionCueTable({
                       if (Number.isFinite(endMs)) onTimingChange(cue.id, cue.startMs, endMs);
                     }}
                     disabled={disabled}
-                    className="h-8"
+                    className="h-9 font-mono tabular-nums"
                   />
                 </td>
                 <td className="px-2 py-1.5">
-                  <Badge variant={cue.direction === "rtl" ? "default" : "secondary"}>
+                  <span
+                    className={`font-mono text-xs font-medium ${
+                      cue.direction === "rtl" ? "text-primary" : "text-muted-foreground"
+                    }`}
+                  >
                     {cue.direction === "rtl" ? "RTL" : "LTR"}
-                  </Badge>
+                  </span>
                 </td>
                 <td className="px-2 py-1.5 text-right">
                   <Button
@@ -160,6 +163,7 @@ export function CaptionCueTable({
                     size="sm"
                     onClick={() => onDelete(cue.id)}
                     disabled={disabled}
+                    className="text-muted-foreground hover:text-destructive"
                     aria-label={`Delete caption ${index + 1}`}
                   >
                     Delete

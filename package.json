@@ -2,26 +2,26 @@
   "name": "spikeclip",
   "private": true,
   "scripts": {
-    "dev": "turbo dev",
-    "build": "turbo build",
-    "start": "turbo start",
-    "lint": "turbo lint",
-    "test": "turbo test",
-    "dev:api": "pnpm --filter @spikeclip/api dev",
-    "dev:web": "pnpm --filter @spikeclip/web dev",
-    "build:api": "pnpm --filter @spikeclip/api build",
-    "build:web": "pnpm --filter @spikeclip/web build",
-    "build:shared": "pnpm --filter @spikeclip/shared build",
-    "start:api": "pnpm --filter @spikeclip/api start",
-    "start:web": "pnpm --filter @spikeclip/web start",
-    "test:api": "pnpm --filter @spikeclip/api test",
-    "test:web": "pnpm --filter @spikeclip/web test",
-    "test:shared": "pnpm --filter @spikeclip/shared test",
-    "test:e2e": "pnpm --filter @spikeclip/api test:e2e",
+    "dev": "npm run build --workspace=packages/shared && npm run dev --workspace=apps/web",
+    "build": "npm run build --workspace=packages/shared && npm run build --workspace=apps/web",
+    "start": "npm run start --workspace=apps/web",
+    "lint": "npm run lint --workspace=packages/shared && npm run lint --workspace=apps/web",
+    "test": "npm run test --workspaces --if-present",
+    "dev:api": "npm run dev --workspace=apps/api",
+    "dev:web": "npm run dev --workspace=apps/web",
+    "build:api": "npm run build --workspace=apps/api",
+    "build:web": "npm run build --workspace=apps/web",
+    "build:shared": "npm run build --workspace=packages/shared",
+    "start:api": "npm run start --workspace=apps/api",
+    "start:web": "npm run start --workspace=apps/web",
+    "test:api": "npm run test --workspace=apps/api",
+    "test:web": "npm run test --workspace=apps/web",
+    "test:shared": "npm run test --workspace=packages/shared",
+    "test:e2e": "npm run test:e2e --workspace=apps/api",
     "test:ui": "playwright test",
-    "prisma:migrate": "pnpm --filter @spikeclip/api prisma:migrate",
-    "prisma:seed": "pnpm --filter @spikeclip/api prisma:seed",
-    "prisma:studio": "pnpm --filter @spikeclip/api prisma:studio",
+    "prisma:migrate": "npm run prisma:migrate --workspace=apps/api",
+    "prisma:seed": "npm run prisma:seed --workspace=apps/api",
+    "prisma:studio": "npm run prisma:studio --workspace=apps/api",
     "repo-map": "tsx scripts/repo-map.ts"
   },
   "devDependencies": {
@@ -30,38 +30,32 @@
     "tsx": "^4.23.16",
     "turbo": "^2.10.4"
   },
-  "packageManager": "pnpm@9.0.0",
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
     "fast-xml-parser": "5.10.1"
   },
-  "pnpm": {
-    "overrides": {
-      "next": "16.4.1",
-      "@sentry/nextjs": "10.75.2",
-      "proxy-addr": "2.0.8",
-      "handlebars": "4.7.10",
-      "cross-spawn": "7.1.1",
-      "brace-expansion@^1": "1.1.20",
-      "brace-expansion@^2": "2.1.6",
-      "js-yaml@^3": "3.15.2",
-      "js-yaml@^4": "4.3.2",
-      "fast-xml-parser": "5.10.1",
-      "deepmerge-ts": "8.0.0",
-      "multer": "2.5.0",
-      "source-map-js": "1.2.2",
-      "sharp": "0.35.5",
-      "zod": "4.6.6",
-      "body-parser": "2.4.0",
-      "decode-uri-component": "0.5.1",
-      "effect": "3.22.1",
-      "ws": "8.23.0",
-      "parse5": "8.1.1"
-    },
-    "patchedDependencies": {
-      "decode-uri-component@0.5.1": "patches/decode-uri-component@0.5.1.patch"
-    }
-  }
+  "overrides": {
+    "next": "16.4.1",
+    "@sentry/nextjs": "10.75.2",
+    "proxy-addr": "2.0.8",
+    "handlebars": "4.7.10",
+    "cross-spawn": "7.1.1",
+    "fast-xml-parser": "5.10.1",
+    "deepmerge-ts": "8.0.0",
+    "multer": "2.5.0",
+    "source-map-js": "1.2.2",
+    "sharp": "0.35.5",
+    "zod": "4.6.6",
+    "body-parser": "2.4.0",
+    "decode-uri-component": "0.5.1",
+    "effect": "3.22.1",
+    "ws": "8.23.0",
+    "parse5": "8.1.1"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ]
 }

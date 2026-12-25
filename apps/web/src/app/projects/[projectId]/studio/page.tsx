@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
-import { Loader2, ArrowLeft } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StudioLayout } from "@/presentation/components/studio/StudioLayout";
 import { useProjectDetails } from "@/application/hooks/use-projects";
@@ -88,9 +88,9 @@ function StudioContent() {
 
   if (loading) {
     return (
-      <div className="flex h-screen items-center justify-center">
+      <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center px-4">
         <div className="flex flex-col items-center gap-3">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
           <p className="text-sm text-muted-foreground">Loading project...</p>
         </div>
       </div>
@@ -99,9 +99,9 @@ function StudioContent() {
 
   if (error || !data) {
     return (
-      <div className="flex h-screen flex-col items-center justify-center gap-4 px-4 text-center">
+      <div className="flex min-h-[calc(100vh-4rem)] flex-col items-center justify-center gap-4 px-4 text-center">
         <p className="max-w-lg break-words text-sm text-muted-foreground">{error ?? "Project not found"}</p>
-        <Button variant="outline" onClick={() => router.push("/projects")}>
+        <Button variant="outline" size="sm" onClick={() => router.push("/projects")}>
           Back to Projects
         </Button>
       </div>
@@ -110,9 +110,9 @@ function StudioContent() {
 
   if (preparing) {
     return (
-      <div className="flex h-screen items-center justify-center px-4">
+      <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center px-4">
         <div className="flex flex-col items-center gap-3 text-center">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
           <p className="text-sm text-muted-foreground">Preparing source video...</p>
           <p className="max-w-sm text-xs text-muted-foreground">This can take a moment while the source segment is prepared.</p>
         </div>
@@ -122,12 +122,29 @@ function StudioContent() {
 
   if (prepareError || !scene || !sourceUrl) {
     return (
-      <div className="flex h-screen flex-col items-center justify-center gap-4 px-4 text-center">
-        <p className="max-w-lg break-words text-sm text-muted-foreground">{prepareError ?? "Could not prepare source video"}</p>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={() => router.push(`/projects/${projectId}`)}>
+      <div className="flex min-h-[calc(100vh-4rem)] flex-col items-center justify-center gap-4 px-4 text-center">
+        <div className="max-w-md space-y-1.5">
+          <p className="text-sm font-medium text-foreground">Unable to open studio</p>
+          <p className="break-words text-xs text-muted-foreground leading-relaxed">
+            {prepareError ?? "Could not prepare source video."}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => router.push(`/projects/${projectId}`)}>
             Back to Project
           </Button>
+          {sceneId && (
+            <Button
+              size="sm"
+              onClick={() =>
+                router.push(
+                  `/projects/${projectId}/editor?sceneId=${encodeURIComponent(sceneId)}&platform=${encodeURIComponent(platform)}`,
+                )
+              }
+            >
+              Open Clip Editor
+            </Button>
+          )}
         </div>
       </div>
     );

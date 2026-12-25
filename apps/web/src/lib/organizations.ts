@@ -7,7 +7,9 @@
  * back so the UI can render and react.
  */
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api";
+import { getApiBase } from "./api-base";
+
+const API_BASE = getApiBase();
 
 export type OrganizationRole = "owner" | "admin" | "editor" | "viewer";
 export type InvitableRole = "admin" | "editor" | "viewer";

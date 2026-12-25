@@ -50,8 +50,8 @@ export function ProjectSettingsCard({
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between space-y-0">
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <Settings className="h-4 w-4" aria-hidden="true" />
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Settings className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           Production settings
         </CardTitle>
         {!editing && !disabled && (
@@ -89,30 +89,36 @@ export function ProjectSettingsCard({
             </div>
           </>
         ) : (
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3 border-t border-hairline pt-4">
             <div>
               <dt className="text-xs text-muted-foreground">Mode</dt>
-              <dd className="capitalize">{values.mode}</dd>
+              <dd className="capitalize font-medium mt-0.5">{values.mode}</dd>
             </div>
             <div>
               <dt className="text-xs text-muted-foreground">Language</dt>
-              <dd className="uppercase">{values.language === "auto" ? "Auto-detect" : values.language}</dd>
+              <dd className="font-medium mt-0.5">
+                {values.language === "auto" ? "Auto-detect" : values.language === "ar" ? "Arabic" : "English"}
+              </dd>
             </div>
             <div>
               <dt className="text-xs text-muted-foreground">Clips</dt>
-              <dd>{values.clipCount}</dd>
+              <dd className="font-mono font-medium tabular-nums mt-0.5">{values.clipCount}</dd>
             </div>
             <div>
               <dt className="text-xs text-muted-foreground">Duration</dt>
-              <dd>{values.durationProfile === "flexible" ? "Flexible (15–60s)" : `${values.durationProfile}s`}</dd>
+              <dd className="font-mono font-medium tabular-nums mt-0.5">
+                {values.durationProfile === "flexible" ? "15–60s" : `${values.durationProfile}s`}
+              </dd>
             </div>
             <div>
               <dt className="text-xs text-muted-foreground">Objective</dt>
-              <dd className="capitalize">{values.objective}</dd>
+              <dd className="capitalize font-medium mt-0.5">{values.objective}</dd>
             </div>
             <div>
               <dt className="text-xs text-muted-foreground">Output</dt>
-              <dd>{values.outputProfile === "vertical-916" ? "Vertical 9:16" : "Source"}</dd>
+              <dd className="font-medium mt-0.5">
+                {values.outputProfile === "vertical-916" ? "Vertical 9:16" : "Source"}
+              </dd>
             </div>
           </dl>
         )}

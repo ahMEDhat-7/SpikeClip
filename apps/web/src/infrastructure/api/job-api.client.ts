@@ -9,8 +9,9 @@ import {
   TranslateContext,
 } from "../../domain/ports/job-api.port";
 import type { StudioAction } from "@spikeclip/shared";
+import { getApiBase } from "../../lib/api-base";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api";
+const API_BASE = getApiBase();
 
 interface ApiResponseError {
   message: string;

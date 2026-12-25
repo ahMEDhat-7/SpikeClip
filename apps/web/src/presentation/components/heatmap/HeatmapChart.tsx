@@ -162,76 +162,70 @@ export function HeatmapChart({
         >
           <defs>
             <linearGradient id="intensityGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#E63946" stopOpacity={0.9} />
-              <stop offset="40%" stopColor="#E63946" stopOpacity={0.5} />
-              <stop offset="100%" stopColor="#E63946" stopOpacity={0.02} />
-            </linearGradient>
-            <linearGradient id="intensityGlow" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#E63946" stopOpacity={0.3} />
-              <stop offset="100%" stopColor="#E63946" stopOpacity={0} />
+              <stop offset="0%" stopColor="var(--color-primary)" stopOpacity={0.38} />
+              <stop offset="65%" stopColor="var(--color-primary)" stopOpacity={0.08} />
+              <stop offset="100%" stopColor="var(--color-primary)" stopOpacity={0.01} />
             </linearGradient>
             <linearGradient id="sceneGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#FF6B35" stopOpacity={0.5} />
-              <stop offset="50%" stopColor="#FF6B35" stopOpacity={0.15} />
-              <stop offset="100%" stopColor="#FF6B35" stopOpacity={0.02} />
+              <stop offset="0%" stopColor="var(--color-warning)" stopOpacity={0.28} />
+              <stop offset="100%" stopColor="var(--color-warning)" stopOpacity={0.04} />
             </linearGradient>
             <linearGradient id="dragGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#22c55e" stopOpacity={0.6} />
-              <stop offset="50%" stopColor="#22c55e" stopOpacity={0.2} />
-              <stop offset="100%" stopColor="#22c55e" stopOpacity={0.02} />
+              <stop offset="0%" stopColor="var(--color-success)" stopOpacity={0.32} />
+              <stop offset="100%" stopColor="var(--color-success)" stopOpacity={0.04} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" strokeOpacity={0.15} />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--color-hairline)" vertical={false} />
           <XAxis
             dataKey="label"
             stroke="var(--color-muted-foreground)"
-            fontSize={12}
+            tickLine={false}
+            axisLine={{ stroke: "var(--color-hairline)" }}
+            fontSize={11}
             fontFamily="var(--font-mono)"
-            interval={Math.floor(data.length / 12)}
-            minTickGap={25}
+            interval={Math.max(1, Math.floor(data.length / 10))}
+            minTickGap={28}
           />
           <YAxis
             domain={[0, 1]}
+            tickLine={false}
+            axisLine={false}
             stroke="var(--color-muted-foreground)"
-            fontSize={12}
+            fontSize={11}
             fontFamily="var(--font-mono)"
+            width={32}
           />
           <Tooltip
             contentStyle={{
-              backgroundColor: "color-mix(in srgb, var(--color-card) 85%, transparent)",
-              backdropFilter: "blur(12px)",
+              backgroundColor: "var(--color-card)",
               border: "1px solid var(--color-hairline-strong)",
-              borderRadius: "10px",
+              borderRadius: "8px",
               fontFamily: "var(--font-mono)",
               fontSize: "12px",
-              boxShadow: "0 8px 32px rgba(0,0,0,0.12), 0 2px 8px rgba(0,0,0,0.08)",
-              padding: "8px 12px",
+              fontVariantNumeric: "tabular-nums",
+              boxShadow: "0 4px 16px rgba(0,0,0,0.14)",
+              padding: "6px 10px",
+              color: "var(--color-foreground)",
             }}
+            itemStyle={{ color: "var(--color-foreground)" }}
+            labelStyle={{ color: "var(--color-muted-foreground)", marginBottom: "2px" }}
             formatter={(value: number) => [
               `${(value * 100).toFixed(0)}%`,
               "Intensity",
             ]}
-            labelFormatter={(label) => `Time: ${label}`}
+            labelFormatter={(label) => `Time ${label}`}
           />
           <Area
             type="monotone"
             dataKey="intensity"
-            stroke="none"
-            fill="url(#intensityGlow)"
-            strokeWidth={0}
-          />
-          <Area
-            type="monotone"
-            dataKey="intensity"
-            stroke="#E63946"
+            stroke="var(--color-primary)"
             fill="url(#intensityGradient)"
-            strokeWidth={2}
+            strokeWidth={1.75}
             activeDot={{
-              r: 5,
-              fill: "#E63946",
-              stroke: "#fff",
+              r: 4,
+              fill: "var(--color-primary)",
+              stroke: "var(--color-background)",
               strokeWidth: 2,
-              style: { filter: "drop-shadow(0 0 6px rgba(230,57,70,0.5))" },
             }}
           />
           {scenes.map((scene, i) => (
@@ -240,20 +234,20 @@ export function HeatmapChart({
               x1={formatTime(scene.start_time)}
               x2={formatTime(scene.end_time)}
               fill="url(#sceneGradient)"
-              stroke="#FF6B35"
-              strokeOpacity={0.6}
+              stroke="var(--color-warning)"
+              strokeOpacity={0.65}
               strokeWidth={1}
               strokeDasharray="4 2"
               onClick={() => onSceneClick?.(scene)}
               style={{
                 cursor: onSceneClick ? "pointer" : "default",
-                transition: "stroke-opacity 200ms ease, fill-opacity 200ms ease",
+                transition: "stroke-opacity 150ms ease",
               }}
               onMouseEnter={(e: React.MouseEvent<SVGRectElement>) => {
                 e.currentTarget.style.strokeOpacity = "1";
               }}
               onMouseLeave={(e: React.MouseEvent<SVGRectElement>) => {
-                e.currentTarget.style.strokeOpacity = "0.6";
+                e.currentTarget.style.strokeOpacity = "0.65";
               }}
             />
           ))}
@@ -262,22 +256,22 @@ export function HeatmapChart({
               x1={formatTime(Math.min(activeDragStart, activeDragEnd))}
               x2={formatTime(Math.max(activeDragStart, activeDragEnd))}
               fill="url(#dragGradient)"
-              stroke="#22c55e"
-              strokeOpacity={0.8}
-              strokeWidth={2}
+              stroke="var(--color-success)"
+              strokeOpacity={0.85}
+              strokeWidth={1.5}
               strokeDasharray="6 3"
             />
           )}
           {addStartMarker !== null && (
             <ReferenceLine
               x={formatTime(addStartMarker)}
-              stroke="#22c55e"
+              stroke="var(--color-success)"
               strokeDasharray="6 3"
-              strokeWidth={2}
+              strokeWidth={1.5}
               label={{
                 value: "Start",
                 position: "top",
-                fill: "#22c55e",
+                fill: "var(--color-success)",
                 fontSize: 11,
                 fontFamily: "var(--font-mono)",
               }}

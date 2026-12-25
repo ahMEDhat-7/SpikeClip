@@ -6,7 +6,6 @@ import { EditableScene, useSceneEditor } from "@/application/hooks/use-scene-edi
 import { HeatmapChart } from "@/presentation/components/heatmap/HeatmapChart";
 import { EditableSceneCard } from "./EditableSceneCard";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Plus, RotateCcw, Scissors, Loader2 } from "lucide-react";
 import { formatTime } from "@/lib/format";
 
@@ -46,12 +45,13 @@ export function SceneEditor({
   } = useSceneEditor(suggestedScenes, scenesLimit, onScenesChange);
 
   const [hoverTime, setHoverTime] = useState<number | null>(null);
-  const [dragPreview, setDragPreview] = useState<{ start: number; end: number } | null>(null);
+  const [pickingStart, setPickingStart] = useState(false);
 
   const handleChartClick = useCallback(
     (time: number) => {
       if (!canAddMore && addMode === "idle") return;
       if (addMode === "idle") {
+        setPickingStart(false);
         startAddScene(time);
       } else {
         finishAddScene(time);
@@ -98,16 +98,23 @@ export function SceneEditor({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <h3 className="text-lg font-semibold">Scene Editor</h3>
-          <Badge variant="secondary" className="font-mono">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-baseline gap-2.5">
+          <h3 className="text-base font-semibold tracking-tight">Replay Intensity & Scenes</h3>
+          <span className="font-mono text-xs tabular-nums text-muted-foreground">
             {scenes.length}/{scenesLimit}
-          </Badge>
+          </span>
         </div>
-        <div className="flex gap-2">
-          {addMode === "waiting_for_end" ? (
-            <Button variant="outline" size="sm" onClick={cancelAddScene}>
+        <div className="flex flex-wrap items-center gap-2">
+          {addMode === "waiting_for_end" || pickingStart ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setPickingStart(false);
+                cancelAddScene();
+              }}
+            >
               Cancel
             </Button>
           ) : (
@@ -116,33 +123,49 @@ export function SceneEditor({
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                  if (hoverTime !== null) startAddScene(hoverTime);
+                  if (hoverTime !== null) {
+                    startAddScene(hoverTime);
+                  } else {
+                    setPickingStart(true);
+                  }
                 }}
                 disabled={!canAddMore}
               >
-                <Plus className="h-4 w-4 mr-1" />
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 Add Scene
               </Button>
-              <div className="text-[10px] text-muted-foreground self-center hidden sm:block">
-                or drag on chart
-              </div>
+              <span className="hidden text-[11px] text-muted-foreground sm:inline">
+                or click & drag chart
+              </span>
             </>
           )}
-          <Button variant="outline" size="sm" onClick={resetToSuggestions}>
-            <RotateCcw className="h-4 w-4 mr-1" />
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setPickingStart(false);
+              resetToSuggestions();
+            }}
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             Reset
           </Button>
         </div>
       </div>
 
-      {addMode === "waiting_for_end" && (
-        <div className="p-3 text-sm text-green-600 bg-green-50 border border-green-200 rounded-lg dark:text-green-400 dark:bg-green-950 dark:border-green-800 font-mono">
-          Click on the chart to set the end time (start: {formatTime(addStart ?? 0)})
+      {pickingStart && addMode === "idle" && (
+        <div className="rounded-md border border-hairline bg-surface-2 px-3 py-2 text-xs text-muted-foreground">
+          Click anywhere on the heatmap chart to set the start timestamp.
         </div>
       )}
 
-      <div className="w-full h-[200px] sm:h-[280px] relative rounded-xl border border-hairline bg-gradient-to-b from-card/80 to-card p-3 sm:p-4 shadow-sm hover:shadow-md transition-shadow duration-300 animate-in fade-in zoom-in-95 duration-500">
-        <div className="absolute inset-x-4 top-0 h-[2px] rounded-full bg-gradient-to-r from-[#E63946] via-[#FF6B35] to-[#E63946] opacity-60" />
+      {addMode === "waiting_for_end" && (
+        <div className="rounded-md border border-success/40 bg-success/10 px-3 py-2 text-xs font-mono tabular-nums text-success">
+          Click the chart to set the end time (start: {formatTime(addStart ?? 0)})
+        </div>
+      )}
+
+      <div className="w-full h-[220px] sm:h-[280px] rounded-[10px] border border-hairline bg-card p-3 sm:p-4">
         <HeatmapChart
           heatmap={heatmap}
           scenes={scenes.map((s) => ({
@@ -161,42 +184,43 @@ export function SceneEditor({
           onChartClick={handleChartClick}
           onChartMouseMove={handleChartMouseMove}
           onDragCreate={handleDragCreate}
-          dragPreview={dragPreview}
         />
       </div>
 
-      <div className="space-y-2">
-        {scenes.map((scene, i) => (
-          <div key={`${scene.start_time}-${scene.end_time}-${scene.isCustom}`} onClick={() => onSceneSelect?.(i)}>
-            <EditableSceneCard
-              scene={scene}
-              index={i}
-              onUpdate={updateSceneTime}
-              onRemove={removeScene}
-            />
-          </div>
-        ))}
-      </div>
+      {scenes.length > 0 && (
+        <div className="divide-y divide-hairline rounded-[10px] border border-hairline bg-card overflow-hidden">
+          {scenes.map((scene, i) => (
+            <div
+              key={`${scene.start_time}-${scene.end_time}-${i}`}
+              onClick={() => onSceneSelect?.(i)}
+            >
+              <EditableSceneCard
+                scene={scene}
+                index={i}
+                onUpdate={updateSceneTime}
+                onRemove={removeScene}
+              />
+            </div>
+          ))}
+        </div>
+      )}
 
       {showExport && scenes.length > 0 && (
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between pt-4 border-t gap-3">
-          <div className="flex items-center gap-2">
-            <Badge variant="secondary" className="font-mono">
-              {scenes.length} clips
-            </Badge>
-            <span className="text-sm font-mono text-muted-foreground">
-              {totalDuration.toFixed(1)}s total
-            </span>
+        <div className="flex flex-col items-start justify-between gap-3 border-t border-hairline pt-4 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-2 font-mono text-xs tabular-nums text-muted-foreground">
+            <span className="text-foreground font-medium">{scenes.length} clips</span>
+            <span aria-hidden="true">·</span>
+            <span>{totalDuration.toFixed(1)}s total</span>
           </div>
-          <Button onClick={handleExport} disabled={isExporting || scenes.length === 0}>
+          <Button size="sm" onClick={handleExport} disabled={isExporting || scenes.length === 0}>
             {isExporting ? (
               <>
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                 Exporting...
               </>
             ) : (
               <>
-                <Scissors className="h-4 w-4 mr-2" />
+                <Scissors className="h-3.5 w-3.5" aria-hidden="true" />
                 Export {scenes.length} Clips
               </>
             )}

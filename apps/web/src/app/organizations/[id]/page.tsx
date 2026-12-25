@@ -12,7 +12,6 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/application/hooks/use-auth";
 import {
   Loader2,
@@ -267,30 +266,28 @@ export default function OrganizationDetailPage() {
   const canDelete = hasCapability(myRole, "deleteOrganization");
 
   return (
-    <div className="container mx-auto p-4 sm:p-6">
-      <div className="max-w-3xl mx-auto space-y-6">
-        <div className="flex items-start justify-between gap-3">
-          <div>
+    <div className="container mx-auto px-4 sm:px-6 py-10 sm:py-14">
+      <div className="max-w-3xl mx-auto space-y-8">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-hairline pb-6">
+          <div className="space-y-1.5 min-w-0">
             <Link
               href="/organizations"
-              className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1"
+              className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 transition-colors"
             >
-              <ArrowLeft className="h-3 w-3" aria-hidden="true" />
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               Organizations
             </Link>
-            <h1 className="text-2xl sm:text-3xl font-normal tracking-tight flex items-center gap-3">
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight truncate">
               {detail.name}
-              <Badge variant="secondary" className="capitalize text-xs">
-                {myRole}
-              </Badge>
             </h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              {detail.members.length} member{detail.members.length === 1 ? "" : "s"}
+            <p className="text-xs text-muted-foreground tabular-nums">
+              {detail.members.length} member{detail.members.length === 1 ? "" : "s"} ·{" "}
+              <span className="capitalize">{myRole}</span>
             </p>
           </div>
           {canDelete && (
-            <Button variant="destructive" size="sm" onClick={handleDelete}>
-              <Trash2 className="h-4 w-4 mr-2" aria-hidden="true" />
+            <Button variant="destructive" size="sm" onClick={handleDelete} className="self-start sm:self-auto">
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
               Delete
             </Button>
           )}
@@ -384,7 +381,7 @@ export default function OrganizationDetailPage() {
                             const next = e.target.value;
                             if (isOrganizationRole(next)) handleRoleChange(member.userId, next);
                           }}
-                          className="h-9 rounded-xl border border-hairline bg-background px-2 text-sm"
+                          className="h-9 rounded-lg border border-input bg-card px-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring/40"
                         >
                           {ORGANIZATION_ROLES.map((role) => (
                             <option key={role} value={role} className="capitalize">
@@ -393,9 +390,9 @@ export default function OrganizationDetailPage() {
                           ))}
                         </select>
                       ) : (
-                        <Badge variant="outline" className="capitalize">
+                        <span className="text-xs font-medium text-muted-foreground capitalize px-1.5">
                           {member.role}
-                        </Badge>
+                        </span>
                       )}
                       {removable && (
                         <Button
@@ -452,7 +449,7 @@ export default function OrganizationDetailPage() {
                       setInviteRole(value);
                     }
                   }}
-                  className="h-9 rounded-xl border border-hairline bg-background px-2 text-sm"
+                  className="h-10 rounded-lg border border-input bg-card px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring/40"
                 >
                   {INVITABLE_ROLES.map((role) => (
                     <option key={role} value={role} className="capitalize">
@@ -473,7 +470,7 @@ export default function OrganizationDetailPage() {
               </form>
 
               {freshInviteUrl && (
-                <div className="rounded-xl border border-hairline bg-muted/50 p-3 space-y-2">
+                <div className="rounded-lg border border-hairline bg-muted/40 p-3.5 space-y-2">
                   <p className="text-xs font-medium text-muted-foreground">
                     Share this link with the invitee — it is shown only now:
                   </p>
@@ -492,23 +489,23 @@ export default function OrganizationDetailPage() {
               )}
 
               {detail.invitations && detail.invitations.length > 0 && (
-                <div className="space-y-2">
-                  <p className="text-sm font-medium">Pending invitations</p>
-                  <ul className="space-y-2">
+                <div className="space-y-1.5 pt-2">
+                  <p className="text-xs font-medium text-muted-foreground">Pending invitations</p>
+                  <ul className="divide-y divide-hairline border-t border-hairline">
                     {detail.invitations.map((invitation: OrganizationInvitationView) => (
                       <li
                         key={invitation.id}
-                        className="flex items-center justify-between gap-3 rounded-xl border border-hairline p-3"
+                        className="flex flex-wrap items-center justify-between gap-3 py-3"
                       >
-                        <div className="flex items-center gap-2 min-w-0">
+                        <div className="flex items-center gap-2.5 min-w-0">
                           <Mail className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />
                           <span className="text-sm truncate">{invitation.email}</span>
-                          <Badge variant="outline" className="capitalize text-xs">
+                          <span className="text-xs text-muted-foreground capitalize">
                             {invitation.role}
-                          </Badge>
+                          </span>
                         </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-[11px] text-muted-foreground">
+                        <div className="flex items-center gap-3 shrink-0">
+                          <span className="text-xs text-muted-foreground tabular-nums">
                             expires {new Date(invitation.expiresAt).toLocaleDateString()}
                           </span>
                           <Button

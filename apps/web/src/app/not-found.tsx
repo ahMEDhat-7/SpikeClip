@@ -1,25 +1,21 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 
 export default function NotFound() {
   return (
-    <div className="flex min-h-[calc(100vh-3.5rem)] flex-col items-center justify-center p-6">
-      <Card className="max-w-md w-full">
-        <CardContent className="p-8 text-center space-y-4">
-          <div className="text-6xl font-mono font-bold text-primary/20">
-            404
-          </div>
-          <h2 className="text-2xl font-normal">Page not found</h2>
-          <p className="text-sm text-muted-foreground">
-            The page you&apos;re looking for doesn&apos;t exist or has been
-            moved.
+    <div className="flex min-h-[calc(100vh-12rem)] flex-col items-center justify-center px-4 sm:px-6 py-16">
+      <div className="max-w-md w-full rounded-xl border border-hairline bg-card p-8 sm:p-10 text-center space-y-5">
+        <p className="text-sm font-mono tabular-nums text-muted-foreground">404</p>
+        <div className="space-y-2">
+          <h1 className="text-2xl font-semibold tracking-tight">Page not found</h1>
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            The page you&apos;re looking for doesn&apos;t exist or may have moved.
           </p>
-          <Button asChild>
-            <Link href="/">Go Home</Link>
-          </Button>
-        </CardContent>
-      </Card>
+        </div>
+        <Button asChild>
+          <Link href="/">Return Home</Link>
+        </Button>
+      </div>
     </div>
   );
 }
