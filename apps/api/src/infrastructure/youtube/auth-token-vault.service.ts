@@ -9,6 +9,9 @@ const TAG_LENGTH = 16;
 function getEncryptionKey(): Buffer {
   const key = process.env.TOKEN_ENCRYPTION_KEY;
   if (!key) throw new Error("TOKEN_ENCRYPTION_KEY environment variable is required");
+  if (!/^[a-fA-F0-9]{64}$/.test(key)) {
+    throw new Error("TOKEN_ENCRYPTION_KEY must be exactly 32 bytes encoded as 64 hexadecimal characters");
+  }
   return Buffer.from(key, "hex");
 }
 

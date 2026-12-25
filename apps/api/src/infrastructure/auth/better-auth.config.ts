@@ -30,6 +30,70 @@ if (!secret) {
   throw new Error("BETTER_AUTH_SECRET or JWT_SECRET environment variable is required");
 }
 
+function assertProductionConfiguration(): void {
+  if (process.env.NODE_ENV?.toLowerCase() !== "production") return;
+
+  const requireStrongSecret = (name: string, value: string | undefined, minLength = 32): void => {
+    if (
+      !value ||
+      value.length < minLength ||
+      /change[-_ ]?me|dev[-_ ]?secret|spikeclips-dev|password|example/i.test(value)
+    ) {
+      throw new Error(`${name} must be a unique, randomly generated secret of at least ${minLength} characters in production`);
+    }
+  };
+
+  requireStrongSecret("BETTER_AUTH_SECRET/JWT_SECRET", secret);
+  requireStrongSecret("CLIP_SIGNING_SECRET", process.env.CLIP_SIGNING_SECRET);
+  const encryptionKey = process.env.TOKEN_ENCRYPTION_KEY;
+  if (!encryptionKey || !/^[a-fA-F0-9]{64}$/.test(encryptionKey)) {
+    throw new Error("TOKEN_ENCRYPTION_KEY must be a unique 32-byte key encoded as 64 hexadecimal characters");
+  }
+
+  const databaseUrl = process.env.DATABASE_URL;
+  let databasePassword = "";
+  try {
+    databasePassword = databaseUrl ? new URL(databaseUrl).password : "";
+  } catch {
+    // The normal database configuration reports malformed URLs separately.
+  }
+  requireStrongSecret("DATABASE_URL password", databasePassword, 24);
+
+  let redisPassword = process.env.REDIS_PASSWORD;
+  if (process.env.REDIS_URL) {
+    try {
+      redisPassword = new URL(process.env.REDIS_URL).password;
+    } catch {
+      redisPassword = undefined;
+    }
+  }
+  requireStrongSecret("Redis password", redisPassword, 24);
+
+  if ((process.env.STORAGE_DRIVER || "local").toLowerCase() === "minio") {
+    requireStrongSecret("MINIO_SECRET_KEY", process.env.MINIO_SECRET_KEY, 24);
+  }
+
+  const frontendUrl = process.env.FRONTEND_URL;
+  let frontend: URL;
+  try {
+    frontend = new URL(frontendUrl || "");
+  } catch {
+    throw new Error("FRONTEND_URL must be a valid HTTPS origin in production");
+  }
+  if (frontend.protocol !== "https:") {
+    throw new Error("FRONTEND_URL must use HTTPS in production");
+  }
+
+  const origins = (process.env.ALLOWED_ORIGINS || "").split(",").map((origin) => origin.trim()).filter(Boolean);
+  if (origins.length === 0 || origins.some((origin) => {
+    try { return new URL(origin).protocol !== "https:"; } catch { return true; }
+  })) {
+    throw new Error("ALLOWED_ORIGINS must contain only valid HTTPS origins in production");
+  }
+}
+
+assertProductionConfiguration();
+
 // Public origins allowed to receive the session cookie / CORS (FR-001).
 const trustedOrigins = (process.env.ALLOWED_ORIGINS || "http://localhost:3000")
   .split(",")

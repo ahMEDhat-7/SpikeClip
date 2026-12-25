@@ -26,7 +26,7 @@
 | **E2E (Browser)** | Playwright browser suites (traces uploaded on failure) |
 | **Backup & Restore Drill** | `pg_dump` → restore → schema + row-count verification |
 | **Repo Map & Architecture Rules** | `repo-map` + dependency-cruiser (warn-only) |
-| **Security Audit** | `pnpm audit --audit-level=high` (non-blocking) |
+| **Security Audit** | `pnpm audit --audit-level=high` (blocking for high/critical advisories) |
 | **Build All Packages** | `pnpm build` (Next.js + NestJS) |
 
 ### CD Pipeline (5 jobs)
