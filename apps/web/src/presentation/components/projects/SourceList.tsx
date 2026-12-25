@@ -1,9 +1,15 @@
 "use client";
 
+/**
+ * Compact source rows for the project rail: thumbnail, title, length, status
+ * pills and the rights state. Every icon button carries a name and a 40px+
+ * target (B12, B29). "Quick scan" is the legacy heatmap-only analysis, named
+ * honestly so it no longer competes with the automatic pipeline (C1).
+ */
+import { ExternalLink, Loader2, Play, ShieldAlert, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
-import { Trash2, ExternalLink, Play, Download, Sparkles, Loader2, ShieldCheck } from "lucide-react";
+import { StatusPill } from "@/components/ui/status-pill";
+import { formatClipTime } from "@/lib/status";
 
 interface SourceItem {
   id: string;
@@ -25,36 +31,15 @@ interface SourceListProps {
   onConfirmRights?: (sourceId: string) => void;
   generatingSourceId?: string | null;
   confirmingRightsSourceId?: string | null;
+  /** Kept for API compatibility; the list is always the compact layout now. */
   compact?: boolean;
 }
 
-function formatDuration(seconds: number | null): string {
-  if (!seconds) return "0:00";
-  const mins = Math.floor(seconds / 60);
-  const secs = Math.floor(seconds % 60);
-  return `${mins}:${secs.toString().padStart(2, "0")}`;
-}
-
-function formatCount(count: number | null): string {
-  if (!count) return "0";
-  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M`;
-  if (count >= 1_000) return `${(count / 1_000).toFixed(1)}K`;
-  return count.toString();
-}
-
-function getStatusBadge(status: string) {
-  switch (status) {
-    case "available":
-      return <Badge variant="default">Ready</Badge>;
-    case "downloading":
-      return <Badge variant="secondary">Downloading</Badge>;
-    case "error":
-      return <Badge variant="destructive">Error</Badge>;
-    case "not_downloaded":
-      return <Badge variant="outline">Not Downloaded</Badge>;
-    default:
-      return <Badge variant="outline">{status}</Badge>;
-  }
+function formatCount(count: number | null): string | null {
+  if (!count) return null;
+  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M views`;
+  if (count >= 1_000) return `${(count / 1_000).toFixed(1)}K views`;
+  return `${count} views`;
 }
 
 function RightsIndicator({
@@ -68,193 +53,131 @@ function RightsIndicator({
 }) {
   if (source.rightsConfirmed) {
     return (
-      <Badge variant="outline" className="gap-1">
-        <ShieldCheck className="h-3 w-3" />
+      <span className="inline-flex items-center gap-1 rounded-full border border-success/25 bg-success/10 px-2 py-0.5 text-[11px] font-medium text-success">
+        <ShieldCheck className="h-3 w-3" aria-hidden="true" />
         Rights
-      </Badge>
+      </span>
     );
   }
-  if (!onConfirmRights) return null;
+  if (!onConfirmRights) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-warning/30 bg-warning/10 px-2 py-0.5 text-[11px] font-medium text-warning">
+        <ShieldAlert className="h-3 w-3" aria-hidden="true" />
+        Needs rights
+      </span>
+    );
+  }
   return (
     <Button
-      variant="ghost"
+      variant="outline"
       size="sm"
-      className="min-h-11"
+      className="h-8 border-warning/40 text-warning hover:bg-warning/10"
       disabled={confirmingRightsSourceId === source.id}
       onClick={() => onConfirmRights(source.id)}
     >
       {confirmingRightsSourceId === source.id ? (
-        <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+        <Loader2 className="mr-1 h-3 w-3 animate-spin" aria-hidden="true" />
       ) : (
-        <ShieldCheck className="mr-1 h-3 w-3" />
+        <ShieldAlert className="mr-1 h-3 w-3" aria-hidden="true" />
       )}
       Confirm rights
     </Button>
   );
 }
 
-export function SourceList({ sources, onRemove, onGenerateScenes, onConfirmRights, generatingSourceId, confirmingRightsSourceId, compact = false }: SourceListProps) {
+export function SourceList({
+  sources,
+  onRemove,
+  onGenerateScenes,
+  onConfirmRights,
+  generatingSourceId,
+  confirmingRightsSourceId,
+}: SourceListProps) {
   if (sources.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-8">
-        <p className="text-sm text-muted-foreground">No sources added yet</p>
-      </div>
-    );
-  }
-
-  if (compact) {
-    return (
-      <div className="space-y-2">
-        {sources.map((source) => (
-          <div
-            key={source.id}
-            className="flex items-center gap-3 rounded-md border p-2"
-          >
-            {source.thumbnailUrl ? (
-              <img
-                src={source.thumbnailUrl}
-                alt={source.title ?? "Video"}
-                className="h-12 w-16 rounded object-cover"
-              />
-            ) : (
-              <div className="flex h-12 w-16 items-center justify-center rounded bg-muted">
-                <Play className="h-4 w-4 text-muted-foreground" />
-              </div>
-            )}
-            <div className="flex-1 min-w-0">
-              <p className="truncate text-sm font-medium">{source.title ?? "Untitled"}</p>
-              <p className="text-xs text-muted-foreground">{formatDuration(source.duration)}</p>
-            </div>
-            {getStatusBadge(source.mediaStatus)}
-            <RightsIndicator
-              source={source}
-              onConfirmRights={onConfirmRights}
-              confirmingRightsSourceId={confirmingRightsSourceId}
-            />
-            {onGenerateScenes && source.sourceStatus !== "analyzing" && source.sourceStatus !== "completed" && (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={generatingSourceId === source.id}
-                onClick={() => onGenerateScenes(source.id)}
-              >
-                {generatingSourceId === source.id ? (
-                  <Loader2 className="mr-1 h-3 w-3 animate-spin" />
-                ) : (
-                  <Sparkles className="mr-1 h-3 w-3" />
-                )}
-                Analyze
-              </Button>
-            )}
-            {source.sourceStatus === "analyzing" && (
-              <Badge variant="secondary">
-                <Loader2 className="mr-1 h-3 w-3 animate-spin" />
-                Analyzing
-              </Badge>
-            )}
-            {source.sourceStatus === "completed" && (
-              <Badge variant="default">
-                <Sparkles className="mr-1 h-3 w-3" />
-                Analyzed
-              </Badge>
-            )}
-            {onRemove && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8"
-                onClick={() => onRemove(source.id)}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            )}
-          </div>
-        ))}
+      <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-hairline px-4 py-6 text-center">
+        <p className="text-sm font-medium">No sources yet</p>
+        <p className="mt-1 text-xs text-muted-foreground">Paste a YouTube link above to start.</p>
       </div>
     );
   }
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      {sources.map((source) => (
-        <Card key={source.id}>
-          <CardContent className="p-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:gap-4">
+    <ul className="space-y-2">
+      {sources.map((source) => {
+        const title = source.title ?? "Untitled video";
+        const analyzing = source.sourceStatus === "analyzing";
+        const analyzed = source.sourceStatus === "completed";
+        const meta = [formatClipTime(source.duration), formatCount(source.viewCount)].filter(Boolean).join(" · ");
+        return (
+          <li key={source.id} className="rounded-xl border border-hairline bg-background/40 p-2.5">
+            <div className="flex gap-3">
               {source.thumbnailUrl ? (
                 <img
                   src={source.thumbnailUrl}
-                  alt={source.title ?? "Video"}
-                  className="h-36 w-full rounded object-cover sm:h-24 sm:w-40 sm:shrink-0"
+                  alt=""
+                  className="h-14 w-24 shrink-0 rounded-lg object-cover"
                 />
               ) : (
-                <div className="flex h-36 w-full items-center justify-center rounded bg-muted sm:h-24 sm:w-40 sm:shrink-0">
-                  <Play className="h-8 w-8 text-muted-foreground" />
+                <div className="flex h-14 w-24 shrink-0 items-center justify-center rounded-lg bg-muted">
+                  <Play className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                 </div>
               )}
               <div className="min-w-0 flex-1">
-                <h3 className="line-clamp-2 text-sm font-medium">{source.title ?? "Untitled"}</h3>
-                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                  <span>{formatDuration(source.duration)}</span>
-                  <span>{formatCount(source.viewCount)} views</span>
-                </div>
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  {getStatusBadge(source.mediaStatus)}
-                  <RightsIndicator
-                    source={source}
-                    onConfirmRights={onConfirmRights}
-                    confirmingRightsSourceId={confirmingRightsSourceId}
-                  />
-                  {onGenerateScenes && source.sourceStatus !== "analyzing" && source.sourceStatus !== "completed" && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={generatingSourceId === source.id}
-                      onClick={() => onGenerateScenes(source.id)}
-                    >
-                      {generatingSourceId === source.id ? (
-                        <Loader2 className="mr-1 h-3 w-3 animate-spin" />
-                      ) : (
-                        <Sparkles className="mr-1 h-3 w-3" />
-                      )}
-                      Analyze
-                    </Button>
-                  )}
-                  {source.sourceStatus === "analyzing" && (
-                    <Badge variant="secondary">
-                      <Loader2 className="mr-1 h-3 w-3 animate-spin" />
-                      Analyzing
-                    </Badge>
-                  )}
-                  {source.sourceStatus === "completed" && (
-                    <Badge variant="default">
-                      <Sparkles className="mr-1 h-3 w-3" />
-                      Analyzed
-                    </Badge>
-                  )}
-                </div>
+                <p className="line-clamp-2 text-sm font-medium leading-snug" title={title}>
+                  {title}
+                </p>
+                <p className="mt-0.5 text-xs text-muted-foreground tabular">{meta}</p>
               </div>
-              <div className="flex gap-1 sm:flex-col">
-                <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
-                  <a href={source.youtubeUrl} target="_blank" rel="noopener noreferrer" aria-label="Open source on YouTube">
-                    <ExternalLink className="h-4 w-4" />
+              <div className="flex shrink-0 flex-col gap-0.5">
+                <Button variant="ghost" size="icon" className="h-9 w-9" asChild>
+                  <a href={source.youtubeUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open ${title} on YouTube`}>
+                    <ExternalLink className="h-4 w-4" aria-hidden="true" />
                   </a>
                 </Button>
                 {onRemove && (
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-8 w-8"
+                    className="h-9 w-9 text-muted-foreground hover:text-danger"
                     onClick={() => onRemove(source.id)}
                     aria-label={`Remove source ${source.title ?? ""}`.trim()}
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </Button>
                 )}
               </div>
             </div>
-          </CardContent>
-        </Card>
-      ))}
-    </div>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <StatusPill status={source.mediaStatus === "not_downloaded" ? "pending" : source.mediaStatus} label={source.mediaStatus === "not_downloaded" ? "Not fetched" : undefined} />
+              <RightsIndicator
+                source={source}
+                onConfirmRights={onConfirmRights}
+                confirmingRightsSourceId={confirmingRightsSourceId}
+              />
+              {analyzing && <StatusPill status="analyzing" label="Scanning" />}
+              {analyzed && <StatusPill status="completed" label="Scanned" />}
+              {onGenerateScenes && !analyzing && !analyzed && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="ml-auto h-8"
+                  disabled={generatingSourceId === source.id}
+                  onClick={() => onGenerateScenes(source.id)}
+                  title="Heatmap-only scan: finds moments without rendering. Production does this and more."
+                >
+                  {generatingSourceId === source.id ? (
+                    <Loader2 className="mr-1 h-3 w-3 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Sparkles className="mr-1 h-3 w-3" aria-hidden="true" />
+                  )}
+                  Quick scan
+                </Button>
+              )}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

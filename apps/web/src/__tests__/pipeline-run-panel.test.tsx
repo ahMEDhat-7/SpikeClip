@@ -126,9 +126,15 @@ describe("PipelineRunPanel (S-C C5)", () => {
     expect(body.idempotencyKey).toContain("source-1");
   });
 
+  it("preselects the only eligible source", () => {
+    renderPanel();
+    expect(screen.getByRole("combobox")).toHaveValue("source-1");
+  });
+
   it("refuses to start without a selected source", () => {
     const start = jest.fn();
     renderPanel({ start });
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Start pipeline run" }));
     expect(start).not.toHaveBeenCalled();
   });
@@ -140,7 +146,7 @@ describe("PipelineRunPanel (S-C C5)", () => {
     expect(screen.getByTestId("stage-content-understanding")).toHaveAttribute("data-status", "running");
     expect(screen.getByText("attempt 2")).toBeInTheDocument();
     expect(screen.getByText("packaging exploded")).toBeInTheDocument();
-    expect(screen.getByText(/1\/3 stages · Understand content/)).toBeInTheDocument();
+    expect(screen.getByText(/1\/3 stages · Transcribe & understand/)).toBeInTheDocument();
   });
 
   it("offers cancel only for active runs", () => {
