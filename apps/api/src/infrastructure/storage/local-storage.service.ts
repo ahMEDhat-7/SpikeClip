@@ -1,24 +1,63 @@
 import { Injectable, Logger, OnModuleInit, ForbiddenException } from "@nestjs/common";
-import { writeFile, readFile, mkdir, unlink, access } from "fs/promises";
-import { dirname, isAbsolute, relative, resolve, sep } from "path";
-import { createReadStream } from "fs";
+import { open, readFile, lstat, mkdir, realpath, unlink, access } from "fs/promises";
+import { constants as fsConstants, createReadStream, open as openFile } from "fs";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "path";
 import { Readable } from "stream";
 import { StorageService } from "./storage.interface";
 import { createHmac, timingSafeEqual } from "crypto";
 
 const CLIPS_DIR = process.env.CLIPS_DIR || "/tmp/spikeclips-clips";
 
-function resolveStoragePath(key: string): string {
+async function resolveStoragePath(key: string): Promise<string> {
   if (!key || key.includes("\0")) {
     throw new ForbiddenException("Invalid storage key");
   }
-  const root = resolve(CLIPS_DIR);
+
+  // Resolve against the canonical root, then reject symlinks in every
+  // existing path component. A lexical path check alone permits a symlink
+  // placed below CLIPS_DIR to redirect reads/writes outside the storage root.
+  const configuredRoot = resolve(CLIPS_DIR);
+  await mkdir(configuredRoot, { recursive: true });
+  const root = await realpath(configuredRoot);
   const resolved = resolve(root, key);
   const rel = relative(root, resolved);
   if (!rel || rel === ".." || rel.startsWith(".." + sep) || isAbsolute(rel)) {
     throw new ForbiddenException("Invalid storage key");
   }
+
+  let cursor = root;
+  for (const segment of rel.split(sep)) {
+    cursor = join(cursor, segment);
+    try {
+      const info = await lstat(cursor);
+      if (info.isSymbolicLink()) {
+        throw new ForbiddenException("Symbolic links are not allowed in storage paths");
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") break;
+      throw error;
+    }
+  }
   return resolved;
+}
+
+async function writeStorageFile(key: string, content: Buffer): Promise<string> {
+  let target = await resolveStoragePath(key);
+  await mkdir(dirname(target), { recursive: true });
+  // Re-check after mkdir and use O_NOFOLLOW for the final component to avoid
+  // following a symlink swapped in between validation and opening the file.
+  target = await resolveStoragePath(key);
+  const handle = await open(
+    target,
+    fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_TRUNC | fsConstants.O_NOFOLLOW,
+    0o600,
+  );
+  try {
+    await handle.writeFile(content);
+  } finally {
+    await handle.close();
+  }
+  return target;
 }
 
 @Injectable()
@@ -40,23 +79,14 @@ export class LocalStorageService implements StorageService, OnModuleInit {
   }
 
   async upload(file: Buffer, key: string, _contentType: string): Promise<string> {
-    const resolved = resolveStoragePath(key);
-    const dir = dirname(resolved);
-    await mkdir(dir, { recursive: true });
-    await writeFile(resolved, file);
-
+    const resolved = await writeStorageFile(key, file);
     this.logger.log(`Stored file: ${resolved} (${file.length} bytes)`);
     return key;
   }
 
   async uploadFromFile(filePath: string, key: string, _contentType: string): Promise<string> {
-    const resolvedDest = resolveStoragePath(key);
-    const dir = dirname(resolvedDest);
-    await mkdir(dir, { recursive: true });
-
     const fileBuffer = await readFile(filePath);
-    await writeFile(resolvedDest, fileBuffer);
-
+    const resolvedDest = await writeStorageFile(key, fileBuffer);
     this.logger.log(`Stored file from ${filePath}: ${resolvedDest} (${fileBuffer.length} bytes)`);
     return key;
   }
@@ -73,14 +103,20 @@ export class LocalStorageService implements StorageService, OnModuleInit {
   }
 
   async delete(key: string): Promise<void> {
-    const resolved = resolveStoragePath(key);
+    const resolved = await resolveStoragePath(key);
     await unlink(resolved);
     this.logger.log(`Deleted file: ${resolved}`);
   }
 
   async createReadStream(key: string): Promise<Readable> {
-    const resolved = resolveStoragePath(key);
-    return createReadStream(resolved);
+    const resolved = await resolveStoragePath(key);
+    const fd = await new Promise<number>((resolveFd, rejectFd) => {
+      openFile(resolved, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW, (error, descriptor) => {
+        if (error) rejectFd(error);
+        else resolveFd(descriptor);
+      });
+    });
+    return createReadStream(resolved, { fd, autoClose: true });
   }
 
   static verifySignature(key: string, expires: number, sig: string): boolean {

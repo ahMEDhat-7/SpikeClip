@@ -411,7 +411,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Audit for known vulnerabilities
-        run: pnpm audit --audit-level=high || true
+        # Do not mask audit failures: high/critical dependency advisories must
+        # block the merge until upgraded or explicitly remediated.
+        run: pnpm audit --audit-level=high
 
   build:
     name: Build All Packages
