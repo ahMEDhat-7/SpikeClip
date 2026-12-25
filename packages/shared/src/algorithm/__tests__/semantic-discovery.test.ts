@@ -104,6 +104,34 @@ describe("discoverSemanticMoments", () => {
     expect(candidate.evidence.every((e) => e.sourceEndSec >= e.sourceStartSec)).toBe(true);
   });
 
+  it("scores the FR-009 dimensions (S-D D2): information, emotion, audio/visual", () => {
+    // Information: causal marker + two figure-bearing units.
+    const [informative] = discoverSemanticMoments([
+      seg("The reason is simple: 42 percent improve by step 2 of 5.", 0, 20),
+    ]);
+    expect(reading(informative, "informationValue")).toBeGreaterThan(0);
+
+    // Emotion: emotional vocabulary + a first-person account.
+    const [emotional] = discoverSemanticMoments([
+      seg("I was so proud of this amazing result!", 0, 20),
+    ]);
+    expect(reading(emotional, "emotionalEngagement")).toBeGreaterThan(0);
+
+    // Audio/visual: opens on a directive to watch/listen.
+    const [av] = discoverSemanticMoments([
+      seg("Watch what happens when the colors change on screen.", 0, 20),
+    ]);
+    expect(reading(av, "visualAudioEngagement")).toBeGreaterThan(0);
+
+    // A plain statement carries none of the three (no false positives).
+    const [plain] = discoverSemanticMoments([
+      seg("The meeting continued after the agenda was reviewed.", 0, 20),
+    ]);
+    expect(reading(plain, "informationValue")).toBe(0);
+    expect(reading(plain, "emotionalEngagement")).toBe(0);
+    expect(reading(plain, "visualAudioEngagement")).toBe(0);
+  });
+
   it("honours duration bounds and the candidate cap", () => {
     const segments = Array.from({ length: 40 }, (_, i) =>
       seg(`Statement number ${i} with words.`, i * 5, i * 5 + 5),

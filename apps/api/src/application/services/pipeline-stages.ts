@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { createWriteStream } from "node:fs";
-import { mkdir, stat, unlink } from "node:fs/promises";
+import { createWriteStream, createReadStream } from "node:fs";
+import { mkdir, stat, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -146,12 +146,85 @@ export async function executeAcquisition(
   }
 }
 
-// ─── Stage 03 — media preparation (probe + source MediaAsset) ────────────────
+// ─── Stage 03 — media preparation (probe + derivatives, FR-006) ──────────────
+
+/** S-D D3: evenly spaced timeline thumbnails next to the poster frame. */
+const THUMBNAIL_COUNT = 10;
+
+interface PrepDerivative {
+  readonly kind: "audio" | "proxy" | "poster" | "thumbnail" | "shot-boundaries";
+  readonly key: string;
+  readonly contentType: string;
+  /** Thumbnail slot (0…THUMBNAIL_COUNT−1); only set for `thumbnail`. */
+  readonly index?: number;
+}
+
+const prepKey = (projectId: string, sourceId: string, name: string): string =>
+  `sources/${projectId}/${sourceId}/prep/${name}`;
+
+/** The closed derivative set produced by stage 03 (each its own MediaAsset). */
+function prepDerivatives(projectId: string, sourceId: string): PrepDerivative[] {
+  return [
+    { kind: "audio", key: prepKey(projectId, sourceId, "audio.wav"), contentType: "audio/wav" },
+    { kind: "proxy", key: prepKey(projectId, sourceId, "proxy.mp4"), contentType: "video/mp4" },
+    { kind: "poster", key: prepKey(projectId, sourceId, "poster.jpg"), contentType: "image/jpeg" },
+    ...Array.from({ length: THUMBNAIL_COUNT }, (_, i) => ({
+      kind: "thumbnail" as const,
+      key: prepKey(projectId, sourceId, `thumb-${String(i).padStart(2, "0")}.jpg`),
+      contentType: "image/jpeg",
+      index: i,
+    })),
+    {
+      kind: "shot-boundaries",
+      key: prepKey(projectId, sourceId, "shots.json"),
+      contentType: "application/json",
+    },
+  ];
+}
+
+/** Streaming sha256 of a generated derivative (never buffers whole files). */
+async function hashFile(filePath: string): Promise<string> {
+  const hash = createHash("sha256");
+  for await (const chunk of createReadStream(filePath)) {
+    hash.update(chunk as Buffer);
+  }
+  return hash.digest("hex");
+}
+
+function isProbeJson(value: unknown): value is ProbeSummaryJson {
+  return typeof value === "object" && value !== null && "durationMs" in value;
+}
+
+/** Poster sits at 1 s (or mid-clip for very short sources). */
+function posterAtSec(durationSec: number): number {
+  return Math.max(0, Math.min(1, durationSec / 2));
+}
+
+/** Thumbnail `index` sits at the middle of its duration slice. */
+function thumbnailAtSec(index: number, durationSec: number): number {
+  return Math.max(0, (durationSec * (index + 0.5)) / THUMBNAIL_COUNT);
+}
+
+function derivativeProbeJson(
+  derivative: PrepDerivative,
+  durationSec: number,
+): Record<string, string | number> | undefined {
+  if (derivative.kind === "poster") return { timestampSec: posterAtSec(durationSec) };
+  if (derivative.kind === "thumbnail") {
+    return { timestampSec: thumbnailAtSec(derivative.index ?? 0, durationSec) };
+  }
+  return undefined;
+}
 
 /**
- * Materialize the acquired object once, ffprobe it, and persist the
- * `MediaAsset kind:"source"` row Stage 11 bootstraps from. Idempotent on
- * `storageKey`: an existing asset short-circuits without re-downloading.
+ * Materialize the acquired object once, ffprobe it, persist the
+ * `MediaAsset kind:"source"` row Stage 11 bootstraps from, and generate the
+ * FR-006 derivatives (audio wav, 360p proxy, poster, timeline thumbnails,
+ * shot boundaries) — each as its own idempotent `MediaAsset` row.
+ *
+ * Idempotency is PER DERIVATIVE (S-D D3): a partially completed preparation
+ * resumes without redoing the source hash or the derivatives already stored;
+ * a fully prepared source returns without materializing anything.
  */
 export async function executePreparation(
   deps: PipelineStageDeps,
@@ -174,8 +247,43 @@ export async function executePreparation(
     where: { kind: "source", storageKey },
     select: { id: true, sha256: true, probeJson: true },
   });
-  if (existing !== null) {
-    return { reused: true, mediaAssetId: existing.id, sha256: existing.sha256 };
+
+  const derivatives = prepDerivatives(ctx.projectId, ctx.sourceId);
+  const presentRows = await deps.prisma.mediaAsset.findMany({
+    where: { storageKey: { in: derivatives.map((d) => d.key) } },
+    select: { storageKey: true, probeJson: true },
+  });
+  const presentByKey = new Map(presentRows.map((row) => [row.storageKey, row.probeJson]));
+  const existingProbe = isProbeJson(existing?.probeJson) ? existing.probeJson : null;
+  // A source without an audio stream has no audio derivative to wait for.
+  const required =
+    existingProbe !== null && existingProbe.hasAudio === false
+      ? derivatives.filter((d) => d.kind !== "audio")
+      : derivatives;
+  const missing = required.filter((d) => !presentByKey.has(d.key));
+
+  const shotCountFrom = (probeJson: unknown): number => {
+    if (probeJson === null || typeof probeJson !== "object") return 0;
+    const boundaries = (probeJson as { boundariesSec?: unknown }).boundariesSec;
+    return Array.isArray(boundaries) ? boundaries.length : 0;
+  };
+
+  if (existing !== null && missing.length === 0) {
+    // Fast path: source + every required derivative already persisted.
+    return {
+      reused: true,
+      mediaAssetId: existing.id,
+      sha256: existing.sha256,
+      audio: presentByKey.has(prepKey(ctx.projectId, ctx.sourceId, "audio.wav")),
+      proxy: presentByKey.has(prepKey(ctx.projectId, ctx.sourceId, "proxy.mp4")),
+      poster: presentByKey.has(prepKey(ctx.projectId, ctx.sourceId, "poster.jpg")),
+      thumbnails: derivatives.filter(
+        (d) => d.kind === "thumbnail" && presentByKey.has(d.key),
+      ).length,
+      shotBoundaries: shotCountFrom(
+        presentByKey.get(prepKey(ctx.projectId, ctx.sourceId, "shots.json")),
+      ),
+    };
   }
 
   const storage = requireStorage(deps);
@@ -193,31 +301,112 @@ export async function executePreparation(
     });
     await pipeline(readStream, hasher, createWriteStream(tmpPath));
 
-    const probe = await probeMediaFile(tmpPath);
-    const bytes = (await stat(tmpPath)).size;
+    let probe: ProbeSummaryJson;
+    let sourceAssetId: string;
+    let sha256: string;
+    if (existing === null) {
+      probe = await probeMediaFile(tmpPath);
+      const bytes = (await stat(tmpPath)).size;
+      sha256 = hash.digest("hex");
+      const asset = await deps.prisma.mediaAsset.create({
+        data: {
+          projectId: ctx.projectId,
+          kind: "source",
+          bucket: bucketName(),
+          storageKey,
+          sha256,
+          bytes: BigInt(bytes),
+          contentType: "video/mp4",
+          probeJson: probe,
+          createdBy: null,
+        },
+        select: { id: true },
+      });
+      sourceAssetId = asset.id;
+    } else {
+      // Source row exists — never redo its hash; probe only if the legacy row
+      // has no probeJson (derivatives need the duration/audio shape).
+      sourceAssetId = existing.id;
+      sha256 = existing.sha256;
+      probe = existingProbe ?? (await probeMediaFile(tmpPath));
+    }
 
-    const asset = await deps.prisma.mediaAsset.create({
-      data: {
-        projectId: ctx.projectId,
-        kind: "source",
-        bucket: bucketName(),
-        storageKey,
-        sha256: hash.digest("hex"),
-        bytes: BigInt(bytes),
-        contentType: "video/mp4",
-        probeJson: probe,
-        createdBy: null,
-      },
-      select: { id: true },
-    });
+    // ── FR-006 derivatives: generate only the missing ones (idempotent). ──
+    const durationSec = probe.durationMs / 1000;
+    let generatedShots: { threshold: number; boundariesSec: number[] } | null = null;
+    for (const derivative of missing) {
+      if (derivative.kind === "audio" && !probe.hasAudio) continue;
+      const outPath = join(TMP_DIR, `prep-${ctx.sourceId}-${derivative.key.split("/").pop() ?? "out"}`);
+      try {
+        switch (derivative.kind) {
+          case "audio":
+            await deps.ffmpeg.extractAudioForTranscription(tmpPath, outPath);
+            break;
+          case "proxy":
+            await deps.ffmpeg.createProxy(tmpPath, outPath);
+            break;
+          case "poster":
+            await deps.ffmpeg.extractFrame(tmpPath, outPath, posterAtSec(durationSec));
+            break;
+          case "thumbnail":
+            await deps.ffmpeg.extractFrame(
+              tmpPath,
+              outPath,
+              thumbnailAtSec(derivative.index ?? 0, durationSec),
+            );
+            break;
+          case "shot-boundaries": {
+            const shots = await deps.ffmpeg.detectShotBoundaries(tmpPath);
+            generatedShots = shots;
+            await writeFile(outPath, JSON.stringify(shots), "utf8");
+            break;
+          }
+        }
+        await storage.uploadFromFile(outPath, derivative.key, derivative.contentType);
+        const bytes = (await stat(outPath)).size;
+        const derivativeProbe = derivativeProbeJson(derivative, durationSec);
+        await deps.prisma.mediaAsset.create({
+          data: {
+            projectId: ctx.projectId,
+            kind: derivative.kind,
+            bucket: bucketName(),
+            storageKey: derivative.key,
+            sha256: await hashFile(outPath),
+            bytes: BigInt(bytes),
+            contentType: derivative.contentType,
+            ...(derivativeProbe !== undefined ? { probeJson: derivativeProbe } : {}),
+            createdBy: null,
+          },
+          select: { id: true },
+        });
+      } finally {
+        await unlink(outPath).catch(() => undefined);
+      }
+    }
+
+    const shotKey = prepKey(ctx.projectId, ctx.sourceId, "shots.json");
+    const audioKey = prepKey(ctx.projectId, ctx.sourceId, "audio.wav");
+    const proxyKey = prepKey(ctx.projectId, ctx.sourceId, "proxy.mp4");
+    const posterKey = prepKey(ctx.projectId, ctx.sourceId, "poster.jpg");
+    const generated = new Set(missing.map((d) => d.key));
+    const have = (key: string): boolean => presentByKey.has(key) || generated.has(key);
+    const shotProbe: unknown =
+      generatedShots ?? (presentByKey.has(shotKey) ? presentByKey.get(shotKey) ?? null : null);
+
     return {
-      reused: false,
-      mediaAssetId: asset.id,
-      bytes,
+      reused: existing !== null,
+      mediaAssetId: sourceAssetId,
+      sha256,
+      bytes: (await stat(tmpPath)).size,
       width: probe.width,
       height: probe.height,
       durationMs: probe.durationMs,
       hasAudio: probe.hasAudio,
+      audio: probe.hasAudio && have(audioKey),
+      proxy: have(proxyKey),
+      poster: have(posterKey),
+      thumbnails: derivatives.filter((d) => d.kind === "thumbnail" && have(d.key)).length,
+      shotBoundaries: shotCountFrom(shotProbe),
     };
   } finally {
     await unlink(tmpPath).catch(() => undefined);

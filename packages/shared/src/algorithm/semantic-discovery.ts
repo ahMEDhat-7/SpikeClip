@@ -32,6 +32,10 @@ export const SIGNAL_FACTORS = [
   "standalone",
   "engagement",
   "contextDependency",
+  // S-D D2 — the remaining FR-009 scoring dimensions
+  "informationValue",
+  "emotionalEngagement",
+  "visualAudioEngagement",
 ] as const;
 export type SignalFactor = (typeof SIGNAL_FACTORS)[number];
 
@@ -41,6 +45,9 @@ export const POSITIVE_FACTORS: readonly SignalFactor[] = [
   "narrative",
   "standalone",
   "engagement",
+  "informationValue",
+  "emotionalEngagement",
+  "visualAudioEngagement",
 ];
 
 export interface SignalReading {
@@ -73,7 +80,9 @@ export interface CandidateMoment {
   readonly baseScore: number;
 }
 
-export const OBJECTIVE_PROFILE_VERSION = "1";
+// v2 (S-D D2): added the FR-009 dimensions informationValue,
+// emotionalEngagement and visualAudioEngagement; all profiles reweighted.
+export const OBJECTIVE_PROFILE_VERSION = "2";
 
 export type ObjectiveProfileName =
   | "general"
@@ -91,12 +100,14 @@ type Weights = Record<SignalFactor, number>;
  * results to keep historical rankings reproducible.
  */
 export const OBJECTIVE_PROFILES: Readonly<Record<ObjectiveProfileName, Weights>> = {
-  general: { hook: 0.3, narrative: 0.25, standalone: 0.2, engagement: 0.15, contextDependency: 0.1 },
-  educational: { hook: 0.15, narrative: 0.3, standalone: 0.3, engagement: 0.1, contextDependency: 0.15 },
-  entertainment: { hook: 0.35, narrative: 0.15, standalone: 0.15, engagement: 0.3, contextDependency: 0.05 },
-  storytelling: { hook: 0.2, narrative: 0.4, standalone: 0.2, engagement: 0.1, contextDependency: 0.1 },
-  engagement: { hook: 0.3, narrative: 0.2, standalone: 0.1, engagement: 0.35, contextDependency: 0.05 },
-  promotional: { hook: 0.3, narrative: 0.25, standalone: 0.2, engagement: 0.15, contextDependency: 0.1 },
+  // S-D D2 (FR-009): every profile now weights all eight dimensions and
+  // still sums to 1 (weights are relative; ranking normalises them).
+  general: { hook: 0.25, narrative: 0.2, standalone: 0.17, engagement: 0.13, contextDependency: 0.08, informationValue: 0.07, emotionalEngagement: 0.05, visualAudioEngagement: 0.05 },
+  educational: { hook: 0.12, narrative: 0.24, standalone: 0.24, engagement: 0.08, contextDependency: 0.12, informationValue: 0.15, emotionalEngagement: 0.03, visualAudioEngagement: 0.02 },
+  entertainment: { hook: 0.3, narrative: 0.13, standalone: 0.13, engagement: 0.26, contextDependency: 0.04, informationValue: 0.04, emotionalEngagement: 0.07, visualAudioEngagement: 0.03 },
+  storytelling: { hook: 0.17, narrative: 0.34, standalone: 0.17, engagement: 0.09, contextDependency: 0.08, informationValue: 0.05, emotionalEngagement: 0.07, visualAudioEngagement: 0.03 },
+  engagement: { hook: 0.26, narrative: 0.17, standalone: 0.09, engagement: 0.3, contextDependency: 0.04, informationValue: 0.04, emotionalEngagement: 0.07, visualAudioEngagement: 0.03 },
+  promotional: { hook: 0.26, narrative: 0.21, standalone: 0.17, engagement: 0.13, contextDependency: 0.08, informationValue: 0.06, emotionalEngagement: 0.06, visualAudioEngagement: 0.03 },
 };
 
 // ── Bilingual marker sets ────────────────────────────────────────────────────
@@ -128,6 +139,20 @@ const ENGAGEMENT_MARKERS = [
 const PRONOUNS = [
   "it", "this", "that", "he", "she", "they", "these", "those",
   "هو", "هي", "هم", "هن", "هذا", "هذه", "ذلك", "تلك", "الذي", "التي",
+];
+// S-D D2 (FR-009) marker sets — bilingual like the sets above.
+const INFORMATION_MARKERS = [
+  "because", "reason", "example", "tip", "tips", "step", "steps", "means", "rule", "key",
+  "لأن", "لأنه", "سبب", "مثال", "خطوة", "خطوات", "نصيحة", "يعني", "قاعدة", "لماذا",
+];
+const EMOTIONAL_MARKERS = [
+  "love", "hate", "fear", "angry", "happy", "sad", "excited", "shocked",
+  "unbelievable", "proud", "cry",
+  "أخاف", "خوف", "غضب", "غاضب", "سعيد", "حزين", "متحمس", "فخر", "أحب", "أكره", "صدم",
+];
+const VISUAL_AUDIO_MARKERS = [
+  "watch", "look", "show", "demo", "screen", "listen", "hear", "sound", "voice",
+  "شاهد", "انظر", "أظهر", "شاشة", "اسمع", "صوت", "صورة", "تجربة",
 ];
 
 const TERMINAL_PUNCTUATION = /[.!?؟。！]/u;
@@ -318,6 +343,83 @@ function contextDependencySignal(first: Unit): SignalReading {
   return { factor: "contextDependency", score: clamp01(score), reasons };
 }
 
+// ── S-D D2 (FR-009) — the remaining scoring dimensions ──────────────────────
+
+/** How much the window *teaches*: causal/explanatory framing + concrete figures. */
+function informationValueSignal(units: readonly Unit[]): SignalReading {
+  const reasons: string[] = [];
+  let score = 0;
+
+  const marker = units.map((u) => firstMatch(u.text, INFORMATION_MARKERS)).find((m) => m !== null);
+  if (marker !== undefined && marker !== null) {
+    score += 0.3;
+    reasons.push(`explains why/how ("${marker}")`);
+  }
+
+  const figureUnits = units.filter((u) => /\d/.test(u.text)).length;
+  if (figureUnits >= 2) {
+    score += 0.4;
+    reasons.push("concrete figures cited");
+  } else if (figureUnits === 1) {
+    score += 0.15;
+    reasons.push("a figure is cited");
+  }
+
+  return { factor: "informationValue", score: clamp01(score), reasons };
+}
+
+/** Affective weight: emotional vocabulary + first-person storytelling. */
+function emotionalEngagementSignal(units: readonly Unit[]): SignalReading {
+  const reasons: string[] = [];
+  let score = 0;
+
+  const marker = units.map((u) => firstMatch(u.text, EMOTIONAL_MARKERS)).find((m) => m !== null);
+  if (marker !== undefined && marker !== null) {
+    score += 0.4;
+    reasons.push(`emotional vocabulary ("${marker}")`);
+  }
+
+  const personal = units.find(
+    (u) => startsWithAny(u.text, ["i", "we", "my"]) !== null || startsWithAny(u.text, ["أنا", "نحن", "قصتي"]) !== null,
+  );
+  if (personal !== undefined) {
+    score += 0.3;
+    reasons.push(`first-person account at ${timestamp(personal.startSec)}`);
+  }
+
+  const rhetorical = units.filter((u) => QUESTION_MARKS.test(u.text.slice(0, -1)));
+  if (rhetorical.length > 0) {
+    score += 0.3;
+    reasons.push(`rhetorical question at ${timestamp(rhetorical[0].startSec)}`);
+  }
+
+  return { factor: "emotionalEngagement", score: clamp01(score), reasons };
+}
+
+/**
+ * Visual/audio engagement proxy from transcript cues (FR-009): words that
+ * imply something to watch, hear or see on screen. The vision pipeline can
+ * refine this later; the transcript signal is available for every source.
+ */
+function visualAudioEngagementSignal(first: Unit, units: readonly Unit[]): SignalReading {
+  const reasons: string[] = [];
+  let score = 0;
+
+  const directive = startsWithAny(first.text, VISUAL_AUDIO_MARKERS);
+  if (directive !== null) {
+    score += 0.4;
+    reasons.push(`opens on an audio/visual directive ("${directive}") at ${timestamp(first.startSec)}`);
+  }
+
+  const sensory = units.map((u) => firstMatch(u.text, VISUAL_AUDIO_MARKERS)).find((m) => m !== null);
+  if (sensory !== undefined && sensory !== null && sensory !== directive) {
+    score += 0.3;
+    reasons.push(`references what to see/hear ("${sensory}")`);
+  }
+
+  return { factor: "visualAudioEngagement", score: clamp01(score), reasons };
+}
+
 export interface SemanticDiscoveryOptions {
   /** Maximum candidates returned (default 12). */
   readonly maxCandidates?: number;
@@ -338,6 +440,9 @@ function weightedScore(signals: readonly SignalReading[], weights: Partial<Weigh
     standalone: 0,
     engagement: 0,
     contextDependency: 1,
+    informationValue: 0,
+    emotionalEngagement: 0,
+    visualAudioEngagement: 0,
   };
   for (const reading of signals) effective[reading.factor] = reading.score;
 
@@ -376,10 +481,10 @@ function toEvidence(
  * Derive candidate moments from a transcript.
  *
  * Windows are built by extending a start segment while the window stays
- * within `[minDurationSec, maxDurationSec]`; each window is scored on five
- * factors and deduplicated by exact window identity. Output order is by
- * `baseScore` descending (ties broken by earlier start), so callers get a
- * useful default without ranking.
+ * within `[minDurationSec, maxDurationSec]`; each window is scored on the
+ * eight FR-009 factors and deduplicated by exact window identity. Output
+ * order is by `baseScore` descending (ties broken by earlier start), so
+ * callers get a useful default without ranking.
  */
 export function discoverSemanticMoments(
   segments: readonly TranscriptSegment[],
@@ -417,6 +522,9 @@ export function discoverSemanticMoments(
         standaloneSignal(first, last),
         engagementSignal(window),
         contextDependencySignal(first),
+        informationValueSignal(window),
+        emotionalEngagementSignal(window),
+        visualAudioEngagementSignal(first, window),
       ];
 
       candidates.push({

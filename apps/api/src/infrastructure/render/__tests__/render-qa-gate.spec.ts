@@ -6,24 +6,24 @@
  *                     mapping (I-24: a QA `fail` ⇒ terminal, NEVER
  *                     `completed`); the §12.3 duration window is integer-ms
  *                     `[D, D + ceil(2000/fps)]` (O9/D9); the closed check-ID
- *                     set is exactly 13.
+ *                     set is exactly 21 (13 M1 + 8 M5, S-D D1).
  *  - TEST-QA-PROBE  — REAL `ffprobe` (no mock anywhere in the suite):
  *                     streams/duration/dimensions/SAR/fps/audio of a real
  *                     rendered MP4; ffprobe-over-a-non-media-file ⇒ `fail`
  *                     with a SANITIZED report (M-15: no raw path/stderr).
  *  - TEST-QA-CAPTION — real caption render ⇒ `qaOutcome="pass"`,
- *                     `qaReport` inline with all 13 checks and
- *                     `status=completed`; the `completed_with_warnings`
+ *                     `qaReport` inline with all 20 checks (no OCR engine)
+ *                     and `status=completed`; the `completed_with_warnings`
  *                     overflow path is proven by the e2e metachar test;
  *                     the QA-`fail` TERMINAL boundary (I-24) is pinned
  *                     here through the processor's exact CAS pair
  *                     (`recordQa` + terminal `fail` → `EXEC_FAILED`)
  *                     against real Postgres, after a REAL `runQa` fail.
- *  - TEST-QA-FR016  — the FR-016 delta: the closed check-ID set is exactly
- *                     the 13 M1 technical + caption-scope checks and does
- *                     NOT include any deferred M5 check (black/frozen frame,
- *                     audio clipping/loudness, A/V sync, OCR/pixel
- *                     legibility). M1 MUST NOT claim FR-016 complete (B-12).
+ *  - TEST-QA-M5     — S-D D1: the closed set is exactly 21 (13 M1 + 8 M5)
+ *                     and FR-016's technical scope is implemented —
+ *                     black/frozen frame, audio clipping/loudness, A/V sync,
+ *                     pixel legibility, subtitle stream, OCR (conditional
+ *                     on `OCR_PATH`). OCR is the only conditional ID.
  */
 import { execFile } from "node:child_process";
 import { mkdir, rm, writeFile } from "node:fs/promises";
@@ -71,6 +71,7 @@ if (v1 === null) throw new Error("vertical-1080x1920@1 must be published");
 const QA_TMP = `/tmp/opencode/m109/qa-${TAG}`;
 
 // The closed §12.1 ID set (imported, so a change in qa.ts fails these).
+// S-D D1: 13 M1 checks + the 8 former deferrals = 21 (FR-016 complete).
 const EXPECTED_IDS = [
   "FILE_READABLE",
   "CONTAINER_MP4",
@@ -85,11 +86,24 @@ const EXPECTED_IDS = [
   "DURATION_TOLERANCE",
   "CAPTION_TRACK_RENDERED",
   "CAPTION_SAFE_AREA",
+  // S-D D1 — M5 (FR-016 completion)
+  "BLACK_FRAME",
+  "FROZEN_FRAME",
+  "AUDIO_CLIP",
+  "LOUDNESS",
+  "AV_SYNC",
+  "OCR_LEGIBILITY",
+  "PIXEL_NONBLANK",
+  "SUBTITLE_STREAM",
 ] as const;
 
-// The DEFERRED-to-M5 checks (FR-016 residual / B-12). None of these may
-// appear in the M1 closed set: M1 is a PARTIAL slice, not FR-016 complete.
-const DEFERRED_M5_IDS = [
+// OCR_LEGIBILITY is appended ONLY when an OCR engine is configured
+// (`OCR_PATH`); a run without one reports 20 of the 21 closed IDs.
+const EXPECTED_NO_OCR = EXPECTED_IDS.filter((id) => id !== "OCR_LEGIBILITY");
+
+// The IDs that were deferred from M1 and are now implemented (S-D D1).
+// Kept as a named list so the FR-016 delta closure stays explicit.
+const M5_IDS = [
   "BLACK_FRAME",
   "FROZEN_FRAME",
   "AUDIO_CLIP",
@@ -171,8 +185,9 @@ describe("TEST-QA-MAP: deterministic outcome→status mapping (I-24, O9/D9)", ()
     expect(parseRate("5/0")).toBeNull();
   });
 
-  it("the closed check-ID set is exactly the 13 M1 IDs", () => {
+  it("the closed check-ID set is exactly the 21 M1 + M5 IDs", () => {
     expect([...QA_CHECK_IDS].sort()).toEqual([...EXPECTED_IDS].sort());
+    expect(QA_CHECK_IDS).toHaveLength(21);
   });
 });
 
@@ -210,10 +225,11 @@ describe("TEST-QA-PROBE: real ffprobe + sanitized failure (M-15)", () => {
     expect(dur).toBeLessThan(30.5);
   });
 
-  it("a conforming 30 s render PASSes runQa (all 13 checks) for a silent plan", async () => {
+  it("a conforming 30 s render PASSes runQa (all 20 checks without OCR) for a silent plan", async () => {
     const report = await runQa({
       outputPath: fixture,
       ffprobePath: "ffprobe",
+      ffmpegPath: "ffmpeg",
       artifactHash: "a".repeat(64),
       profileHash: "b".repeat(64),
       profile: {
@@ -228,8 +244,14 @@ describe("TEST-QA-PROBE: real ffprobe + sanitized failure (M-15)", () => {
     });
     expect(report.outcome).toBe("pass");
     expect(report.version).toBe(1);
-    expect(report.checks).toHaveLength(13);
+    expect(report.checks).toHaveLength(20); // 21 closed IDs minus conditional OCR
     for (const c of report.checks) expect(c.status).toBe("pass");
+    // S-D D1: the M5 analysis checks ran against the real media.
+    for (const id of ["BLACK_FRAME", "FROZEN_FRAME", "AUDIO_CLIP", "LOUDNESS", "AV_SYNC", "PIXEL_NONBLANK", "SUBTITLE_STREAM"] as const) {
+      expect(checkById(report, id).status).toBe("pass");
+    }
+    expect(checkById(report, "LOUDNESS").observed).toContain("LUFS");
+    expect(checkById(report, "AV_SYNC").status).toBe("pass");
     // The report carries the artifact/profile identity, not a path.
     expect(report.artifactHash).toBe("a".repeat(64));
     expect(report.profileHash).toBe("b".repeat(64));
@@ -250,6 +272,7 @@ describe("TEST-QA-PROBE: real ffprobe + sanitized failure (M-15)", () => {
       const report = await runQa({
         outputPath: raw,
         ffprobePath: "ffprobe",
+        ffmpegPath: "ffmpeg",
         artifactHash: "c".repeat(64),
         profileHash: "d".repeat(64),
         profile: {
@@ -277,7 +300,7 @@ describe("TEST-QA-PROBE: real ffprobe + sanitized failure (M-15)", () => {
 
 /* ── TEST-QA-CAPTION ──────────────────────────────────────────────────────── */
 
-describe("TEST-QA-CAPTION: real caption render carries a 13-check inline report", () => {
+describe("TEST-QA-CAPTION: real caption render carries a 20-check inline report", () => {
   const policy = buildTestPolicy({ slotMaxWaitMs: 120_000, slotPollMs: 200 });
   const storageRoot = `/tmp/opencode/m109/e2e-${TAG}`;
   const ctx: RenderTestContext = buildRenderContext(policy, storageRoot);
@@ -325,7 +348,7 @@ describe("TEST-QA-CAPTION: real caption render carries a 13-check inline report"
     expect(captionSafeAreaFits(longCues[0], safe, 1080, 1920)).toBe(false);
   });
 
-  it("captioned fixture renders to `completed` with qaOutcome=pass + all-13 inline report", async () => {
+  it("captioned fixture renders to `completed` with qaOutcome=pass + all-20 inline report", async () => {
     const doc: EditDocumentV1 = {
       ...fixtureOne,
       metadata: { ...fixtureOne.metadata, "spikeclip.test.qa": TAG },
@@ -348,18 +371,20 @@ describe("TEST-QA-CAPTION: real caption render carries a 13-check inline report"
     expect(row?.qaCheckedAt).not.toBeNull();
 
     // The inline report (D9: no QualityReport table) is the §12.1 shape:
-    // version 1, outcome, EXACTLY the 13 closed checks, identity hashes.
+    // version 1, outcome, EXACTLY the closed checks (20 without OCR), identity hashes.
     const report = JSON.parse(JSON.stringify(row?.qaReport ?? null)) as QaReport;
     expect(row?.qaReport).not.toBeNull();
     expect(report.version).toBe(1);
     expect(report.outcome).toBe("pass");
-    expect(report.checks).toHaveLength(13);
+    expect(report.checks).toHaveLength(20);
     const ids = report.checks.map((c) => c.checkId).sort();
-    expect(ids).toEqual([...EXPECTED_IDS].sort());
+    expect(ids).toEqual([...EXPECTED_NO_OCR].sort());
     for (const c of report.checks) expect(c.status).toBe("pass");
     // The caption checks reflect the compiled plan (2 cues in fixtureOne).
     expect(checkById(report, "CAPTION_TRACK_RENDERED").status).toBe("pass");
     expect(checkById(report, "CAPTION_SAFE_AREA").status).toBe("pass");
+    // S-D D1: pixel-level caption assertion ran on the longest cue's band.
+    expect(checkById(report, "PIXEL_NONBLANK").status).toBe("pass");
     expect(report.artifactHash).toMatch(/^[0-9a-f]{64}$/);
     expect(report.profileHash).toMatch(/^[0-9a-f]{64}$/);
   });
@@ -411,6 +436,7 @@ describe("TEST-QA-CAPTION: real caption render carries a 13-check inline report"
     const report = await runQa({
       outputPath: raw,
       ffprobePath: "ffprobe",
+      ffmpegPath: "ffmpeg",
       artifactHash: "e".repeat(64),
       profileHash: "f".repeat(64),
       profile: {
@@ -472,7 +498,7 @@ describe("TEST-QA-CAPTION: real caption render carries a 13-check inline report"
       const persisted = JSON.parse(JSON.stringify(row?.qaReport ?? null)) as QaReport;
       expect(persisted.version).toBe(1);
       expect(persisted.outcome).toBe("fail");
-      expect(persisted.checks).toHaveLength(13);
+      expect(persisted.checks).toHaveLength(21); // every closed ID, incl. conditional OCR
       const serialized = JSON.stringify(persisted);
       expect(serialized).not.toContain("m109");
       expect(serialized).not.toContain("qa-fail");
@@ -491,52 +517,44 @@ describe("TEST-QA-CAPTION: real caption render carries a 13-check inline report"
   });
 });
 
-/* ── TEST-QA-FR016 ────────────────────────────────────────────────────────── */
+/* ── TEST-QA-M5 ──────────────────────────────────────────────────────────── */
 
 /**
- * FR-016 delta (recorded; spec §12.2, status line "M1 partial").
- * M1 verifies the TECHNICAL container/streams + duration + caption-scope
- * geometry. It does NOT, and MUST NOT (B-12, Appendix B do-not-claim),
- * claim FR-016 complete: black/frozen-frame detection, audio
- * clipping/loudness, A/V sync, and OCR/pixel legibility are deferred to
- * M5 (pixel-level non-blank is M1-11, BLK-012 residual 5). This assertion
- * pins the delta so a check is never silently added/renamed and the closed
- * M1 set never drifts toward a false "FR-016 complete" claim.
+ * S-D D1 — the M5 coverage that used to be the FR-016 delta (B-12/P-04).
+ * The closed set is now M1 + M5 = 21 IDs and FR-016's technical scope is
+ * complete: black/frozen frames, audio clipping, EBU R128 loudness, A/V
+ * sync, pixel-level caption non-blank, subtitle-stream presence, and OCR
+ * legibility (conditional: appended only when `OCR_PATH` configures an
+ * engine — an absent tool means "not applicable", never "verified").
+ * These assertions pin the set so an ID can never be silently
+ * added/renamed/dropped, and pin OCR as the ONLY conditional ID.
  */
-describe("TEST-QA-FR016: FR-016 partial-scope delta is recorded and pinned", () => {
-  it("the 13 closed M1 IDs contain exactly the technical + caption-scope checks", () => {
+describe("TEST-QA-M5: FR-016 technical scope is implemented and pinned", () => {
+  it("the closed set is exactly the 13 M1 + 8 M5 IDs", () => {
     expect([...QA_CHECK_IDS].sort()).toEqual([...EXPECTED_IDS].sort());
+    expect(QA_CHECK_IDS).toHaveLength(21);
+    const ids = new Set<string>(QA_CHECK_IDS);
+    for (const id of M5_IDS) expect(ids.has(id)).toBe(true);
   });
 
-  it("NO deferred M5 check ID is present in the M1 closed set (delta boundary)", () => {
-    const m1 = new Set<string>(QA_CHECK_IDS);
-    for (const deferred of DEFERRED_M5_IDS) {
-      expect(m1.has(deferred)).toBe(false);
-    }
-  });
-
-  it("every deferred FR-016 check maps to a documented M5/M1-11 deferral", () => {
-    // Static documentation of the delta; each deferred concern has a
-    // named future owner so "M1 partial" stays true by construction.
-    const delta: Record<string, string> = {
-      BLACK_FRAME: "M5 (frame-extraction + luminance histogram)",
-      FROZEN_FRAME: "M5 (consecutive-frame delta)",
-      AUDIO_CLIP: "M5 (peak/clip sample scan)",
-      LOUDNESS: "M5 (EBU R128 loudness pass)",
-      AV_SYNC: "M5 (audio-video PTS offset measurement)",
-      OCR_LEGIBILITY: "M5 (OCR on extracted caption band)",
-      PIXEL_NONBLANK: "M1-11 (non-blank-pixel assertion, BLK-012 residual 5)",
-      SUBTITLE_STREAM: "M5 (decodable-subtitle-stream, if ever out-of-stream)",
+  it("every former deferral now has a measurement owner in qa-m5.ts", () => {
+    const owners: Record<string, string> = {
+      BLACK_FRAME: "blackdetect (edge-tolerant, >20% fail)",
+      FROZEN_FRAME: "freezedetect (edge-tolerant, >20% fail)",
+      AUDIO_CLIP: "volumedetect max_volume ≥ -0.1 dB (warn)",
+      LOUDNESS: "loudnorm input_i outside -24..-9 LUFS (warn)",
+      AV_SYNC: "stream start_time delta > 2 frames (fail)",
+      OCR_LEGIBILITY: "tesseract on caption band, Dice ≥ 0.5 (warn, conditional)",
+      PIXEL_NONBLANK: "gray-frame glyph coverage 0.02%..60% (warn)",
+      SUBTITLE_STREAM: "no soft subtitle stream on a burned-in profile (warn)",
     };
-    // All deferred IDs are accounted for — no silent scope creep.
-    for (const id of DEFERRED_M5_IDS) {
-      expect(delta[id]).toBeTruthy();
-    }
-    // And none of the documented deferrals is secretly in the M1 set.
-    const m1 = new Set<string>(QA_CHECK_IDS);
-    for (const id of Object.keys(delta)) {
-      expect(m1.has(id)).toBe(false);
-    }
+    for (const id of M5_IDS) expect(owners[id]).toBeTruthy();
+  });
+
+  it("OCR_LEGIBILITY is the only conditional ID (a no-OCR run reports 20)", () => {
+    // A report without an OCR engine carries every closed ID but OCR.
+    const conditional = ["OCR_LEGIBILITY"];
+    expect(EXPECTED_IDS.filter((id) => !conditional.includes(id))).toEqual([...EXPECTED_NO_OCR]);
+    expect(EXPECTED_NO_OCR).toHaveLength(20);
   });
 });
-

@@ -629,9 +629,21 @@ async function completeRender(
       })),
       { width: profile.width, height: profile.height },
     );
+    // S-D D1: sample the longest cue (midpoint) for the pixel/OCR checks.
+    const longestCue = doc.captions.cues.reduce(
+      (best, cue) =>
+        cue.endMs - cue.startMs > best.endMs - best.startMs ? cue : best,
+      doc.captions.cues[0],
+    );
+    const ocrPath = process.env.OCR_PATH;
     qaReport = await runQa({
       outputPath,
       ffprobePath: deps.policy.ffprobePath,
+      ffmpegPath: deps.policy.ffmpegPath,
+      ...(ocrPath !== undefined && ocrPath !== "" ? { ocrPath } : {}),
+      ...(ocrPath !== undefined && ocrPath !== ""
+        ? { ocrLang: process.env.OCR_LANG && process.env.OCR_LANG !== "" ? process.env.OCR_LANG : "eng" }
+        : {}),
       artifactHash,
       profileHash: claimed.profileHash,
       profile: {
@@ -644,6 +656,11 @@ async function completeRender(
       captionPlan: {
         expectedCueCount: doc.captions.cues.length,
         cueGeometry,
+        sampleTimeMs:
+          longestCue !== undefined
+            ? Math.floor((longestCue.startMs + longestCue.endMs) / 2)
+            : null,
+        ...(longestCue !== undefined ? { sampleText: longestCue.text } : {}),
       },
       timeoutMs: 120_000,
     });

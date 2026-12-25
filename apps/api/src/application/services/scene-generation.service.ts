@@ -156,6 +156,13 @@ export class SceneGenerationService {
         analyticsJson,
       });
 
+      // S-D D2 (FR-009): one ranking order across strategies — candidates
+      // are persisted by score descending (retention replay scores and the
+      // weighted semantic scores share the 0…1 scale), so `rank` reflects
+      // the ranking rather than discovery order. Deterministic tie-break on
+      // the source start time.
+      persist.sort((a, b) => b.score - a.score || a.startTime - b.startTime);
+
       let rank = 0;
       for (const candidate of persist) {
         rank++;
