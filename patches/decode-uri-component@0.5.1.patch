@@ -1,0 +1,16 @@
+diff --git a/index.js b/index.js
+--- a/index.js
++++ b/index.js
+@@ -139,1 +139,1 @@
+-export default function decodeUriComponent(encodedURI) {
++function decodeUriComponent(encodedURI) {
+@@ -151,1 +151,3 @@
+ }
++module.exports = decodeUriComponent;
++module.exports.default = decodeUriComponent;
+diff --git a/package.json b/package.json
+--- a/package.json
++++ b/package.json
+@@ -13,1 +13,1 @@
+-	"type": "module",
++	"type": "commonjs",

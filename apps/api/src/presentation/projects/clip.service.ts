@@ -140,7 +140,7 @@ export class ClipService {
     }
 
     const storageKey = `clips/${projectId}/${randomUUID()}.mp4`;
-    let uploaded = false;
+    let uploadAttempted = false;
     let clipId: string | undefined;
     try {
       const clip = await this.clipRepo.create({
@@ -152,8 +152,10 @@ export class ClipService {
         duration,
       });
       clipId = clip.id;
+      // Mark before calling the provider: a failed/timeout upload may have
+      // persisted an object even though the promise rejected.
+      uploadAttempted = true;
       await this.storage.upload(file.buffer, storageKey, MimeTypes.VIDEO_MP4);
-      uploaded = true;
       await this.clipRepo.update(clip.id, {
         status: "completed",
         fileUrl: storageKey,
@@ -170,7 +172,7 @@ export class ClipService {
       this.logger.log(`Editor clip saved: ${clip.id} for project ${projectId}`);
       return { clipId: clip.id, status: "completed" };
     } catch (error) {
-      if (uploaded) await this.storage.delete(storageKey).catch(() => undefined);
+      if (uploadAttempted) await this.storage.delete(storageKey).catch(() => undefined);
       if (clipId) await this.clipRepo.delete(clipId).catch(() => undefined);
       throw error;
     }

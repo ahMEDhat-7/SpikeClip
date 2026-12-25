@@ -66,19 +66,14 @@ export class PaymentsService {
     }
 
     const priceId = PLAN_PRICES[plan][interval];
-    const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3000";
 
     const session = await this.stripe.checkout.sessions.create(
       {
         customer: customerId,
         mode: "subscription",
         line_items: [{ price: priceId, quantity: 1 }],
-        success_url: successUrl
-          ? `${frontendUrl}${successUrl}`
-          : `${frontendUrl}/dashboard?upgraded=true`,
-        cancel_url: cancelUrl
-          ? `${frontendUrl}${cancelUrl}`
-          : `${frontendUrl}/pricing`,
+        success_url: this.resolveFrontendUrl(successUrl, "/dashboard?upgraded=true"),
+        cancel_url: this.resolveFrontendUrl(cancelUrl, "/pricing"),
         metadata: { userId: user.id, plan },
         subscription_data: { metadata: { userId: user.id, plan } },
       },
@@ -102,8 +97,7 @@ export class PaymentsService {
 
     const session = await this.stripe.billingPortal.sessions.create({
       customer: user.stripeCustomerId,
-      return_url:
-        returnUrl || `${process.env.FRONTEND_URL || "http://localhost:3000"}/dashboard`,
+      return_url: this.resolveFrontendUrl(returnUrl, "/dashboard"),
     });
 
     this.logger.log(`Portal session created for user ${userId}`);
@@ -121,8 +115,18 @@ export class PaymentsService {
         const session = event.data.object as Stripe.Checkout.Session;
         const userId = session.metadata?.userId;
         const plan = session.metadata?.plan;
-        if (userId && plan) {
-          await this.activatePlan(userId, plan as string);
+        const customerId = typeof session.customer === "string"
+          ? session.customer
+          : session.customer?.id;
+        const owner = customerId
+          ? await this.userRepository.findByStripeCustomerId(customerId)
+          : null;
+        // Metadata is not an ownership proof. The Stripe customer must already
+        // be bound to the same local account before a paid plan is activated.
+        if (userId && owner?.id === userId && (plan === "pro" || plan === "team")) {
+          await this.activatePlan(userId, plan);
+        } else {
+          this.logger.warn("Ignoring checkout completion with unverified customer ownership");
         }
         break;
       }
@@ -131,9 +135,13 @@ export class PaymentsService {
         const customerId = typeof subscription.customer === "string"
           ? subscription.customer
           : subscription.customer.id;
-        const resolvedUserId =
-          subscription.metadata?.userId ??
-          (await this.userRepository.findByStripeCustomerId(customerId))?.id;
+        const owner = await this.userRepository.findByStripeCustomerId(customerId);
+        const metadataUserId = subscription.metadata?.userId;
+        if (!owner || (metadataUserId && metadataUserId !== owner.id)) {
+          this.logger.warn("Ignoring subscription update with unverified customer ownership");
+          break;
+        }
+        const resolvedUserId = owner.id;
         if (resolvedUserId) {
           const status = subscription.status;
           if (status === "active") {
@@ -151,12 +159,13 @@ export class PaymentsService {
         const customerId = typeof subscription.customer === "string"
           ? subscription.customer
           : subscription.customer.id;
-        const resolvedUserId =
-          subscription.metadata?.userId ??
-          (await this.userRepository.findByStripeCustomerId(customerId))?.id;
-        if (resolvedUserId) {
-          await this.deactivatePlan(resolvedUserId);
+        const owner = await this.userRepository.findByStripeCustomerId(customerId);
+        const metadataUserId = subscription.metadata?.userId;
+        if (!owner || (metadataUserId && metadataUserId !== owner.id)) {
+          this.logger.warn("Ignoring subscription deletion with unverified customer ownership");
+          break;
         }
+        await this.deactivatePlan(owner.id);
         break;
       }
       case "invoice.payment_failed": {
@@ -178,6 +187,37 @@ export class PaymentsService {
       throw new BadRequestException("Stripe is not configured");
     }
     return this.stripe.webhooks.constructEvent(payload, sig, secret);
+  }
+
+  /**
+   * Stripe return URLs are supplied by the browser. Resolve them against the
+   * configured frontend origin and reject cross-origin destinations to prevent
+   * checkout/portal open redirects and trusted-brand phishing links.
+   */
+  private resolveFrontendUrl(value: string | undefined, fallbackPath: string): string {
+    const configuredOrigin = process.env.FRONTEND_URL || "http://localhost:3000";
+    let base: URL;
+    let destination: URL;
+    try {
+      base = new URL(configuredOrigin);
+      destination = new URL(value || fallbackPath, base);
+    } catch {
+      throw new BadRequestException("Invalid frontend return URL configuration");
+    }
+
+    if (
+      !["http:", "https:"].includes(base.protocol) ||
+      destination.origin !== base.origin ||
+      !["http:", "https:"].includes(destination.protocol) ||
+      destination.username ||
+      destination.password
+    ) {
+      throw new BadRequestException("Return URL must remain on the configured frontend origin");
+    }
+    if (process.env.NODE_ENV?.toLowerCase() === "production" && base.protocol !== "https:") {
+      throw new BadRequestException("Production frontend URLs must use HTTPS");
+    }
+    return destination.toString();
   }
 
   private async activatePlan(userId: string, plan: string): Promise<void> {

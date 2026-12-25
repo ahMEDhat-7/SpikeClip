@@ -102,7 +102,7 @@ Set `STORAGE_DRIVER=minio` in `.env` to use MinIO. Music uploads require the sto
 | **Lint & Type Check** | `tsc --noEmit` across all packages |
 | **Prisma Schema Validation** | Validates Prisma schema against Postgres |
 | **Unit Tests** | Shared (90 tests) + API (126 tests) with coverage |
-| **Security Audit** | `pnpm audit --audit-level=high` (non-blocking) |
+| **Security Audit** | `pnpm audit --audit-level=high` (blocking for high/critical advisories) |
 | **Build All Packages** | `pnpm build` (Next.js + NestJS) |
 
 ### CD Pipeline (4 jobs)

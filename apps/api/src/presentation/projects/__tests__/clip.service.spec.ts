@@ -114,6 +114,16 @@ describe("ClipService project isolation and editor exports", () => {
     expect(clipRepo.delete).toHaveBeenCalledWith("clip-1");
   });
 
+  it("removes a possibly partial object when the storage upload rejects", async () => {
+    const { service, clipRepo, storage } = makeService();
+    storage.upload.mockRejectedValueOnce(new Error("connection lost after write"));
+    await expect(service.exportEditorClip("user-1", "project-1", validFile(), {
+      sceneId: "scene-1", sourceId: "source-1",
+    })).rejects.toThrow("connection lost after write");
+    expect(storage.delete).toHaveBeenCalledWith(expect.stringMatching(/^clips\/project-1\/.+\.mp4$/));
+    expect(clipRepo.delete).toHaveBeenCalledWith("clip-1");
+  });
+
   it("saves a completed editor export against valid scene/source records", async () => {
     const { service, clipRepo, userRepo, storage } = makeService();
     await expect(service.exportEditorClip("user-1", "project-1", validFile(), {
