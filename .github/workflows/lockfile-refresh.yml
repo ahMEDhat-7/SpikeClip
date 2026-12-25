@@ -3,6 +3,8 @@ name: Temporary lockfile refresh
 on:
   push:
     branches: [security/hardening-and-branch-sync]
+  pull_request:
+    branches: [main]
 
 permissions:
   contents: read
