@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="560" viewBox="0 0 1200 560" role="img" aria-labelledby="title desc">
+  <title id="title">SpikeClip — turn long videos into standout shorts</title>
+  <desc id="desc">A dark editorial video workspace with a moving audience heatmap, selected highlight ranges, and vertical clip previews.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#17151a"/><stop offset="1" stop-color="#29212a"/></linearGradient>
+    <linearGradient id="red" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#f05b78"/><stop offset="1" stop-color="#ff8a75"/></linearGradient>
+    <linearGradient id="green" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#43b883"/><stop offset="1" stop-color="#8ad6a8"/></linearGradient>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#fff" opacity=".13"/></pattern>
+    <filter id="glow"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <clipPath id="panel"><rect x="44" y="44" width="1112" height="472" rx="26"/></clipPath>
+  </defs>
+  <rect width="1200" height="560" rx="30" fill="url(#bg)"/>
+  <rect width="1200" height="560" rx="30" fill="url(#dots)"/>
+  <g clip-path="url(#panel)">
+    <circle cx="1010" cy="80" r="230" fill="#ef5674" opacity=".08"/>
+    <circle cx="140" cy="480" r="240" fill="#48b987" opacity=".06"/>
+    <text x="84" y="112" fill="#f4eee9" font-family="Inter,Arial,sans-serif" font-size="17" font-weight="700" letter-spacing="4">SPIKECLIP / CREATOR WORKSPACE</text>
+    <text x="84" y="178" fill="#fffaf7" font-family="Inter,Arial,sans-serif" font-size="54" font-weight="750" letter-spacing="-2">Find the moments</text>
+    <text x="84" y="238" fill="#fffaf7" font-family="Inter,Arial,sans-serif" font-size="54" font-weight="750" letter-spacing="-2">worth replaying.</text>
+    <text x="86" y="278" fill="#c8bdc3" font-family="Inter,Arial,sans-serif" font-size="18">Real audience signals. Sharper clips. Less guesswork.</text>
+    <g transform="translate(84 328)">
+      <rect width="660" height="132" rx="16" fill="#211e25" stroke="#51434d"/>
+      <text x="22" y="30" fill="#b8adb4" font-family="Inter,Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="2">AUDIENCE REWATCH HEATMAP</text>
+      <g transform="translate(22 48)">
+        <rect x="0" y="0" width="616" height="54" rx="8" fill="#312831"/>
+        <g fill="url(#red)">
+          <rect x="8" y="37" width="13" height="9" rx="3"/><rect x="27" y="29" width="13" height="17" rx="3"/><rect x="46" y="22" width="13" height="24" rx="3"/>
+          <rect x="65" y="32" width="13" height="14" rx="3"/><rect x="84" y="16" width="13" height="30" rx="3"/><rect x="103" y="8" width="13" height="38" rx="3"/>
+          <rect x="122" y="20" width="13" height="26" rx="3"/><rect x="141" y="29" width="13" height="17" rx="3"/><rect x="160" y="34" width="13" height="12" rx="3"/>
+          <rect x="179" y="18" width="13" height="28" rx="3"/><rect x="198" y="7" width="13" height="39" rx="3"/><rect x="217" y="3" width="13" height="43" rx="3"/>
+          <rect x="236" y="13" width="13" height="33" rx="3"/><rect x="255" y="24" width="13" height="22" rx="3"/><rect x="274" y="31" width="13" height="15" rx="3"/>
+          <rect x="293" y="27" width="13" height="19" rx="3"/><rect x="312" y="14" width="13" height="32" rx="3"/><rect x="331" y="5" width="13" height="41" rx="3"/>
+          <rect x="350" y="11" width="13" height="35" rx="3"/><rect x="369" y="25" width="13" height="21" rx="3"/><rect x="388" y="34" width="13" height="12" rx="3"/>
+          <rect x="407" y="29" width="13" height="17" rx="3"/><rect x="426" y="19" width="13" height="27" rx="3"/><rect x="445" y="9" width="13" height="37" rx="3"/>
+          <rect x="464" y="20" width="13" height="26" rx="3"/><rect x="483" y="31" width="13" height="15" rx="3"/><rect x="502" y="36" width="13" height="10" rx="3"/>
+          <rect x="521" y="25" width="13" height="21" rx="3"/><rect x="540" y="15" width="13" height="31" rx="3"/><rect x="559" y="29" width="13" height="17" rx="3"/><rect x="578" y="36" width="13" height="10" rx="3"/>
+        </g>
+        <rect x="188" y="-5" width="112" height="64" rx="8" fill="none" stroke="#ffb2bf" stroke-width="2" filter="url(#glow)"/>
+        <rect x="188" y="-5" width="112" height="64" rx="8" fill="#f05b78" opacity=".08"/>
+        <rect x="188" y="-5" width="112" height="64" rx="8" fill="none" stroke="#ffb2bf" stroke-width="2" stroke-dasharray="5 7">
+          <animate attributeName="stroke-dashoffset" from="0" to="-24" dur="2.4s" repeatCount="indefinite"/>
+        </rect>
+      </g>
+    </g>
+    <g transform="translate(794 112)">
+      <rect width="290" height="348" rx="20" fill="#211e25" stroke="#51434d"/>
+      <text x="24" y="34" fill="#b8adb4" font-family="Inter,Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="2">SHORT PREVIEW</text>
+      <rect x="24" y="54" width="242" height="238" rx="12" fill="#39303b"/>
+      <rect x="24" y="54" width="242" height="238" rx="12" fill="url(#dots)"/>
+      <circle cx="145" cy="143" r="58" fill="#f05b78" opacity=".22"/>
+      <circle cx="145" cy="132" r="31" fill="#e9c8bd"/>
+      <path d="M86 238 Q93 177 145 177 Q197 177 204 238Z" fill="url(#red)"/>
+      <rect x="45" y="252" width="200" height="25" rx="6" fill="#151319" opacity=".88"/>
+      <text x="145" y="270" text-anchor="middle" fill="#fff" font-family="Inter,Arial,sans-serif" font-size="12" font-weight="700">THE BIG MOMENT</text>
+      <rect x="24" y="310" width="112" height="8" rx="4" fill="#51434d"/>
+      <rect x="24" y="310" width="76" height="8" rx="4" fill="url(#green)">
+        <animate attributeName="width" values="56;100;56" dur="3.2s" repeatCount="indefinite"/>
+      </rect>
+      <text x="266" y="320" text-anchor="end" fill="#c8bdc3" font-family="monospace" font-size="11">00:32</text>
+    </g>
+    <g transform="translate(84 486)">
+      <circle cx="7" cy="0" r="5" fill="#55c18c"/><text x="22" y="5" fill="#c8bdc3" font-family="Inter,Arial,sans-serif" font-size="12">DISCOVER</text>
+      <path d="M114 0h38" stroke="#66545f" stroke-width="1.5"/><circle cx="164" cy="0" r="5" fill="#f06a83"/><text x="179" y="5" fill="#c8bdc3" font-family="Inter,Arial,sans-serif" font-size="12">EDIT</text>
+      <path d="M231 0h38" stroke="#66545f" stroke-width="1.5"/><circle cx="281" cy="0" r="5" fill="#55c18c"/><text x="296" y="5" fill="#c8bdc3" font-family="Inter,Arial,sans-serif" font-size="12">RENDER</text>
+    </g>
+  </g>
+</svg>
