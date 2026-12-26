@@ -85,7 +85,10 @@ function LoginContent() {
         await authApi.signIn({ email: email.trim(), password });
       }
       await refreshUser();
-      router.push(callbackUrl);
+      // Full navigation is more reliable than client-side push here: it
+      // guarantees the new session cookie is sent on the next request.
+      window.location.href = callbackUrl;
+      return;
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Authentication failed. Please try again.");
     } finally {
