@@ -53,12 +53,12 @@ export default defineConfig({
       // Use the production server for E2E: it exercises the real built
       // artifact and avoids the Turbopack dev font-manifest resolution issue
       // (next/font/google multi-font) that can block page compilation on a
-      // fresh CI cache. Build is idempotent; `reuseExistingServer` reuses a
-      // running dev/prod server on :3000 locally.
-      command: "pnpm --filter @spikeclip/web build && pnpm --filter @spikeclip/web start",
+      // fresh CI cache. CI builds the web app explicitly before this job;
+      // locally, build first or run a server on :3000 (reuseExistingServer).
+      command: "pnpm --filter @spikeclip/web start",
       url: baseURL,
       reuseExistingServer: true,
-      timeout: 300_000,
+      timeout: 120_000,
       stdout: "ignore",
       stderr: "pipe",
     },

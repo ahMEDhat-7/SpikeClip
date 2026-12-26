@@ -41,8 +41,16 @@ export async function signUp(
   await page.getByLabel("Name").fill(options.name);
   await page.getByLabel("Email").fill(options.email);
   await page.getByLabel("Password", { exact: true }).fill(TEST_PASSWORD);
-  await page.locator('form').getByRole("button", { name: "Create account", exact: true }).click();
-  await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+  const submit = page.locator("form").getByRole("button", { name: "Create account", exact: true });
+  await submit.click();
+  // Wait for the auth response, then for the client-side redirect that follows
+  // a successful sign-up (refreshUser + router.push). Falling back to a URL
+  // assertion alone is flaky when the API is warm-starting.
+  await page.waitForResponse(
+    (r) => r.url().includes("/api/auth/") && r.request().method() === "POST",
+    { timeout: 30_000 },
+  ).catch(() => null);
+  await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 30_000 });
 }
 
 /** Sign out through the header user menu (the only sign-out affordance). */
