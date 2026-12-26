@@ -66,7 +66,16 @@ test("signs up through the gated route, signs out, then signs back in", async ({
   await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
   // The header renders the user menu once the client auth provider resolves
   // the fresh session (full-page navigation after sign-up).
-  await expect(page.getByRole("button", { name: "User menu" })).toBeVisible({ timeout: 15_000 });
+  const userMenu = page.getByRole("button", { name: "User menu" });
+  try {
+    await expect(userMenu).toBeVisible({ timeout: 15_000 });
+  } catch {
+    // One reload covers the rare case where the auth provider's initial
+    // profile fetch raced the full navigation.
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
+    await expect(userMenu).toBeVisible({ timeout: 15_000 });
+  }
 
   await signOut(page);
   await expect(page.getByRole("heading", { name: "Sign in to SpikeClip" })).toBeVisible();

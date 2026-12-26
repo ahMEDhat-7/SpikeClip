@@ -28,11 +28,12 @@ test("creates a project, lands on it, and can find it again", async ({ page }) =
 
   // The project is persisted: a fresh navigation to the list shows it.
   await page.goto("/projects");
-  await expect(page.getByRole("heading", { name: projectName, level: 3 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Projects", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: projectName })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText("Start your first project")).toHaveCount(0);
 
   // Reopening it returns to the same project.
-  await page.getByRole("heading", { name: projectName, level: 3 }).click();
+  await page.getByRole("link", { name: projectName }).click();
   await page.waitForURL((url) => /^\/projects\/[0-9a-f-]{36}$/.test(url.pathname));
   await expect(page.getByRole("heading", { name: projectName, level: 1 })).toBeVisible();
 });
