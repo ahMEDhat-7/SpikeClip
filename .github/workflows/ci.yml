@@ -289,11 +289,20 @@ jobs:
       - name: Install FFmpeg
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg
       # Playwright's webServer starts the API (`nest start --watch`) and the
-      # Next dev server itself (reuseExistingServer, so a local dev pair is
-      # reused when present). Migrate first: the API health gate checks the
-      # database on boot.
+      # Next production server itself (reuseExistingServer, so a local
+      # dev/prod pair is reused when present). Migrate first: the API health
+      # gate checks the database on boot.
       - name: Prepare database
         run: pnpm --filter @spikeclip/api exec prisma migrate deploy
+      # Build the web app before Playwright starts it via `next start` (the
+      # e2e job does not reuse the separate "Build All Packages" job's
+      # workspace). This also dodges the Turbopack dev font-manifest
+      # resolution flake on a fresh cache.
+      - name: Build web app
+        run: pnpm --filter @spikeclip/web build
+        env:
+          # `next build` evaluates server routes; provide a harmless base URL.
+          INTERNAL_API_URL: http://localhost:3001
       - name: Run Playwright browser suites
         run: pnpm test:ui
       # Traces/screenshots (retain-on-failure / only-on-failure) are the only

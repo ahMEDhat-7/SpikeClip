@@ -277,7 +277,24 @@ describe("ContentMap transcription (e2e)", () => {
       strategy: "semantic",
       explanation: expect.stringContaining("semantic candidate"),
     });
-    expect(res.body.moments[0].signals).toHaveLength(5);
+    // v2 (S-D D2 / FR-009): 8 scoring dimensions (contextDependency is a penalty).
+    const factors = res.body.moments[0].signals.map((s: { factor: string }) => s.factor).sort();
+    expect(factors).toEqual([
+      "contextDependency",
+      "emotionalEngagement",
+      "engagement",
+      "hook",
+      "informationValue",
+      "narrative",
+      "standalone",
+      "visualAudioEngagement",
+    ]);
+    for (const signal of res.body.moments[0].signals) {
+      expect(typeof signal.score).toBe("number");
+      expect(signal.score).toBeGreaterThanOrEqual(0);
+      expect(signal.score).toBeLessThanOrEqual(1);
+      expect(Array.isArray(signal.reasons)).toBe(true);
+    }
     for (const evidence of res.body.moments[0].evidence) {
       expect(evidence.sourceEndSec).toBeGreaterThanOrEqual(evidence.sourceStartSec);
     }
