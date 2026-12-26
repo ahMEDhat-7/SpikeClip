@@ -15,11 +15,11 @@ test("creates a project, lands on it, and can find it again", async ({ page }) =
 
   await page.waitForURL((url) => url.pathname === "/projects");
   await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
-  await expect(page.getByText("No projects yet")).toBeVisible();
+  await expect(page.getByText("Start your first project")).toBeVisible();
 
-  await page.getByRole("button", { name: "New Project" }).click();
-  await page.getByPlaceholder("Project name").fill(projectName);
-  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await page.getByRole("button", { name: "New project" }).click();
+  await page.getByLabel("Name").fill(projectName);
+  await page.getByRole("button", { name: "Create project", exact: true }).click();
 
   await page.waitForURL((url) => /^\/projects\/[0-9a-f-]{36}$/.test(url.pathname));
   await expect(page.getByRole("heading", { name: projectName })).toBeVisible();
@@ -27,7 +27,7 @@ test("creates a project, lands on it, and can find it again", async ({ page }) =
   // The project is persisted: a fresh navigation to the list shows it.
   await page.goto("/projects");
   await expect(page.getByRole("heading", { name: projectName, level: 3 })).toBeVisible();
-  await expect(page.getByText("No projects yet")).toHaveCount(0);
+  await expect(page.getByText("Start your first project")).toHaveCount(0);
 
   // Reopening it returns to the same project.
   await page.getByRole("heading", { name: projectName, level: 3 }).click();
@@ -40,10 +40,10 @@ test("cancelling the create dialog leaves the list untouched", async ({ page }) 
   await signUp(page, { email: uniqueEmail("cancel"), name: "UI Cancel Owner" });
 
   await page.waitForURL((url) => url.pathname === "/projects");
-  await page.getByRole("button", { name: "New Project" }).click();
-  await page.getByPlaceholder("Project name").fill("Never created");
+  await page.getByRole("button", { name: "New project" }).click();
+  await page.getByLabel("Name").fill("Never created");
   await page.getByRole("button", { name: "Cancel" }).click();
 
-  await expect(page.getByText("No projects yet")).toBeVisible();
-  await expect(page.getByPlaceholder("Project name")).toHaveCount(0);
+  await expect(page.getByText("Start your first project")).toBeVisible();
+  await expect(page.getByLabel("Name")).toHaveCount(0);
 });

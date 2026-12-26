@@ -14,7 +14,7 @@ test("redirects an unauthenticated visitor away from a protected route", async (
 
   await page.waitForURL((url) => url.pathname === "/login");
   expect(new URL(page.url()).searchParams.get("callbackUrl")).toBe("/profile");
-  await expect(page.getByRole("heading", { name: "Welcome to SpikeClip" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in to SpikeClip" })).toBeVisible();
 });
 
 // S-C (C2): /projects was missing from the matcher, so an anonymous visitor
@@ -24,7 +24,7 @@ test("redirects an unauthenticated visitor away from /projects with a safe callb
 
   await page.waitForURL((url) => url.pathname === "/login");
   expect(new URL(page.url()).searchParams.get("callbackUrl")).toBe("/projects");
-  await expect(page.getByRole("heading", { name: "Welcome to SpikeClip" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in to SpikeClip" })).toBeVisible();
 });
 
 test("refuses a too-short password before sending any request", async ({ page }) => {
@@ -40,7 +40,7 @@ test("refuses a too-short password before sending any request", async ({ page })
   await page.getByLabel("Email").fill(uniqueEmail("short"));
   // Deliberately below `emailAndPassword.minPasswordLength` (8).
   await page.getByLabel("Password", { exact: true }).fill("short");
-  await page.getByRole("button", { name: "Create account", exact: true }).click();
+  await page.locator('form').getByRole("button", { name: "Create account", exact: true }).click();
 
   // Several elements can carry role="alert" (the form error plus the toast
   // live region), so scope by text instead of assuming a single match.
@@ -50,7 +50,7 @@ test("refuses a too-short password before sending any request", async ({ page })
   expect(authRequests).toHaveLength(0);
   await expect(page).toHaveURL(/\/login/);
   // Still on the form: no session was created.
-  await expect(page.getByRole("button", { name: "Create account", exact: true })).toBeEnabled();
+  await expect(page.locator('form').getByRole("button", { name: "Create account", exact: true })).toBeEnabled();
 });
 
 test("signs up through the gated route, signs out, then signs back in", async ({ page }) => {
@@ -67,18 +67,18 @@ test("signs up through the gated route, signs out, then signs back in", async ({
   await expect(page.getByRole("button", { name: "User menu" })).toBeVisible();
 
   await signOut(page);
-  await expect(page.getByRole("heading", { name: "Welcome to SpikeClip" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in to SpikeClip" })).toBeVisible();
 
   // A wrong password must not open a session.
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill("definitely-not-it");
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.locator('form').getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("alert")).toBeVisible();
   await expect(page).toHaveURL(/\/login/);
 
   // The real password does.
   await page.getByLabel("Password", { exact: true }).fill(TEST_PASSWORD);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.locator('form').getByRole("button", { name: "Sign in", exact: true }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"));
   await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
 

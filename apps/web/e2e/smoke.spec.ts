@@ -16,10 +16,10 @@ test("landing page renders its headline", async ({ page }) => {
 
 test("login page renders the sign-in form and its provider options", async ({ page }) => {
   await page.goto("/login");
-  await expect(page.getByRole("heading", { name: "Welcome to SpikeClip" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in to SpikeClip" })).toBeVisible();
   await expect(page.getByLabel("Email")).toBeVisible();
   await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(page.locator('form').getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
   // Sign-in is the default mode; sign-up is opt-in.
   await expect(page.getByLabel("Name")).toHaveCount(0);

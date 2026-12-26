@@ -24,11 +24,12 @@ export async function showSignUpForm(page: Page): Promise<void> {
   // probing, otherwise a pre-hydration probe reports "not visible" and the
   // form is silently left in sign-in mode.
   await page.getByLabel("Email").waitFor({ state: "visible" });
-  const toggle = page.getByRole("button", { name: "Create an account", exact: true });
-  if (await toggle.isVisible().catch(() => false)) {
-    await toggle.click();
+  const nameField = page.getByLabel("Name");
+  if (!(await nameField.isVisible().catch(() => false))) {
+    // Mode switch button (redesigned login): "Create account".
+    await page.getByRole("button", { name: "Create account", exact: true }).first().click();
   }
-  await page.getByLabel("Name").waitFor({ state: "visible" });
+  await nameField.waitFor({ state: "visible" });
 }
 
 /** Fill and submit the sign-up form, then wait until the login page is left. */
@@ -40,7 +41,7 @@ export async function signUp(
   await page.getByLabel("Name").fill(options.name);
   await page.getByLabel("Email").fill(options.email);
   await page.getByLabel("Password", { exact: true }).fill(TEST_PASSWORD);
-  await page.getByRole("button", { name: "Create account", exact: true }).click();
+  await page.locator('form').getByRole("button", { name: "Create account", exact: true }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"));
 }
 
