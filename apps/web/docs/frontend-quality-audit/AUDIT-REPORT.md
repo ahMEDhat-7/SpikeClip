@@ -40,7 +40,7 @@ Overflow/responsive matrix: 320x568, 375x812, 390x844, 430x932, 640x960, 768x102
 - Contrast token follow-up needed (primary/accent/muted on some dark surfaces) — design decision (see ACCESSIBILITY-REPORT).
 - Lighthouse report artifact not produced (MCP tool error/no payload). DevTools traces show good local LCP/CLS.
 - Studio/editor fully populated states blocked by missing processed media in local env.
-- `middleware` deprecation warning (Next.js "proxy" migration) not addressed (behavior-sensitive).
+- `middleware` deprecation warning (Next.js "proxy" migration) — **resolved in Phase 1**: `src/proxy.ts` now composes next-intl locale negotiation with the auth gate.
 - Pre-existing `overflow-x:hidden` on html/body retained (no overflow observed).
 
 ## Final assessment

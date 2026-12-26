@@ -54,7 +54,7 @@ function FAQItem({ question, answer }: { question: string; answer: string }) {
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="flex w-full items-center justify-between py-5 text-left gap-4 cursor-pointer group"
+        className="flex w-full items-center justify-between py-5 text-start gap-4 cursor-pointer group"
         aria-expanded={isOpen}
       >
         <span className="text-sm sm:text-base font-medium text-foreground group-hover:text-primary transition-colors">
@@ -68,7 +68,7 @@ function FAQItem({ question, answer }: { question: string; answer: string }) {
         />
       </button>
       {isOpen && (
-        <div className="pb-5 pr-8">
+        <div className="pb-5 pe-8">
           <p className="text-sm text-muted-foreground leading-relaxed">{answer}</p>
         </div>
       )}

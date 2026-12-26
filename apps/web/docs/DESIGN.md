@@ -1,539 +1,396 @@
 ---
-version: alpha
-name: Cursor-design-analysis
-description: An AI-first code editor whose marketing site reads like a quietly-confident developer-tools brand with a warm-cream editorial canvas (`#f7f7f4`) instead of the typical dark IDE atmosphere. Near-black warm ink (`#26251e`) carries body and display alike — display sits at weight 400 with negative letter-spacing for a magazine feel rather than a bold tech voice. The single brand voltage is **Cursor Orange** (`#f54e00`) reserved for primary CTAs and the wordmark. A signature pastel timeline palette (peach, mint, blue, lavender, gold) marks AI-action stages (Thinking / Reading / Editing / Grepping / Done) — only inside in-product timeline visualizations. Cards use minimal hairlines, no shadows, generous 80px section rhythm. CursorGothic for display/body, JetBrains Mono on every code surface (which is roughly half the page).
-
-> **Studio editing direction — OpenReel integration.** The in-product Clip Studio timeline and agent surfaces are inspired by the open-source [OpenReel](https://openreel.video) architecture ([MIT](https://github.com/Augani/openreel-video)): a non-destructive multi-track timeline, a typed editing-tool registry shared by manual and AI edits, a model-agnostic AI agent (OpenAI / Anthropic / local, dry-run planning, undo-a-turn), and hybrid rendering (server `yt-dlp` ingest/transcode + in-browser WebCodecs/WebGPU compositing/export). This design system's pastel timeline palette is reused to mark the AI editing-action stages inside the studio.
-
-colors:
-  primary: "#f54e00"
-  primary-active: "#d04200"
-  ink: "#26251e"
-  body: "#5a5852"
-  body-strong: "#26251e"
-  muted: "#807d72"
-  muted-soft: "#a09c92"
-  hairline: "#e6e5e0"
-  hairline-soft: "#efeee8"
-  hairline-strong: "#cfcdc4"
-  canvas: "#f7f7f4"
-  canvas-soft: "#fafaf7"
-  surface-card: "#ffffff"
-  surface-strong: "#e6e5e0"
-  on-primary: "#ffffff"
-  timeline-thinking: "#dfa88f"
-  timeline-grep: "#9fc9a2"
-  timeline-read: "#9fbbe0"
-  timeline-edit: "#c0a8dd"
-  timeline-done: "#c08532"
-  semantic-error: "#cf2d56"
-  semantic-success: "#1f8a65"
-
-typography:
-  display-mega:
-    fontFamily: "'CursorGothic', system-ui, 'Helvetica Neue', Helvetica, Arial, sans-serif"
-    fontSize: 72px
-    fontWeight: 400
-    lineHeight: 1.1
-    letterSpacing: -2.16px
-  display-lg:
-    fontFamily: "'CursorGothic', sans-serif"
-    fontSize: 36px
-    fontWeight: 400
-    lineHeight: 1.2
-    letterSpacing: -0.72px
-  display-md:
-    fontFamily: "'CursorGothic', sans-serif"
-    fontSize: 26px
-    fontWeight: 400
-    lineHeight: 1.25
-    letterSpacing: -0.325px
-  display-sm:
-    fontFamily: "'CursorGothic', sans-serif"
-    fontSize: 22px
-    fontWeight: 400
-    lineHeight: 1.3
-    letterSpacing: -0.11px
-  title-md:
-    fontFamily: "'CursorGothic', sans-serif"
-    fontSize: 18px
-    fontWeight: 600
-    lineHeight: 1.4
-    letterSpacing: 0
-  title-sm:
-    fontFamily: "'CursorGothic', sans-serif"
-    fontSize: 16px
-    fontWeight: 600
-    lineHeight: 1.4
-    letterSpacing: 0
-  body-md:
-    fontFamily: "'CursorGothic', sans-serif"
-    fontSize: 16px
-    fontWeight: 400
-    lineHeight: 1.5
-    letterSpacing: 0
-  body-tracked:
-    fontFamily: "'CursorGothic', sans-serif"
-    fontSize: 16px
-    fontWeight: 400
-    lineHeight: 1.5
-    letterSpacing: 0.08px
-  body-sm:
-    fontFamily: "'CursorGothic', sans-serif"
-    fontSize: 14px
-    fontWeight: 400
-    lineHeight: 1.5
-    letterSpacing: 0
-  caption:
-    fontFamily: "'CursorGothic', sans-serif"
-    fontSize: 13px
-    fontWeight: 400
-    lineHeight: 1.4
-    letterSpacing: 0
-  caption-uppercase:
-    fontFamily: "'CursorGothic', sans-serif"
-    fontSize: 11px
-    fontWeight: 600
-    lineHeight: 1.4
-    letterSpacing: 0.88px
-    textTransform: uppercase
-  code:
-    fontFamily: "'JetBrains Mono', 'Fira Code', monospace"
-    fontSize: 13px
-    fontWeight: 400
-    lineHeight: 1.5
-    letterSpacing: 0
-  button:
-    fontFamily: "'CursorGothic', sans-serif"
-    fontSize: 14px
-    fontWeight: 500
-    lineHeight: 1.0
-    letterSpacing: 0
-  nav-link:
-    fontFamily: "'CursorGothic', sans-serif"
-    fontSize: 14px
-    fontWeight: 500
-    lineHeight: 1.4
-    letterSpacing: 0
-
-rounded:
-  none: 0px
-  xs: 4px
-  sm: 6px
-  md: 8px
-  lg: 12px
-  xl: 16px
-  pill: 9999px
-  full: 9999px
-
-spacing:
-  xxs: 4px
-  xs: 8px
-  sm: 12px
-  base: 16px
-  md: 20px
-  lg: 24px
-  xl: 32px
-  xxl: 48px
-  section: 80px
-
-components:
-  top-nav:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink}"
-    typography: "{typography.nav-link}"
-    height: 64px
-  button-primary:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.on-primary}"
-    typography: "{typography.button}"
-    rounded: "{rounded.md}"
-    padding: 10px 18px
-    height: 40px
-  button-primary-active:
-    backgroundColor: "{colors.primary-active}"
-    textColor: "{colors.on-primary}"
-    rounded: "{rounded.md}"
-  button-secondary:
-    backgroundColor: "{colors.surface-card}"
-    textColor: "{colors.ink}"
-    typography: "{typography.button}"
-    rounded: "{rounded.md}"
-    padding: 9px 17px
-    height: 40px
-  button-tertiary-text:
-    backgroundColor: transparent
-    textColor: "{colors.ink}"
-    typography: "{typography.button}"
-  button-download:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.canvas}"
-    typography: "{typography.button}"
-    rounded: "{rounded.md}"
-    padding: 12px 20px
-    height: 44px
-  hero-band:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink}"
-    typography: "{typography.display-mega}"
-    padding: 80px
-  ide-mockup-card:
-    backgroundColor: "{colors.surface-card}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.lg}"
-    padding: 0
-  ide-pane:
-    backgroundColor: "{colors.canvas-soft}"
-    textColor: "{colors.body}"
-    typography: "{typography.code}"
-    rounded: "{rounded.md}"
-    padding: 16px
-  feature-card:
-    backgroundColor: "{colors.surface-card}"
-    textColor: "{colors.ink}"
-    typography: "{typography.title-md}"
-    rounded: "{rounded.lg}"
-    padding: 24px
-  comparison-card:
-    backgroundColor: "{colors.surface-card}"
-    textColor: "{colors.ink}"
-    typography: "{typography.body-md}"
-    rounded: "{rounded.lg}"
-    padding: 24px
-  timeline-pill-thinking:
-    backgroundColor: "{colors.timeline-thinking}"
-    textColor: "{colors.ink}"
-    typography: "{typography.caption-uppercase}"
-    rounded: "{rounded.pill}"
-    padding: 4px 10px
-  timeline-pill-grep:
-    backgroundColor: "{colors.timeline-grep}"
-    textColor: "{colors.ink}"
-    typography: "{typography.caption-uppercase}"
-    rounded: "{rounded.pill}"
-    padding: 4px 10px
-  timeline-pill-read:
-    backgroundColor: "{colors.timeline-read}"
-    textColor: "{colors.ink}"
-    typography: "{typography.caption-uppercase}"
-    rounded: "{rounded.pill}"
-    padding: 4px 10px
-  timeline-pill-edit:
-    backgroundColor: "{colors.timeline-edit}"
-    textColor: "{colors.ink}"
-    typography: "{typography.caption-uppercase}"
-    rounded: "{rounded.pill}"
-    padding: 4px 10px
-  timeline-pill-done:
-    backgroundColor: "{colors.timeline-done}"
-    textColor: "{colors.on-primary}"
-    typography: "{typography.caption-uppercase}"
-    rounded: "{rounded.pill}"
-    padding: 4px 10px
-  code-block:
-    backgroundColor: "{colors.surface-card}"
-    textColor: "{colors.ink}"
-    typography: "{typography.code}"
-    rounded: "{rounded.lg}"
-    padding: 20px
-  pricing-tier-card:
-    backgroundColor: "{colors.surface-card}"
-    textColor: "{colors.ink}"
-    typography: "{typography.body-md}"
-    rounded: "{rounded.lg}"
-    padding: 32px
-  pricing-tier-featured:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.canvas}"
-    typography: "{typography.body-md}"
-    rounded: "{rounded.lg}"
-    padding: 32px
-  text-input:
-    backgroundColor: "{colors.surface-card}"
-    textColor: "{colors.ink}"
-    typography: "{typography.body-md}"
-    rounded: "{rounded.md}"
-    padding: 12px 16px
-    height: 44px
-  badge-pill:
-    backgroundColor: "{colors.surface-strong}"
-    textColor: "{colors.ink}"
-    typography: "{typography.caption-uppercase}"
-    rounded: "{rounded.pill}"
-    padding: 4px 10px
-  cta-band:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink}"
-    typography: "{typography.display-lg}"
-    padding: 96px
-  testimonial-card:
-    backgroundColor: "{colors.surface-card}"
-    textColor: "{colors.body}"
-    typography: "{typography.body-md}"
-    rounded: "{rounded.lg}"
-    padding: 24px
-  footer:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.body}"
-    typography: "{typography.body-sm}"
-    padding: 64px 48px
-  footer-link:
-    backgroundColor: transparent
-    textColor: "{colors.body}"
-    typography: "{typography.body-sm}"
+version: v2
+name: Replay Heat
+description: SpikeClip's warm, editorial design system for heat-guided vertical clip production. Calm warm neutrals, a single crimson action colour, heat colour reserved for data, and Arabic/RTL as a first-class layout requirement. Implemented in apps/web/src/app/globals.css (Phase 1).
 ---
 
-## Overview
+# Replay Heat v2 — SpikeClip Design System
 
-Cursor's marketing site reads as a quietly-confident developer brand that believes in editorial calm over IDE-darkness. The base canvas is **warm cream** (`{colors.canvas}` — #f7f7f4) holding warm near-black ink (`{colors.ink}` — #26251e) for body and display alike. The single brand voltage is **Cursor Orange** (`{colors.primary}` — #f54e00) reserved for primary CTAs and the wordmark — used scarcely.
+This document is the source of truth for the web design system implemented in
+`apps/web`. Tokens live in `src/app/globals.css`; reusable primitives live in
+`src/components/ui/`; shared chrome lives in
+`src/presentation/components/layout/`. Tests in `src/__tests__/` enforce the
+token vocabulary and RTL rules in CI.
 
-Type runs **CursorGothic** as the single sans family. Display sits at weight 400 with negative letter-spacing — a magazine-editorial voice rather than tech-bombastic. JetBrains Mono carries every code surface (and code surfaces are roughly half the page).
+> **Phase 1 status.** The system foundation is implemented: tokens, typography
+> utilities, logical-property migration, `next-intl` routing, shared chrome
+> translation, and the `Skeleton`, `EmptyState`, `SegmentedControl` and `Tabs`
+> primitives. Full page-level Arabic translations, the full-bleed heat-curve
+> hero and screen redesigns land in Phases 2–4. The retired OpenReel studio is
+> frozen for removal in Phase 4 and does not receive new design work.
 
-The brand's strongest visual signature is the **AI-timeline pill palette**: five pastel pills (peach `{colors.timeline-thinking}`, mint `{colors.timeline-grep}`, blue `{colors.timeline-read}`, lavender `{colors.timeline-edit}`, gold `{colors.timeline-done}`) marking AI-action stages inside in-product timeline visualizations. Used only in product UI — never as system action colors.
+## 1. Principles
 
-**Key Characteristics:**
-- Warm cream canvas, not white. Ink is warm (#26251e), not pure black.
-- Single CTA color: `{colors.primary}` (Cursor Orange #f54e00). Used scarcely.
-- Display weight stays at 400 — never bold. Magazine voice.
-- AI timeline pastels: 5 dedicated tokens for in-product agent action stages.
-- Compact 8px CTA radius — developer dialect.
-- Hairline-only depth; no drop shadows.
-- 80px section rhythm.
+1. **Calm canvas, one hot action.** Warm paper neutrals carry almost every
+   surface. Crimson (`primary`) is the only hot colour and is reserved for the
+   primary action, selection accents and the playhead in a view.
+2. **Heat is data, not decoration.** The five-step heat ramp scores engagement
+   curves, chips and discovery evidence. It never styles navigation, cards or
+   generic emphasis.
+3. **Editorial confidence.** Strong display type, generous whitespace and
+   hairline structure replace decorative glows, glassmorphism and gradient
+   tricks (all removed in Phase 1).
+4. **Bilingual by construction.** Every layout uses logical properties
+   (`ms`/`me`, `ps`/`pe`, `start`/`end`, `text-start`/`text-end`) so Arabic RTL
+   and English LTR share one implementation.
+5. **Touch first.** Interactive targets are at least 44 px on mobile and remain
+   keyboard accessible with visible focus rings.
+6. **Deterministic motion.** Short, purposeful transitions; animation collapses
+   to a static state under `prefers-reduced-motion`.
 
-## Colors
+## 2. Colour tokens
 
-### Brand & Accent
-- **Cursor Orange** (`{colors.primary}` — #f54e00): Primary CTA pills, wordmark, hero accent. Used scarcely.
-- **Cursor Orange Active** (`{colors.primary-active}` — #d04200): Press state.
+All colours are defined in `@theme` inside `src/app/globals.css` and exposed
+as Tailwind utilities (`bg-background`, `text-foreground`, `border-hairline`,
+`bg-heat-2`, `text-hero-fg`, …). Dark values override the same semantic names
+under `.dark`.
 
-### Surface
-- **Canvas** (`{colors.canvas}` — #f7f7f4): Warm cream page floor.
-- **Canvas Soft** (`{colors.canvas-soft}` — #fafaf7): IDE-pane background inside mockups.
-- **Surface Card** (`{colors.surface-card}` — #ffffff): Pure white card surface — slight contrast against the cream canvas.
-- **Surface Strong** (`{colors.surface-strong}` — #e6e5e0): Badges, tag pills.
+### 2.1 Semantic surfaces and actions
 
-### Hairlines
-- **Hairline** (`{colors.hairline}` — #e6e5e0): 1px divider.
-- **Hairline Soft** (`{colors.hairline-soft}` — #efeee8): Lighter divider.
-- **Hairline Strong** (`{colors.hairline-strong}` — #cfcdc4): Stronger panel outline.
+| Token | Light | Dark | Role |
+|---|---|---|---|
+| `background` | `hsl(40 20% 98%)` | `hsl(240 15% 6%)` | Page canvas |
+| `foreground` | `hsl(24 10% 10%)` | `hsl(0 0% 95%)` | Primary text/icon ink |
+| `card` / `surface-card` | `#fff` | `hsl(240 12% 10%)` | Raised card surface |
+| `surface` | `hsl(40 15% 96%)` | `hsl(240 12% 9%)` | Quiet inset surface (segmented control, skeleton) |
+| `surface-hover` / `surface-active` | warm neutrals | dark neutrals | Hover and pressed surfaces |
+| `muted` / `muted-foreground` | warm neutral | dark neutral | Secondary text and muted fills |
+| `primary` | `hsl(350 78% 46%)` | `hsl(350 78% 50%)` | Primary action, active indicator, playhead |
+| `primary-text` | `hsl(350 78% 42%)` | `hsl(350 85% 66%)` | Text-on-canvas accent (contrast-safe) |
+| `destructive` / `danger` | crimson red | bright red | Destructive action / errors |
+| `success`, `warning`, `info` | green, amber, blue | tuned for dark | Status, always paired with icon + label |
+| `border` / `hairline` / `hairline-strong` | warm hairline ramp | dark hairline ramp | Dividers, card borders |
+| `input` / `ring` | neutral / crimson | neutral / bright crimson | Form borders and focus ring |
+| `secondary`, `accent` | neutral surfaces | neutral surfaces | Neutral interactive fills (not a second brand colour) |
 
-### Text
-- **Ink** (`{colors.ink}` — #26251e): Display, body emphasis. Warm near-black.
-- **Body** (`{colors.body}` — #5a5852): Default running-text.
-- **Body Strong** (`{colors.body-strong}` — #26251e): Same as ink.
-- **Muted** (`{colors.muted}` — #807d72): Sub-titles.
-- **Muted Soft** (`{colors.muted-soft}` — #a09c92): Disabled text.
-- **On Primary** (`{colors.on-primary}` — #ffffff): White text on Cursor Orange.
+### 2.2 Heat, production phases and special surfaces
 
-### Timeline (AI-action signature)
-- **Thinking** (`{colors.timeline-thinking}` — #dfa88f): Peach. Used inside in-product agent timeline only.
-- **Grep** (`{colors.timeline-grep}` — #9fc9a2): Mint.
-- **Read** (`{colors.timeline-read}` — #9fbbe0): Pastel blue.
-- **Edit** (`{colors.timeline-edit}` — #c0a8dd): Lavender.
-- **Done** (`{colors.timeline-done}` — #c08532): Warm gold.
-
-### Semantic
-- **Success** (`{colors.semantic-success}` — #1f8a65): Confirmation indicators.
-- **Error** (`{colors.semantic-error}` — #cf2d56): Validation errors.
-
-## Typography
-
-### Font Family
-**CursorGothic** is the licensed display + body family. Fallback: `system-ui, "Helvetica Neue", Helvetica, Arial, sans-serif`. Code surfaces switch to **JetBrains Mono**.
-
-### Hierarchy
-
-| Token | Size | Weight | Line Height | Letter Spacing | Use |
-|---|---|---|---|---|---|
-| `{typography.display-mega}` | 72px | 400 | 1.1 | -2.16px | Homepage hero h1 |
-| `{typography.display-lg}` | 36px | 400 | 1.2 | -0.72px | Section heads |
-| `{typography.display-md}` | 26px | 400 | 1.25 | -0.325px | Sub-section heads |
-| `{typography.display-sm}` | 22px | 400 | 1.3 | -0.11px | Card group titles |
-| `{typography.title-md}` | 18px | 600 | 1.4 | 0 | Component titles |
-| `{typography.title-sm}` | 16px | 600 | 1.4 | 0 | List labels |
-| `{typography.body-md}` | 16px | 400 | 1.5 | 0 | Default body |
-| `{typography.body-tracked}` | 16px | 400 | 1.5 | 0.08px | Tracked editorial body |
-| `{typography.body-sm}` | 14px | 400 | 1.5 | 0 | Footer body |
-| `{typography.caption}` | 13px | 400 | 1.4 | 0 | Photo captions |
-| `{typography.caption-uppercase}` | 11px | 600 | 1.4 | 0.88px | Section labels, timeline pill labels |
-| `{typography.code}` | 13px | 400 | 1.5 | 0 | Code blocks — JetBrains Mono |
-| `{typography.button}` | 14px | 500 | 1.0 | 0 | CTA pill labels |
-| `{typography.nav-link}` | 14px | 500 | 1.4 | 0 | Top-nav menu |
-
-### Principles
-- **Display weight stays at 400.** Magazine voice, never bold.
-- **Negative letter-spacing on display only.** -0.11px to -2.16px tracking.
-- **JetBrains Mono on every code surface.**
-
-### Note on Font Substitutes
-CursorGothic is licensed. Open-source substitute: **Inter** at weight 400 with letter-spacing -1.5%. Or **GT Sectra** for a more editorial feel.
-
-## Layout
-
-### Spacing System
-- **Base unit:** 4px.
-- **Tokens:** `{spacing.xxs}` 4px · `{spacing.xs}` 8px · `{spacing.sm}` 12px · `{spacing.base}` 16px · `{spacing.md}` 20px · `{spacing.lg}` 24px · `{spacing.xl}` 32px · `{spacing.xxl}` 48px · `{spacing.section}` 80px.
-- **Section padding:** 80px.
-
-### Grid & Container
-- Max content width: ~1200px.
-- Editorial body: 12-column grid.
-- Feature card grids: 2-up at desktop for splits, 3-up for benefits.
-- Footer: 5-column at desktop.
-
-### Whitespace Philosophy
-Generous editorial pacing — closer to a print magazine than a tech site. The cream canvas has plenty of breathing room; cards within bands sit close (16-24px gap).
-
-## Elevation & Depth
-
-The system uses **hairline-only depth**. No drop shadows, no elevation tiers. Cards float above the canvas via 1px hairlines and the slight white-on-cream contrast.
-
-| Level | Treatment | Use |
+| Token | Value (light) | Role |
 |---|---|---|
-| Flat (canvas) | `{colors.canvas}` (#f7f7f4) | Body bands, footer |
-| Card | `{colors.surface-card}` (#ffffff) | Content cards |
-| Hairline border | 1px `{colors.hairline}` | Card outlines, dividers |
-| IDE pane | `{colors.canvas-soft}` (#fafaf7) | Inside IDE mockup cards |
+| `heat-0` … `heat-4` | neutral grey → amber → gold → orange → crimson | Engagement heat curves, charts, heat chips, evidence badges |
+| `heat-chip-1` / `heat-chip-2` | dark amber / dark orange (`38 85% 38%`, `30 90% 40%`) | Chip-safe heat fills with white text at ≥ 4.5:1 |
+| `stage-understand` | blue `214 45% 55%` | Pipeline stage: understanding |
+| `stage-discover` | amber `36 80% 48%` | Pipeline stage: discovery |
+| `stage-compose` | crimson `350 70% 52%` | Pipeline stage: composition |
+| `stage-deliver` | green `152 45% 38%` | Pipeline stage: delivery |
+| `overlay` | `hsl(240 20% 4% / 0.6)` | Modal/sheet scrims |
+| `selection` | `color-mix(in srgb, var(--color-primary) 18%, transparent)` | Text/region selection |
+| `hero-bg` / `hero-fg` / `hero-muted` | `hsl(24 14% 6%)`, `hsl(30 20% 96%)`, `hsl(30 8% 70%)` | Dark "screening room" hero canvas and type |
+| `scrim-video` | top transparent → `black/85%` gradient | Caption/video overlay scrim (`.scrim-video`) |
 
-### Decorative Depth
-- **IDE-mockup cards** are the only "elevated" element. White card on cream canvas with internal pane structure mimicking the actual Cursor editor.
-- **Timeline pastel pills** add chromatic depth without surface elevation.
+Legacy `timeline-*` colour aliases were removed in Phase 1. Stage visuals use
+`stage-*`; data visuals use `heat-*`.
 
-## Shapes
+## 3. Typography
 
-### Border Radius Scale
+### 3.1 Families
 
-| Token | Value | Use |
+| Token | Stack | Usage |
 |---|---|---|
-| `{rounded.none}` | 0px | Reserved |
-| `{rounded.xs}` | 4px | Inline tags |
-| `{rounded.sm}` | 6px | Compact rows |
-| `{rounded.md}` | 8px | CTA buttons, form inputs |
-| `{rounded.lg}` | 12px | Cards, IDE panes |
-| `{rounded.xl}` | 16px | Larger feature cards (rare) |
-| `{rounded.pill}` | 9999px | Timeline pills, badges |
-| `{rounded.full}` | 9999px | Avatars (rare) |
+| `--font-sans` | Inter (`--font-inter`), system UI | Body and default UI |
+| `--font-display` | `var(--font-sans)` | Display headings and marketing type |
+| `--font-arabic` | Noto Sans Arabic (`--font-noto-arabic`), Inter fallback | Arabic UI via `:lang(ar)`, `[dir="rtl"]` and `.font-arabic` |
+| `--font-mono` | JetBrains Mono (`--font-jetbrains`) | Timecodes, identifiers, technical labels |
 
-## Components
+**D2 decision:** no licensed display face is bundled. `--font-display` resolves
+to the Inter stack until a display family is approved; switching families is a
+one-token change.
 
-### Top Navigation
+### 3.2 Scale (Latin)
 
-**`top-nav`** — Background `{colors.canvas}`, text `{colors.ink}`, height 64px. Layout: Cursor wordmark left, primary horizontal menu (Pricing / Features / Enterprise / Blog / Forum / Careers), Sign In + Download primary CTA right.
+Implemented as utility classes in `@layer utilities` so they compose with
+Tailwind. Sizes step at 375 / 768 / 1280 px.
 
-### Buttons
+| Class | Mobile | Tablet (≥768) | Desktop (≥1280) | Weight | Line height | Tracking |
+|---|---|---|---|---|---|---|
+| `text-display-hero` | 44 px | 64 px | 88 px | 650 | 1 | -0.04em |
+| `text-display-xl` | 40 px | 52 px | 64 px | 600 | 1.05 | -0.035em |
+| `text-display-l` | 30 px | 36 px | 44 px | 600 | 1.1 | -0.03em |
+| `text-h1` | 24 px | 28 px | 30 px | 600 | 1.2 | -0.02em |
+| `text-h2` | 18 px | 18 px | 18 px | 600 | 1.35 | -0.01em |
+| `text-h3` | 15 px | 16 px | 16 px | 600 | 1.4 | -0.005em |
+| `text-body-l` | 17 px | 18 px | 20 px | 400 | 1.6 | -0.01em |
+| `text-body` | 15 px | 15 px | 15 px | 400 | 1.55 | 0 |
+| `text-small` | 13 px | 13 px | 13 px | 400 | 1.45 | 0 |
+| `text-caption` | 12 px | 12 px | 12 px | 500 | 1.4 | 0.01em |
+| `text-overline` | 11 px | 11 px | 11 px | 600 | 1.3 | 0.08em (uppercase) |
+| `text-timecode` | 12 px mono | 12 px | 12 px | 500 | 1 | tabular-nums |
 
-**`button-primary`** — The signature Cursor Orange CTA. Background `{colors.primary}`, text `{colors.on-primary}`, type `{typography.button}` (14px / 500), padding 10px × 18px, height 40px, rounded `{rounded.md}` (8px).
+The old arbitrary `text-[7px]`–`text-[10px]` sizes were removed; text below
+12 px uses `text-caption` (11 px overline/technical labels remain via
+`text-[11px]` token only where already present). A design-lint test rejects
+`text-[≤10px]` arbitrary sizes.
 
-**`button-primary-active`** — Press state. Background `{colors.primary-active}`.
+### 3.3 Arabic typography rules
 
-**`button-secondary`** — White card pill on cream canvas. Background `{colors.surface-card}`, text `{colors.ink}`, 1px `{colors.hairline-strong}` border.
+Applied automatically through `:lang(ar)` and `[dir="rtl"]`:
 
-**`button-tertiary-text`** — Inline ink text link.
+- **One display step smaller:** Display Hero 40 / 56 / 76 px (vs 44 / 64 / 88);
+  Display XL 36 / 46 / 56 px (vs 40 / 52 / 64).
+- **Taller leading:** display 1.15–1.25; body-l 1.8; body 1.75; small 1.65;
+  caption 1.55; h1 1.35; h2 1.5; h3 1.55.
+- **No negative tracking** and **no uppercase** on overlines (Arabic is
+  unconnected by letter-spacing and has no case).
+- **Heavier headings:** display and heading classes use weight 700 in Arabic
+  where Latin uses 600.
+- Noto Sans Arabic is primary; Latin runs inside Arabic fall back to Inter
+  through the font stack.
 
-**`button-download`** — Larger ink-canvas CTA. Background `{colors.ink}`, text `{colors.canvas}`, padding 12px × 20px, height 44px. Used for "Download for macOS" type CTAs.
+Numbers, scores, timecodes and prices always use Latin digits
+(`numberingSystem: "latn"`), including in Arabic (`src/i18n/format.ts`).
 
-### Hero & IDE Mockups
+## 4. Spacing, radius, elevation and motion
 
-**`hero-band`** — Background `{colors.canvas}`, full-width display headline in `{typography.display-mega}` (72px / 400 / -2.16px), subhead in `{typography.body-md}`, two CTAs (`button-download` + `button-tertiary-text`), and a centered IDE-mockup card below the hero copy.
+### 4.1 Spacing
 
-**`ide-mockup-card`** — A white card containing a multi-pane IDE mockup (sidebar + main editor + chat panel + terminal). Background `{colors.surface-card}`, rounded `{rounded.lg}` (12px), 1px `{colors.hairline}` border, no padding (panes fill the card edge-to-edge).
+- 4 px base unit; Tailwind spacing scale.
+- Section rhythm via `--spacing-section`: 64 px mobile, 80 px tablet (≥768),
+  96 px desktop (≥1024).
+- Content container: `.container` max-width 1200 px with horizontal padding
+  `px-4 sm:px-6`.
+- Header occupies 56 px mobile / 64 px desktop; marketing `main` reserves
+  `pt-18 md:pt-20` (72 / 80 px) so content never hides under the fixed bar.
 
-**`ide-pane`** — Individual IDE pane inside the mockup. Background `{colors.canvas-soft}`, text `{colors.body}` in `{typography.code}` (JetBrains Mono 13px), rounded `{rounded.md}` (8px), padding 16px.
+### 4.2 Radius
 
-### Cards
-
-**`feature-card`** — Background `{colors.surface-card}`, text `{colors.ink}`, type `{typography.title-md}`, rounded `{rounded.lg}`, padding 24px. 1px `{colors.hairline}` border.
-
-**`comparison-card`** — Side-by-side "Cursor vs other tools" card. Same surface and rounding; internally split into 2 columns.
-
-**`testimonial-card`** — Quote card. Background `{colors.surface-card}`, text `{colors.body}`, rounded `{rounded.lg}`, padding 24px.
-
-### AI Timeline (signature)
-
-**`timeline-pill-thinking`** — Peach pill. Background `{colors.timeline-thinking}`, text `{colors.ink}`, type `{typography.caption-uppercase}` (11px / 600 / 0.88px tracking, uppercase), rounded `{rounded.pill}`, padding 4px × 10px. Marks "Thinking" stage in product timeline.
-
-**`timeline-pill-grep`** — Mint pill. Same shape, background `{colors.timeline-grep}`. Marks "Grepping" stage.
-
-**`timeline-pill-read`** — Pastel-blue pill. Background `{colors.timeline-read}`. Marks "Reading" stage.
-
-**`timeline-pill-edit`** — Lavender pill. Background `{colors.timeline-edit}`. Marks "Editing" stage.
-
-**`timeline-pill-done`** — Gold pill. Background `{colors.timeline-done}`, text `{colors.on-primary}` white. Marks "Done" stage.
-
-### Code
-
-**`code-block`** — Inline code block. Background `{colors.surface-card}`, text `{colors.ink}` in `{typography.code}`, rounded `{rounded.lg}`, padding 20px, 1px `{colors.hairline}` border.
-
-### Pricing
-
-**`pricing-tier-card`** — Background `{colors.surface-card}`, rounded `{rounded.lg}`, padding 32px, 1px `{colors.hairline}` border.
-
-**`pricing-tier-featured`** — Featured tier inverts to ink. Background `{colors.ink}`, text `{colors.canvas}`. Same shape, dark inversion signals "highlighted" without colored ribbon.
-
-### Forms & Tags
-
-**`text-input`** — Background `{colors.surface-card}`, text `{colors.ink}`, rounded `{rounded.md}` (8px), padding 12px × 16px, height 44px.
-
-**`badge-pill`** — Small uppercase pill. Background `{colors.surface-strong}`, text `{colors.ink}`, type `{typography.caption-uppercase}`, rounded `{rounded.pill}`, padding 4px × 10px.
-
-### CTA / Footer
-
-**`cta-band`** — Pre-footer "Try Cursor now" band. Background `{colors.canvas}`, centered display headline in `{typography.display-lg}`, single Cursor Orange CTA. 96px vertical padding.
-
-**`footer`** — Closing footer. Background `{colors.canvas}`, text `{colors.body}`. 5-column link list. 64×48px padding.
-
-**`footer-link`** — Background transparent, text `{colors.body}`, type `{typography.body-sm}`.
-
-## Do's and Don'ts
-
-### Do
-- Reserve `{colors.primary}` (Cursor Orange) for primary CTAs and brand wordmark.
-- Keep display weight at 400. The editorial voice depends on this.
-- Use the cream `{colors.canvas}` page floor — never pure white.
-- Render every code surface (inline, blocks, IDE panes) in JetBrains Mono.
-- Use timeline pastels only inside in-product agent visualizations — never as system action colors.
-
-### Don't
-- Don't introduce a secondary brand action color. Cursor Orange is the only one.
-- Don't drop display to bold weights (700+). Magazine voice depends on 400.
-- Don't add drop shadows. Hairlines + ink-on-cream contrast carry the depth.
-- Don't use timeline pastels on non-timeline UI. They're scoped to the agent timeline only.
-- Don't extract a CTA color from a third-party widget (cookie consent, OneTrust). The brand's CTA is what appears on actual product CTAs.
-
-## Responsive Behavior
-
-### Breakpoints
-
-| Name | Width | Key Changes |
+| Token | Value | Usage |
 |---|---|---|
-| Mobile | < 640px | Hero h1 72→32px; IDE mockup collapses to single pane preview; feature grid 1-up; nav hamburger. |
-| Tablet | 640–1024px | Hero h1 56px; IDE mockup compresses; feature grid 2-up. |
-| Desktop | 1024–1280px | Full hero h1 72px; full multi-pane IDE mockup; feature grid 3-up. |
-| Wide | > 1280px | Content caps at 1200px. |
+| `--radius-xs` | 6 px (0.375rem) | Chips inside cards, timeline blocks |
+| `--radius-sm` | 8 px | Inputs, small buttons, menu items |
+| `--radius-md` | 12 px | Buttons, tabs/segmented control, list rows |
+| `--radius-lg` | 16 px | Cards, panels, moment cards |
+| `--radius-xl` | 24 px | Sheets, dialogs, marketing frames |
+| `--radius-phone` | 36 px | Phone-frame preview outer edge |
+| `--radius-pill` | 9999 px | Status chips/avatars only |
 
-### Touch Targets
-- Primary CTA at 40px height — at WCAG AA, padded for AAA.
-- Download CTA at 44px — at AAA.
+### 4.3 Elevation
 
-### Collapsing Strategy
-- Top nav switches to hamburger below 768px.
-- IDE mockup multi-pane collapses to a single primary pane preview on mobile.
-- Feature grid: 3-up → 2-up → 1-up.
+| Token | Light | Dark |
+|---|---|---|
+| `shadow-e1` | `0 1px 2px hsl(24 10% 10% / .06)` | black 12% + white/6% inner border |
+| `shadow-e2` | `0 8px 24px hsl(24 10% 10% / .10)` | black 20% + inner border |
+| `shadow-e3` | `0 24px 64px hsl(24 10% 10% / .18)` | black 36% + inner border |
 
-## Iteration Guide
+Most cards stay flat with a hairline border; elevation is reserved for menus,
+popovers, dialogs and the active segment/tab.
 
-1. Focus on a single component at a time.
-2. CTAs default to `{rounded.md}` (8px). Cards use `{rounded.lg}` (12px).
-3. Variants live as separate entries inside `components:`.
-4. Use `{token.refs}` everywhere — never inline hex.
-5. Hover state never documented.
-6. CursorGothic 400 for display, 400/500/600 for body. JetBrains Mono on every code surface.
-7. Cursor Orange stays scarce.
-8. Timeline pastels stay scoped to in-product agent visualizations.
+### 4.4 Motion
 
-## Known Gaps
+| Token | Value | Usage |
+|---|---|---|
+| `--motion-fast` | 120 ms | Hover/pressed colour changes |
+| `--motion-base` | 200 ms | Header state, control transitions |
+| `--motion-slow` | 320 ms | Larger surface transitions |
+| `--motion-signature` | 1100 ms | Hero heat curve draw (`.heat-draw`) |
+| `--ease-standard` | `cubic-bezier(0.2, 0, 0, 1)` | Default easing |
+| `--ease-emphasized` | `cubic-bezier(0.16, 1, 0.3, 1)` | Entrances/emphasis |
 
-- CursorGothic is a licensed typeface; Inter is the substitute.
-- Animation timings (timeline pill entrance, IDE pane reveal) out of scope.
-- In-app surfaces (code editor, chat panel, agent timeline) only partially captured via marketing IDE mockups.
-- Form validation states beyond focus not visible on captured surfaces.
+- `.scroll-reveal`: 12 px rise, 240 ms ease-out, once.
+- `.skeleton-shimmer`: 1.2 s linear loop.
+- `prefers-reduced-motion: reduce` disables animations, transitions, smooth
+  scroll and reveals; skeletons become static.
+
+## 5. Components
+
+### 5.1 Button (`src/components/ui/button.tsx`) — D5
+
+Every button is at least 44 px tall (or 36 px desktop-only compact sizes) and
+uses `rounded-md` unless overridden. Icons inherit 16 px sizing via
+`[&_svg]:size-4`.
+
+| Size | Mobile | Desktop (≥768) | Padding | Type |
+|---|---|---|---|---|
+| `sm` | 44 px | 36 px | `px-3` | 13 px / medium, radius sm |
+| `default` (`md`) | 44 px | 44 px | `px-4` | 14 px / medium, radius md (12) |
+| `lg` | 48 px | 48 px | `px-6` | 15 px / semibold |
+| `xl` | 56 px | 56 px | `px-8` | 16 px / semibold, radius lg (16), 18 px icons |
+| `icon` | 44 × 44 | 44 × 44 | — | square icon |
+| `icon-sm` | 44 × 44 | 36 × 36 | — | compact desktop icon |
+
+Variants: `default`/`primary` (crimson fill), `outline` and `secondary`
+(surface/card + hairline-strong), `ghost` (quiet hover surface), `destructive`/
+`danger`, `link`. Retired variants (`pill`, `ghost-primary`,
+`outline-hairline`, `download`) were removed in Phase 1.
+
+`loading` disables the button, sets `aria-busy="true"` and shows a spinner
+while keeping the label visible.
+
+### 5.2 Header and shared chrome (`layout/`) — D1
+
+- **Header** is `fixed inset-x-0 top-0 z-50`, height 56 px mobile / 64 px
+  desktop, container aligned with page width.
+- **Default state:** translucent canvas `bg-background/80` with
+  `backdrop-blur-[16px] backdrop-saturate-[1.8]` so page content never scrolls
+  legibly underneath. A hairline border appears after 8 px of scroll
+  (`data-scrolled="true"`); at the top the border is transparent.
+- **Over-hero state:** when an element with `data-hero="dark"` intersects the
+  viewport (detected with `IntersectionObserver`, root margin `-64px 0 0 0`),
+  the header becomes transparent with `text-hero-fg` / `text-hero-muted` text
+  (`data-over-hero="true"`). The Phase 2 full-bleed hero will set that
+  attribute.
+- **Navigation:** Features / Pricing / About, plus Projects when signed in.
+  Active links show a 2 px crimson underline.
+- **Language switch:** `LocaleSwitcher` is a 44 px ghost icon button showing
+  `EN` / `ع` that opens a menu of supported locales, preserving the current
+  locale-free path and query string, with `aria-haspopup`, `aria-expanded`,
+  radio semantics and Escape/outside-click dismissal.
+- **Auth actions:** Sign In (ghost) and Sign Up (primary) or an avatar menu
+  with plan usage, Projects, Organizations, Profile, Upgrade and Sign Out.
+- **Mobile:** full-height sheet below the header with focus loop, Escape to
+  close, focus restore and ≥ 56 px rows.
+- **`SiteChrome`:** chooses `AppShell` for `/projects`, `/organizations` and
+  `/profile` (on the locale-stripped route) and marketing header/footer for
+  everything else.
+- **Footer:** 4-column grid collapsing to 2 columns, localized copy and links,
+  44 px link rows.
+
+`CursorCircle` (the old custom cursor) and the undefined `editorial-header`
+CSS class were removed.
+
+### 5.3 Selection controls
+
+- **`SegmentedControl`** (`src/components/ui/segmented-control.tsx`):
+  `role="radiogroup"` with `role="radio"` buttons, roving tab index, arrow
+  keys / Home / End skipping disabled options, click selection. Container is
+  44 px mobile / 36 px desktop, padding 4 px, radius 12; active segment uses
+  `bg-card` + `shadow-e1`.
+- **`Tabs`** (`src/components/ui/tabs.tsx`, Radix Tabs): `Tabs`, `TabsList`,
+  `TabsTrigger`, `TabsContent` with shared dimensions and active card surface.
+  Keyboard arrow navigation and ARIA wiring come from Radix.
+
+### 5.4 Feedback and empty states
+
+- **`Skeleton`** (`src/components/ui/skeleton.tsx`): `aria-hidden` placeholder
+  using `.skeleton-shimmer` and radius `md`; mirror the final layout rather than
+  approximating it with a spinner.
+- **`EmptyState`** (`src/components/ui/empty-state.tsx`): 48 px icon tile with
+  `primary/10` background, 18/600 title, 15 px muted next-step guidance (max
+  44 ch), one primary action and an optional secondary action.
+- **`Sheet`** (`src/components/ui/sheet.tsx`): logical `end-0` side sheet with
+  `border-s`, 45% black scrim, Escape close, focus restore and body scroll
+  lock.
+- Status is always communicated with icon + word + colour, never colour alone.
+
+## 6. Localization and RTL architecture
+
+- **Library:** `next-intl` v4 (`src/i18n/routing.ts`, `navigation.ts`,
+  `request.ts`, `format.ts`; messages in `apps/web/messages/{en,ar}.json`).
+- **Locales:** `en` (default, unprefixed `/…`) and `ar` (`/ar/…`), configured
+  with `localePrefix: "as-needed"`. `/en/...` redirects to the unprefixed path.
+- **Routes:** every page lives under `src/app/[locale]/`; `api/`,
+  `global-error.tsx`, `robots.ts`, `sitemap.ts` remain outside. The root
+  layout is `src/app/[locale]/layout.tsx`, validating the locale with
+  `hasLocale`, enabling static rendering with `setRequestLocale`, and
+  rendering `<html lang={locale} dir={rtl|ltr}>`, localized metadata with
+  `hreflang` alternates (`en`, `ar`, `x-default`), JSON-LD and
+  `NextIntlClientProvider`.
+- **Locale detection order:** URL prefix → `NEXT_LOCALE` cookie → (profile
+  language, Phase 3) → `Accept-Language` → `en`.
+- **Proxy (`src/proxy.ts`, Next 16 replacement for `middleware.ts`):**
+  1. `next-intl` middleware negotiates/rewrites locale and its redirects are
+     returned untouched.
+  2. Auth gate checks `/profile`, `/projects` and `/organizations` on the
+     locale-stripped path. Anonymous requests redirect to `/login` or
+     `/ar/login` with a sanitized same-origin `callbackUrl` that preserves the
+     localized pathname and query string (fallback `/projects` or
+     `/ar/projects`). Matcher excludes `api`, `_next`, `_vercel` and
+     static-file paths.
+- **Links:** all internal links in localized chrome use `Link`,
+  `usePathname` and `useRouter` from `@/i18n/navigation`; never `next/link` or
+  `next/navigation` for locale-aware chrome. `usePathname()` returns the path
+  without the locale prefix so `SiteChrome` and active-link checks are shared.
+- **Message catalogues:** `common`, `nav`, `footer`, `meta`. `en.json` and
+  `ar.json` must have identical keys and ICU placeholders (enforced by
+  `i18n-key-parity.test.ts`).
+- **Scoped no-literal rule:** migrated chrome components use `useTranslations`
+  and contain no hardcoded `aria-label="…"` strings
+  (`i18n-chrome.test.ts`). A repository-wide no-literal lint is deferred until
+  page bodies are migrated in Phases 2–4; the project has no ESLint setup, so
+  the design/i18n rules are enforced as Jest tests in CI.
+- **Formatting:** `formatNumber`, `formatDate`, `formatRelativeTime` in
+  `src/i18n/format.ts` always use Latin digits, with Arabic month/relative
+  wording for `ar`.
+- **Phase 1 scope:** shared chrome (Header, Footer, LocaleSwitcher, skip link,
+  metadata) is bilingual. Marketing, legal, auth and workspace page bodies
+  still ship English copy under localized chrome at `/ar` and are translated
+  phase by phase (Phases 2–4); the `/ar` layout already sets `lang="ar"`
+  `dir="rtl"`.
+
+## 7. Accessibility
+
+- Global `:focus-visible` outline is a 2 px `ring` with 2 px offset; buttons
+  also carry ring utilities.
+- Skip link to `#main-content` is the first focusable element, positioned
+  with logical `start-2`.
+- Minimum 44 px touch targets on mobile for buttons, icon buttons, menu rows,
+  language options and segmented controls.
+- Dialogs/sheets/menus manage `aria-expanded`, `aria-haspopup`, `aria-modal`,
+  focus entry, focus trap (mobile nav) and Escape/outside-click dismissal.
+- Tabs and segmented controls expose real roles/state (`tablist`, `tab`,
+  `tabpanel`, `radiogroup`, `radio`, `aria-checked`).
+- `html lang` and `dir` are set per locale; Arabic headings avoid tracking and
+  case transforms.
+- Motion respects `prefers-reduced-motion`; no essential information is
+  conveyed by animation alone.
+
+## 8. Responsive rules
+
+| Width | Name | Behaviour |
+|---|---|---|
+| < 768 px | Mobile | Single column; 44 px targets; desktop nav collapses to full-height sheet; `sm` buttons grow to 44 px; display sizes at mobile step |
+| ≥ 768 px | Tablet | Two/three-column grids; desktop nav visible; compact 36 px secondary controls; section spacing 80 px |
+| ≥ 1024 px | Desktop | `AppShell` sidebar replaces drawer; section spacing 96 px; h1 reaches 30 px |
+| ≥ 1280 px | Wide | Display Hero 88 px (Arabic 76 px), Display XL 64 px; content stays inside 1200 px container |
+
+Layouts never rely on fixed pixel positions that break when `dir` flips;
+centering pairs (`left-1/2 -translate-x-1/2`) are the only allowed physical
+direction utilities and are documented in the design lint.
+
+## 9. Implementation map and verification
+
+| Area | Files |
+|---|---|
+| Tokens, typography, utilities | `apps/web/src/app/globals.css` |
+| Routing/config | `apps/web/next.config.ts`, `src/proxy.ts`, `src/i18n/{routing,navigation,request,format}.ts`, `src/lib/locale-path.ts` |
+| Messages | `apps/web/messages/{en,ar}.json` |
+| Locale layout | `src/app/[locale]/layout.tsx` (+ all routes under `src/app/[locale]/`) |
+| Shared chrome | `src/presentation/components/layout/{Header,Footer,LocaleSwitcher,SiteChrome}.tsx` |
+| Primitives | `src/components/ui/{button,skeleton,empty-state,segmented-control,tabs,badge,sheet}.tsx` |
+| Design/i18n enforcement | `src/__tests__/{design-system,i18n-key-parity,i18n-format,i18n-chrome,locale-path,proxy,ui-primitives}.test.*` |
+
+Verification commands (run from repository root):
+
+```bash
+pnpm --filter @spikeclip/web lint
+pnpm --filter @spikeclip/web test
+pnpm --filter @spikeclip/web build
+```
+
+Rules enforced by tests instead of a separate linter:
+
+- No legacy classes (`editorial-header`, `dots-bg`, `glass-nav`, `glass-card`,
+  `grid-section`, `glow-*`, `gradient-text`, `bento-*`, `floating-icon`) or
+  `timeline-*` colour aliases.
+- No physical `ml/mr/pl/pr/left/right/border-l/border-r/rounded-l/rounded-r/
+  text-left/text-right` utilities except the documented centering pair.
+- No arbitrary text smaller than 11 px (`text-[≤10px]`).
+- Required v2 tokens present; legacy selectors/keyframes/tokens absent.
+- Translation key and placeholder parity; formatted digits stay Latin.
+- Chrome links use locale-aware navigation and no literal `aria-label`.
+
+## 10. Deferred / follow-up decisions
+
+- **D2 display family:** `--font-display` aliases Inter until a licensed face
+  is chosen (token change only).
+- **Phase 2:** full-bleed dark hero with `data-hero="dark"`, heat-curve
+  drawing, landing page copy/visual refresh, GitHub footer URL correction (M5).
+- **Phase 3:** workspace screens and profile language preference.
+- **Phase 4:** removal of the legacy studio (retired), full Arabic page copy
+  audit, and remaining screen-level responsive work.
+- **Root `loading.tsx`:** the Phase 1 locator move removed `app/[locale]/
+  loading.tsx` because a root Suspense loading boundary turns `notFound()`
+  responses into HTTP 200 soft 404s. Page-level skeletons (Phase 3) replace the
+  old global spinner.
+- **Lint tooling:** the repository has no ESLint dependency; if ESLint is
+  introduced, the Jest rules in `design-system.test.ts` and `i18n-*.test.ts`
+  should be ported to custom rules without loosening them.

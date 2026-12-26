@@ -93,7 +93,7 @@ export function TimeRangeSelector({ videoDuration, onApply }: TimeRangeSelectorP
           <Scissors className="h-3.5 w-3.5 text-muted-foreground" />
           <div>
             <h3 className="text-xs font-medium">Custom Time Range</h3>
-            <p className="text-[10px] text-muted-foreground">
+            <p className="text-caption text-muted-foreground">
               Drag handles to select a segment, or enter times below
             </p>
           </div>
@@ -108,27 +108,27 @@ export function TimeRangeSelector({ videoDuration, onApply }: TimeRangeSelectorP
           </div>
 
           <div
-            className="absolute top-0 bottom-0 w-3 -ml-1.5 cursor-ew-resize z-10 group"
+            className="absolute top-0 bottom-0 w-3 -ms-1.5 cursor-ew-resize z-10 group"
             style={{ left: `${startPct}%` }}
             onPointerDown={handlePointerDown("start")}
           >
             <div className={`absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-1 rounded-full transition-colors ${
               dragging === "start" ? "bg-primary" : "bg-primary/60 group-hover:bg-primary"
             }`} />
-            <div className="absolute -top-5 left-1/2 -translate-x-1/2 text-[10px] font-mono text-muted-foreground whitespace-nowrap">
+            <div className="absolute -top-5 left-1/2 -translate-x-1/2 text-caption font-mono text-muted-foreground whitespace-nowrap">
               {formatTime(start)}
             </div>
           </div>
 
           <div
-            className="absolute top-0 bottom-0 w-3 -ml-1.5 cursor-ew-resize z-10 group"
+            className="absolute top-0 bottom-0 w-3 -ms-1.5 cursor-ew-resize z-10 group"
             style={{ left: `${endPct}%` }}
             onPointerDown={handlePointerDown("end")}
           >
             <div className={`absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-1 rounded-full transition-colors ${
               dragging === "end" ? "bg-primary" : "bg-primary/60 group-hover:bg-primary"
             }`} />
-            <div className="absolute -top-5 left-1/2 -translate-x-1/2 text-[10px] font-mono text-muted-foreground whitespace-nowrap">
+            <div className="absolute -top-5 left-1/2 -translate-x-1/2 text-caption font-mono text-muted-foreground whitespace-nowrap">
               {formatTime(end)}
             </div>
           </div>
@@ -136,7 +136,7 @@ export function TimeRangeSelector({ videoDuration, onApply }: TimeRangeSelectorP
 
         <div className="grid grid-cols-3 gap-2 items-end">
           <div>
-            <span className="text-[10px] text-muted-foreground">Start (s)</span>
+            <span className="text-caption text-muted-foreground">Start (s)</span>
             <Input
               type="number"
               min={0}
@@ -148,7 +148,7 @@ export function TimeRangeSelector({ videoDuration, onApply }: TimeRangeSelectorP
             />
           </div>
           <div>
-            <span className="text-[10px] text-muted-foreground">End (s)</span>
+            <span className="text-caption text-muted-foreground">End (s)</span>
             <Input
               type="number"
               min={0}
@@ -165,12 +165,12 @@ export function TimeRangeSelector({ videoDuration, onApply }: TimeRangeSelectorP
             disabled={!isValid}
             className="h-7 text-xs"
           >
-            <Plus className="h-3 w-3 mr-1" />
+            <Plus className="h-3 w-3 me-1" />
             Apply
           </Button>
         </div>
 
-        <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+        <div className="flex items-center justify-between text-caption text-muted-foreground">
           <span>Duration: {range.toFixed(1)}s</span>
           {!isValid && range < minRange && (
             <span className="text-destructive">Min {minRange}s</span>

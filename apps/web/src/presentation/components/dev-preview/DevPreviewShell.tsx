@@ -430,12 +430,12 @@ export function DevPreviewShell() {
 
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="relative w-full sm:max-w-xs">
-                <Search className="h-3.5 w-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+                <Search className="h-3.5 w-3.5 text-muted-foreground absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                 <Input
                   value={projectQuery}
                   onChange={(e) => setProjectQuery(e.target.value)}
                   placeholder="Filter projects..."
-                  className="pl-8"
+                  className="ps-8"
                   aria-label="Filter projects"
                 />
               </div>
@@ -522,7 +522,7 @@ export function DevPreviewShell() {
                     key={project.id}
                     type="button"
                     onClick={() => setScreen("project-detail")}
-                    className="w-full text-left px-4 sm:px-5 py-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between hover:bg-surface-hover transition-colors duration-150 cursor-pointer"
+                    className="w-full text-start px-4 sm:px-5 py-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between hover:bg-surface-hover transition-colors duration-150 cursor-pointer"
                   >
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -1068,7 +1068,7 @@ export function DevPreviewShell() {
                       <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{label}</span>
                       {count !== null && count > 0 && (
-                        <span className="font-mono text-[10px] tabular-nums text-muted-foreground">
+                        <span className="font-mono text-caption tabular-nums text-muted-foreground">
                           {count}
                         </span>
                       )}
@@ -1081,7 +1081,7 @@ export function DevPreviewShell() {
                 <div
                   className={`${
                     studioMobilePane === "chat" ? "flex flex-col flex-1 min-h-[420px]" : "hidden"
-                  } lg:flex lg:flex-col lg:w-80 lg:min-h-0 lg:flex-none shrink-0 lg:border-r border-hairline`}
+                  } lg:flex lg:flex-col lg:w-80 lg:min-h-0 lg:flex-none shrink-0 lg:border-e border-hairline`}
                 >
                   <ChatPanel
                     messages={populated ? messages : []}
@@ -1129,16 +1129,16 @@ export function DevPreviewShell() {
                       <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Skip forward 5 seconds">
                         <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
                       </Button>
-                      <span className="ml-2 font-mono tabular-nums text-xs text-muted-foreground">
+                      <span className="ms-2 font-mono tabular-nums text-xs text-muted-foreground">
                         2:30.0 — 3:16.0
                       </span>
                     </div>
                     <span className="hidden xl:inline text-[11px] text-muted-foreground">
-                      <kbd className="rounded border border-hairline bg-surface px-1.5 py-0.5 font-mono text-[10px]">
+                      <kbd className="rounded border border-hairline bg-surface px-1.5 py-0.5 font-mono text-caption">
                         Space
                       </kbd>{" "}
                       play ·{" "}
-                      <kbd className="rounded border border-hairline bg-surface px-1.5 py-0.5 font-mono text-[10px]">
+                      <kbd className="rounded border border-hairline bg-surface px-1.5 py-0.5 font-mono text-caption">
                         ⌘Z
                       </kbd>{" "}
                       undo
@@ -1149,7 +1149,7 @@ export function DevPreviewShell() {
                 <div
                   className={`${
                     studioMobilePane === "actions" ? "flex flex-col flex-1 min-h-[380px]" : "hidden"
-                  } lg:flex lg:flex-col lg:w-72 lg:min-h-0 lg:flex-none shrink-0 lg:border-l border-hairline`}
+                  } lg:flex lg:flex-col lg:w-72 lg:min-h-0 lg:flex-none shrink-0 lg:border-s border-hairline`}
                 >
                   <ActionListPanel
                     actions={populated ? actions : []}
@@ -1187,7 +1187,7 @@ export function DevPreviewShell() {
                     <CardTitle className="text-base truncate">{displayName}</CardTitle>
                     <CardDescription className="truncate">{PREVIEW_PROFILE.email}</CardDescription>
                   </div>
-                  <span className="sm:ml-auto font-mono text-xs font-medium capitalize text-primary">
+                  <span className="sm:ms-auto font-mono text-xs font-medium capitalize text-primary">
                     {PREVIEW_PROFILE.plan} plan
                   </span>
                 </div>
@@ -1323,7 +1323,7 @@ export function DevPreviewShell() {
                     key={org.id}
                     type="button"
                     onClick={() => setScreen("org-detail")}
-                    className="w-full text-left px-4 sm:px-5 py-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between hover:bg-surface-hover transition-colors cursor-pointer"
+                    className="w-full text-start px-4 sm:px-5 py-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between hover:bg-surface-hover transition-colors cursor-pointer"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
@@ -1423,21 +1423,21 @@ export function DevPreviewShell() {
                     ) : (
                       <div className="overflow-x-auto">
                         <table className="w-full min-w-[460px] text-xs">
-                          <thead className="text-left text-muted-foreground border-b border-hairline">
+                          <thead className="text-start text-muted-foreground border-b border-hairline">
                             <tr>
-                              <th className="py-2 pr-3 font-medium">Event</th>
-                              <th className="py-2 pr-3 font-medium">Actor</th>
-                              <th className="py-2 pr-3 font-medium">Target</th>
-                              <th className="py-2 text-right font-medium">Time</th>
+                              <th className="py-2 pe-3 font-medium">Event</th>
+                              <th className="py-2 pe-3 font-medium">Actor</th>
+                              <th className="py-2 pe-3 font-medium">Target</th>
+                              <th className="py-2 text-end font-medium">Time</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-hairline">
                             {PREVIEW_AUDIT_EVENTS.map((ev) => (
                               <tr key={ev.id}>
-                                <td className="py-2.5 pr-3 font-mono text-foreground">{ev.action}</td>
-                                <td className="py-2.5 pr-3 text-muted-foreground">{ev.actor}</td>
-                                <td className="py-2.5 pr-3 font-mono text-muted-foreground">{ev.target}</td>
-                                <td className="py-2.5 text-right font-mono tabular-nums text-muted-foreground">
+                                <td className="py-2.5 pe-3 font-mono text-foreground">{ev.action}</td>
+                                <td className="py-2.5 pe-3 text-muted-foreground">{ev.actor}</td>
+                                <td className="py-2.5 pe-3 font-mono text-muted-foreground">{ev.target}</td>
+                                <td className="py-2.5 text-end font-mono tabular-nums text-muted-foreground">
                                   {ev.timestamp}
                                 </td>
                               </tr>

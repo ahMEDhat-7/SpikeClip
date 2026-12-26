@@ -2,7 +2,10 @@ module.exports = {
   testEnvironment: "jsdom",
   transform: {
     "^.+\\.tsx?$": "ts-jest",
+    // next-intl/use-intl ship ESM-only; transpile them for Jest.
+    "^.+\\.(js|mjs|cjs)$": ["ts-jest", { tsconfig: { allowJs: true } }],
   },
+  transformIgnorePatterns: ["node_modules/(?!.*(?:next-intl|use-intl|intl-messageformat|@formatjs))"],
   moduleNameMapper: {
     "^@/(.*)$": "<rootDir>/src/$1",
   },

@@ -44,7 +44,7 @@ function CountdownOverlay({ elapsed, duration }: { elapsed: number; duration: nu
 function ProgressBarOverlay({ elapsed, duration }: { elapsed: number; duration: number }) {
   const pct = duration > 0 ? (elapsed / duration) * 100 : 0;
   return (
-    <div className="absolute bottom-0 left-0 right-0 h-1 bg-white/20 z-[5] pointer-events-none">
+    <div className="absolute bottom-0 start-0 end-0 h-1 bg-white/20 z-[5] pointer-events-none">
       <div className="h-full bg-primary transition-all duration-150" style={{ width: `${Math.min(100, pct)}%` }} />
     </div>
   );
@@ -53,8 +53,8 @@ function ProgressBarOverlay({ elapsed, duration }: { elapsed: number; duration: 
 function QuoteMarksOverlay() {
   return (
     <div className="absolute inset-0 flex items-center justify-center z-[4] pointer-events-none">
-      <span className="absolute top-[15%] left-[10%] text-4xl text-white/30 font-serif">&ldquo;</span>
-      <span className="absolute bottom-[15%] right-[10%] text-4xl text-white/30 font-serif">&rdquo;</span>
+      <span className="absolute top-[15%] start-[10%] text-4xl text-white/30 font-serif">&ldquo;</span>
+      <span className="absolute bottom-[15%] end-[10%] text-4xl text-white/30 font-serif">&rdquo;</span>
     </div>
   );
 }
@@ -62,7 +62,7 @@ function QuoteMarksOverlay() {
 function StepNumbersOverlay({ elapsed, duration }: { elapsed: number; duration: number }) {
   const step = duration > 0 ? Math.min(3, Math.ceil((elapsed / duration) * 3)) : 1;
   return (
-    <div className="absolute top-4 left-4 z-[5] pointer-events-none">
+    <div className="absolute top-4 start-4 z-[5] pointer-events-none">
       <div className="w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-sm font-bold">
         {step}
       </div>
@@ -87,20 +87,20 @@ function SplitLabelsOverlay({ layout }: { layout: string }) {
     <div className="absolute inset-0 z-[5] pointer-events-none">
       {layout === "split-horizontal" && (
         <>
-          <div className="absolute top-2 left-1/2 -translate-x-1/2 text-[9px] text-white/50 font-mono bg-black/40 px-1.5 py-0.5 rounded">
+          <div className="absolute top-2 left-1/2 -translate-x-1/2 text-caption text-white/50 font-mono bg-black/40 px-1.5 py-0.5 rounded">
             TOP
           </div>
-          <div className="absolute bottom-2 left-1/2 -translate-x-1/2 text-[9px] text-white/50 font-mono bg-black/40 px-1.5 py-0.5 rounded">
+          <div className="absolute bottom-2 left-1/2 -translate-x-1/2 text-caption text-white/50 font-mono bg-black/40 px-1.5 py-0.5 rounded">
             BOTTOM
           </div>
         </>
       )}
       {layout === "split-vertical" && (
         <>
-          <div className="absolute left-2 top-1/2 -translate-y-1/2 text-[9px] text-white/50 font-mono bg-black/40 px-1.5 py-0.5 rounded">
+          <div className="absolute start-2 top-1/2 -translate-y-1/2 text-caption text-white/50 font-mono bg-black/40 px-1.5 py-0.5 rounded">
             LEFT
           </div>
-          <div className="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] text-white/50 font-mono bg-black/40 px-1.5 py-0.5 rounded">
+          <div className="absolute end-2 top-1/2 -translate-y-1/2 text-caption text-white/50 font-mono bg-black/40 px-1.5 py-0.5 rounded">
             RIGHT
           </div>
         </>
@@ -113,16 +113,16 @@ function GridSyncOverlay({ elapsed }: { elapsed: number }) {
   const pulse = Math.sin(elapsed * 4) * 0.3 + 0.5;
   return (
     <div className="absolute inset-0 z-[4] pointer-events-none">
-      <div className="absolute left-0 right-0 top-1/2 h-px" style={{ backgroundColor: `rgba(255,255,255,${pulse * 0.3})` }} />
-      <div className="absolute top-0 bottom-0 left-1/2 w-px" style={{ backgroundColor: `rgba(255,255,255,${pulse * 0.3})` }} />
+      <div className="absolute start-0 end-0 top-1/2 h-px" style={{ backgroundColor: `rgba(255,255,255,${pulse * 0.3})` }} />
+      <div className="absolute top-0 bottom-0 start-1/2 w-px" style={{ backgroundColor: `rgba(255,255,255,${pulse * 0.3})` }} />
     </div>
   );
 }
 
 function ReactionCamOverlay() {
   return (
-    <div className="absolute bottom-16 right-3 w-16 h-12 rounded-lg border-2 border-white/40 bg-black/60 z-[5] pointer-events-none flex items-center justify-center">
-      <span className="text-[8px] text-white/60 font-mono">REACTION</span>
+    <div className="absolute bottom-16 end-3 w-16 h-12 rounded-lg border-2 border-white/40 bg-black/60 z-[5] pointer-events-none flex items-center justify-center">
+      <span className="text-caption text-white/60 font-mono">REACTION</span>
     </div>
   );
 }
@@ -436,20 +436,20 @@ export const CompositePreview = memo(function CompositePreview({
       case "split-horizontal":
         return (
           <div className="absolute inset-0 pointer-events-none z-[4]">
-            <div className="absolute left-0 right-0 top-1/2 h-px bg-white/30" />
+            <div className="absolute start-0 end-0 top-1/2 h-px bg-white/30" />
           </div>
         );
       case "split-vertical":
         return (
           <div className="absolute inset-0 pointer-events-none z-[4]">
-            <div className="absolute top-0 bottom-0 left-1/2 w-px bg-white/30" />
+            <div className="absolute top-0 bottom-0 start-1/2 w-px bg-white/30" />
           </div>
         );
       case "grid":
         return (
           <div className="absolute inset-0 pointer-events-none z-[4]">
-            <div className="absolute left-0 right-0 top-1/2 h-px bg-white/30" />
-            <div className="absolute top-0 bottom-0 left-1/2 w-px bg-white/30" />
+            <div className="absolute start-0 end-0 top-1/2 h-px bg-white/30" />
+            <div className="absolute top-0 bottom-0 start-1/2 w-px bg-white/30" />
           </div>
         );
       default:
@@ -480,7 +480,7 @@ export const CompositePreview = memo(function CompositePreview({
       <div className="flex items-center justify-between px-3 py-2 border-b">
         <span className="text-xs font-medium text-muted-foreground">Preview</span>
         {platform && (
-          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-primary/10 text-primary">
+          <span className="text-caption font-mono px-1.5 py-0.5 rounded bg-primary/10 text-primary">
             {platform.name}
           </span>
         )}
@@ -506,7 +506,7 @@ export const CompositePreview = memo(function CompositePreview({
               <div className="absolute inset-0 z-[4] flex items-center justify-center bg-black/60">
                 <div className="flex flex-col items-center gap-2">
                   <div className="h-5 w-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-                  <span className="text-[10px] text-muted-foreground">Loading video…</span>
+                  <span className="text-caption text-muted-foreground">Loading video…</span>
                 </div>
               </div>
             )}
@@ -520,17 +520,17 @@ export const CompositePreview = memo(function CompositePreview({
 
             {platform && (
               <div className="absolute inset-0 pointer-events-none z-[2]">
-                <div className="absolute top-0 bottom-0 left-0 w-[21.875%] bg-black/60" />
-                <div className="absolute top-0 bottom-0 right-0 w-[21.875%] bg-black/60" />
-                <div className="absolute top-0 bottom-0 left-[21.875%] right-[21.875%] border-x border-white/10" />
+                <div className="absolute top-0 bottom-0 start-0 w-[21.875%] bg-black/60" />
+                <div className="absolute top-0 bottom-0 end-0 w-[21.875%] bg-black/60" />
+                <div className="absolute top-0 bottom-0 start-[21.875%] end-[21.875%] border-x border-white/10" />
               </div>
             )}
 
             {!platform && (
               <div className="absolute inset-0 pointer-events-none z-[2]">
-                <div className="absolute left-0 right-0 top-[12.5%] h-[75%] border-2 border-primary/40 rounded" />
-                <div className="absolute top-0 bottom-0 left-0 right-0 bg-black/30" />
-                <div className="absolute left-0 right-0 top-[12.5%] h-[75%] bg-transparent" />
+                <div className="absolute start-0 end-0 top-[12.5%] h-[75%] border-2 border-primary/40 rounded" />
+                <div className="absolute top-0 bottom-0 start-0 end-0 bg-black/30" />
+                <div className="absolute start-0 end-0 top-[12.5%] h-[75%] bg-transparent" />
               </div>
             )}
 
@@ -549,7 +549,7 @@ export const CompositePreview = memo(function CompositePreview({
             ))}
 
             {hasPovLabel && (
-              <div className="absolute top-4 left-0 right-0 text-center z-[6] pointer-events-none">
+              <div className="absolute top-4 start-0 end-0 text-center z-[6] pointer-events-none">
                 <span className="inline-block px-3 py-1 bg-black/60 rounded text-white text-xs font-bold uppercase tracking-wider">
                   POV:
                 </span>
@@ -577,14 +577,14 @@ export const CompositePreview = memo(function CompositePreview({
             {hasFlashTransition && <FlashTransitionOverlay elapsed={sceneElapsed} duration={sceneDuration} />}
 
             {activeScene && (
-              <div className="absolute top-1.5 left-1.5 right-1.5 bg-black/70 text-white text-[9px] font-mono px-1.5 py-0.5 rounded z-[6] flex items-center justify-between">
+              <div className="absolute top-1.5 start-1.5 end-1.5 bg-black/70 text-white text-caption font-mono px-1.5 py-0.5 rounded z-[6] flex items-center justify-between">
                 <span>S{currentSceneIdx + 1}: {formatTime(activeScene.start_time)} — {formatTime(activeScene.end_time)}</span>
                 <span className="text-primary font-semibold">{sceneElapsed.toFixed(1)}s / {sceneDuration.toFixed(1)}s</span>
               </div>
             )}
 
             {activeScene && (
-              <div className="absolute bottom-0 left-0 right-0 h-1 bg-white/10 z-[8]">
+              <div className="absolute bottom-0 start-0 end-0 h-1 bg-white/10 z-[8]">
                 <div
                   className="h-full bg-primary transition-all duration-150"
                   style={{ width: `${sceneDuration > 0 ? (sceneElapsed / sceneDuration) * 100 : 0}%` }}

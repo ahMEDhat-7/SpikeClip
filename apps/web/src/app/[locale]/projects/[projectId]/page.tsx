@@ -220,7 +220,7 @@ function ProjectDetailContent() {
             )}
           </div>
           <Button variant="outline" className="h-10" onClick={() => setSettingsOpen(true)}>
-            <Settings2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            <Settings2 className="me-1.5 h-4 w-4" aria-hidden="true" />
             Settings
           </Button>
         </div>

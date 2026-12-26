@@ -53,28 +53,28 @@ const pipelineStages = [
     label: "Analyze",
     desc: "Heatmap extracted · 6 candidate scenes found",
     progress: "100%",
-    barClass: "bg-timeline-thinking",
+    barClass: "bg-foreground/70",
   },
   {
     stage: "02",
     label: "Select",
     desc: "3 scenes queued · 1:46 total runtime",
     progress: "100%",
-    barClass: "bg-timeline-read",
+    barClass: "bg-foreground/55",
   },
   {
     stage: "03",
     label: "Edit",
     desc: "Captions, crop frame, and timing locked",
     progress: "100%",
-    barClass: "bg-timeline-edit",
+    barClass: "bg-foreground/40",
   },
   {
     stage: "04",
     label: "Export",
     desc: "Rendering 9:16 vertical deliverables",
     progress: "78%",
-    barClass: "bg-timeline-done",
+    barClass: "bg-foreground/30",
   },
 ];
 
@@ -196,14 +196,14 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="bento-grid">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {LANDING_FEATURES.map((feature, index) => {
               const Icon = feature.icon;
               return (
                 <div
                   key={feature.title}
                   className={`bg-card p-6 sm:p-8 flex flex-col gap-4 transition-colors hover:bg-surface/40 ${
-                    index === 0 ? "bento-featured" : ""
+                    index === 0 ? "md:col-span-2" : ""
                   }`}
                 >
                   <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-hairline bg-surface text-foreground">

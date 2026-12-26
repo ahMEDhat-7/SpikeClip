@@ -61,7 +61,7 @@ export function VideoMetadataSidebar({ metadata }: VideoMetadataSidebarProps) {
             className="w-full h-full object-cover"
           />
           {metadata.duration != null && (
-            <div className="absolute bottom-1.5 right-1.5 bg-black/80 text-white text-[10px] font-mono px-1.5 py-0.5 rounded">
+            <div className="absolute bottom-1.5 end-1.5 bg-black/80 text-white text-caption font-mono px-1.5 py-0.5 rounded">
               {formatDuration(metadata.duration)}
             </div>
           )}

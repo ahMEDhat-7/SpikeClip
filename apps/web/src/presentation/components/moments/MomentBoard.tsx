@@ -112,7 +112,7 @@ function MomentCard({
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-black/30" aria-hidden="true" />
 
-        <div className="absolute left-2.5 top-2.5 flex items-center gap-1.5">
+        <div className="absolute start-2.5 top-2.5 flex items-center gap-1.5">
           <span
             className={cn(
               "inline-flex h-7 items-center gap-1 rounded-full px-2 text-xs font-bold text-white tabular",
@@ -132,7 +132,7 @@ function MomentCard({
           aria-pressed={selected}
           aria-label={`${selected ? "Deselect" : "Select"} ${name}`}
           className={cn(
-            "absolute right-2 top-2 flex h-10 w-10 items-center justify-center rounded-full border-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white",
+            "absolute end-2 top-2 flex h-10 w-10 items-center justify-center rounded-full border-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white",
             selected ? "border-primary bg-primary text-primary-foreground" : "border-white/70 bg-black/30 text-transparent hover:text-white/80",
           )}
         >
@@ -145,7 +145,7 @@ function MomentCard({
               <span
                 key={lang}
                 className={cn(
-                  "rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-semibold backdrop-blur",
+                  "rounded bg-white/15 px-1.5 py-0.5 text-caption font-semibold backdrop-blur",
                   lang === "AR" && "font-arabic",
                 )}
               >
@@ -193,15 +193,15 @@ function MomentCard({
                 onClick={onMake}
                 disabled={exporting || rejected}
               >
-                <Scissors className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                <Scissors className="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
                 {clip?.status === "failed" ? "Try again" : "Make clip"}
               </Button>
             ) : (
               <Button size="sm" variant="outline" className="h-9 flex-1" onClick={onEdit} disabled={clipActive}>
                 {clipActive ? (
-                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  <Loader2 className="me-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                 ) : (
-                  <Pencil className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                  <Pencil className="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
                 )}
                 Edit
               </Button>
@@ -342,14 +342,14 @@ export function MomentBoard({
         </div>
         <Button
           size="sm"
-          className="ml-auto h-9"
+          className="ms-auto h-9"
           disabled={selectedCount === 0 || exporting}
           onClick={() => onMakeClips(sorted.filter((s) => selectedIds.has(s.id)).map((s) => s.id))}
         >
           {exporting ? (
-            <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            <Loader2 className="me-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
           ) : (
-            <Scissors className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+            <Scissors className="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
           )}
           Make {selectedCount > 0 ? selectedCount : ""} clip{selectedCount === 1 ? "" : "s"}
         </Button>

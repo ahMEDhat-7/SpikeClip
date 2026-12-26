@@ -1,0 +1,52 @@
+{
+  "common": {
+    "skipToContent": "Skip to content",
+    "loading": "Loading",
+    "signIn": "Sign In",
+    "signUp": "Sign Up",
+    "signOut": "Sign Out",
+    "upgradePlan": "Upgrade Plan",
+    "projects": "Projects",
+    "organizations": "Organizations",
+    "profile": "Profile",
+    "userMenu": "User menu",
+    "toggleTheme": "Toggle theme",
+    "toggleMenu": "Toggle menu",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "language": "Language",
+    "english": "English",
+    "arabic": "العربية",
+    "planFreeUsage": "Free · {used}/{limit} analyses"
+  },
+  "nav": {
+    "label": "Main navigation",
+    "mobileLabel": "Mobile navigation",
+    "features": "Features",
+    "pricing": "Pricing",
+    "about": "About",
+    "projects": "Projects"
+  },
+  "footer": {
+    "tagline": "Find the moments viewers actually rewatch using YouTube heatmap data.",
+    "product": "Product",
+    "company": "Company",
+    "legal": "Legal",
+    "features": "Features",
+    "pricing": "Pricing",
+    "projects": "Projects",
+    "about": "About",
+    "signIn": "Sign In",
+    "contact": "Contact",
+    "terms": "Terms",
+    "privacy": "Privacy",
+    "github": "GitHub",
+    "rights": "© {year} SpikeClip. All rights reserved.",
+    "taglineMeta": "Data-driven vertical clip extraction"
+  },
+  "meta": {
+    "title": "SpikeClip — Find what viewers actually rewatch",
+    "description": "Turn long videos into ready-to-post vertical clips with Arabic and English captions. SpikeClip finds the moments viewers actually rewatch, then frames, captions and packages them for Shorts, Reels and TikTok.",
+    "ogAlt": "SpikeClip — heat-guided vertical clips"
+  }
+}

@@ -14,17 +14,15 @@ const badgeVariants = cva(
         destructive:
           "border-transparent bg-destructive/10 text-destructive",
         outline: "border-hairline text-muted-foreground",
-        "timeline-thinking":
-          "border-transparent bg-timeline-thinking text-foreground",
-        "timeline-grep":
-          "border-transparent bg-timeline-grep text-foreground",
-        "timeline-read":
-          "border-transparent bg-timeline-read text-foreground",
-        "timeline-edit":
-          "border-transparent bg-timeline-edit text-foreground",
-        "timeline-done":
-          "border-transparent bg-timeline-done text-primary-foreground",
-        hairline:
+        "stage-understand":
+          "border-transparent bg-stage-understand text-foreground",
+        "stage-discover":
+          "border-transparent bg-stage-discover text-foreground",
+        "stage-compose":
+          "border-transparent bg-stage-compose text-foreground",
+        "stage-deliver":
+          "border-transparent bg-stage-deliver text-foreground",
+                hairline:
           "border-hairline bg-transparent text-muted-foreground",
       },
     },

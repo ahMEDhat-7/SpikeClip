@@ -146,9 +146,9 @@ export default function InvitePage() {
                   <div className="flex flex-col sm:flex-row gap-3">
                     <Button className="flex-1" onClick={handleAccept} disabled={action === "working"}>
                       {action === "working" ? (
-                        <Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden="true" />
+                        <Loader2 className="h-4 w-4 me-2 animate-spin" aria-hidden="true" />
                       ) : (
-                        <UserCheck className="h-4 w-4 mr-2" aria-hidden="true" />
+                        <UserCheck className="h-4 w-4 me-2" aria-hidden="true" />
                       )}
                       Accept
                     </Button>
@@ -158,7 +158,7 @@ export default function InvitePage() {
                       onClick={handleReject}
                       disabled={action === "working"}
                     >
-                      <UserX className="h-4 w-4 mr-2" aria-hidden="true" />
+                      <UserX className="h-4 w-4 me-2" aria-hidden="true" />
                       Reject
                     </Button>
                   </div>
@@ -167,7 +167,7 @@ export default function InvitePage() {
                 {isPending && resolved.isMember && (
                   <Button asChild variant="outline" className="w-full">
                     <Link href="/organizations">
-                      <ExternalLink className="h-4 w-4 mr-2" aria-hidden="true" />
+                      <ExternalLink className="h-4 w-4 me-2" aria-hidden="true" />
                       You already belong to this organization — go to organizations
                     </Link>
                   </Button>
@@ -180,7 +180,7 @@ export default function InvitePage() {
                     </p>
                     <Button asChild variant="outline" className="w-full">
                       <Link href="/organizations">
-                        <ExternalLink className="h-4 w-4 mr-2" aria-hidden="true" />
+                        <ExternalLink className="h-4 w-4 me-2" aria-hidden="true" />
                         Go to organizations
                       </Link>
                     </Button>

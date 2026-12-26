@@ -1,5 +1,11 @@
 # SpikeClip — Complete UI/UX & Figma Handoff Specification
 
+> **Superseded for visual direction (Phase 1, Replay Heat v2).** The current
+> design system — tokens, typography, components, RTL rules and localization —
+> lives in `apps/web/docs/DESIGN.md`. This document's dark/violet visual
+> direction is historical; use it only for flow and screen-inventory context
+> until the Figma handoff is refreshed in a later phase.
+
 **Design target:** Desktop-first responsive web SaaS  
 **Visual direction:** Dark creative studio, premium and focused  
 **Brand direction:** Deep charcoal/navy surfaces with electric violet primary actions and restrained cyan/green status accents  

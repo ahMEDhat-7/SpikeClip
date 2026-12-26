@@ -50,7 +50,7 @@ export function EditorTimeline({ durationMs, cues, playheadMs, activeCueId, onSe
                   onSeek(cue.startMs);
                 }}
                 className={cn(
-                  "h-full w-full truncate rounded px-1 text-left text-[10px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "h-full w-full truncate rounded px-1 text-start text-caption font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   activeCueId === cue.id ? "bg-primary text-primary-foreground" : "bg-foreground/15 text-foreground/80 hover:bg-foreground/25",
                 )}
                 dir={cue.direction}
@@ -62,10 +62,10 @@ export function EditorTimeline({ durationMs, cues, playheadMs, activeCueId, onSe
           ))}
         </ol>
         <div className="pointer-events-none absolute inset-y-0 w-0.5 bg-foreground" style={{ left: pct(playheadMs) }} aria-hidden="true">
-          <div className="-ml-1 h-2 w-2.5 rounded-b bg-foreground" />
+          <div className="-ms-1 h-2 w-2.5 rounded-b bg-foreground" />
         </div>
       </div>
-      <div className="flex justify-between text-[10px] text-muted-foreground tabular" aria-hidden="true">
+      <div className="flex justify-between text-caption text-muted-foreground tabular" aria-hidden="true">
         {ticks.map((t) => (
           <span key={t}>{formatClipTime((total * t) / 1000)}</span>
         ))}

@@ -113,10 +113,10 @@ export function SceneProgressBar({
       </div>
 
       <div className="flex justify-between mt-0.5">
-        <span className="text-[10px] font-mono text-muted-foreground">
+        <span className="text-caption font-mono text-muted-foreground">
           {formatTime(currentTime)}
         </span>
-        <span className="text-[10px] font-mono text-muted-foreground">
+        <span className="text-caption font-mono text-muted-foreground">
           {formatTime(duration)}
         </span>
       </div>

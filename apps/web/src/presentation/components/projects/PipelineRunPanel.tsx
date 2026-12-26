@@ -41,7 +41,7 @@ function StageList({ stages, currentStage }: { stages: PipelineStageView[]; curr
                     <span className={isCurrent ? "font-medium text-foreground" : "text-foreground/80"}>
                       {stageLabel(stage.stage)}
                     </span>
-                    <span className="ml-auto flex items-center gap-2">
+                    <span className="ms-auto flex items-center gap-2">
                       {stage.attempts > 1 && <span className="text-muted-foreground">attempt {stage.attempts}</span>}
                       <StatusPill status={stage.status} />
                     </span>
@@ -94,12 +94,12 @@ function RunCard({
             type="button"
             variant="outline"
             size="sm"
-            className="ml-auto"
+            className="ms-auto"
             onClick={() => onCancel(run.id)}
             disabled={cancelling}
             aria-label={`Cancel run ${name}`}
           >
-            {cancelling ? <Loader2 className="mr-1 h-3 w-3 animate-spin" aria-hidden="true" /> : null}
+            {cancelling ? <Loader2 className="me-1 h-3 w-3 animate-spin" aria-hidden="true" /> : null}
             Cancel
           </Button>
         )}
@@ -236,9 +236,9 @@ export function PipelineRunPanel({
           aria-label="Start pipeline run"
         >
           {starting ? (
-            <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" />
+            <Loader2 className="me-1.5 h-4 w-4 animate-spin" aria-hidden="true" />
           ) : (
-            <Play className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            <Play className="me-1.5 h-4 w-4" aria-hidden="true" />
           )}
           {hasActiveRun ? "Start another" : "Make clips"}
         </Button>

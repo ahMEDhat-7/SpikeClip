@@ -597,7 +597,7 @@ function EditorContent() {
           projectId={projectId}
         >
           <Button onClick={() => void makeClip()} disabled={making}>
-            {making ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" /> : <Scissors className="mr-1.5 h-4 w-4" aria-hidden="true" />}
+            {making ? <Loader2 className="me-1.5 h-4 w-4 animate-spin" aria-hidden="true" /> : <Scissors className="me-1.5 h-4 w-4" aria-hidden="true" />}
             Make clip
           </Button>
         </EditorMessage>
@@ -659,7 +659,7 @@ function EditorContent() {
                 void leaveTo(`/projects/${projectId}`);
               }}
             >
-              <ArrowLeft className="mr-1 h-4 w-4" aria-hidden="true" />
+              <ArrowLeft className="me-1 h-4 w-4" aria-hidden="true" />
               Project
             </Link>
           </Button>
@@ -694,7 +694,7 @@ function EditorContent() {
             Revision {revision}
             {saving ? " · saving…" : dirty ? ` · ${pending.length} unsaved` : ""}
           </span>
-          <div className="ml-auto flex flex-wrap items-center gap-2">
+          <div className="ms-auto flex flex-wrap items-center gap-2">
             <Button
               type="button"
               variant="outline"
@@ -703,7 +703,7 @@ function EditorContent() {
               onClick={() => void seedCaptions("append")}
               disabled={inputsLocked || rendering}
             >
-              <Sparkles className="mr-1 h-4 w-4" aria-hidden="true" />
+              <Sparkles className="me-1 h-4 w-4" aria-hidden="true" />
               Seed captions
             </Button>
             <Button
@@ -714,7 +714,7 @@ function EditorContent() {
               onClick={() => void save()}
               disabled={!dirty || saving || inputsLocked}
             >
-              {saving ? <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden="true" /> : <Save className="mr-1 h-4 w-4" aria-hidden="true" />}
+              {saving ? <Loader2 className="me-1 h-4 w-4 animate-spin" aria-hidden="true" /> : <Save className="me-1 h-4 w-4" aria-hidden="true" />}
               Save
             </Button>
             <Button
@@ -725,7 +725,7 @@ function EditorContent() {
               disabled={inputsLocked || rendering || (revision < 1 && !dirty)}
               title={revision < 1 && !dirty ? "Make at least one edit before rendering" : "Saves your edits, then renders"}
             >
-              {rendering ? <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden="true" /> : <Play className="mr-1 h-4 w-4" aria-hidden="true" />}
+              {rendering ? <Loader2 className="me-1 h-4 w-4 animate-spin" aria-hidden="true" /> : <Play className="me-1 h-4 w-4" aria-hidden="true" />}
               Render
             </Button>
           </div>
@@ -755,12 +755,12 @@ function EditorContent() {
                 )}
                 {renderJob.errorMessage !== null && <span className="text-danger">{renderJob.errorMessage}</span>}
                 {renderJob.status === "completed" && (
-                  <Button asChild size="sm" variant="secondary" className="ml-auto h-8">
+                  <Button asChild size="sm" variant="secondary" className="ms-auto h-8">
                     <a
                       href={`/api/v1/clips/${encodeURIComponent(clipId)}/renders/${encodeURIComponent(renderJob.id)}/download`}
                       aria-label="Download render"
                     >
-                      <Download className="mr-1 h-4 w-4" aria-hidden="true" />
+                      <Download className="me-1 h-4 w-4" aria-hidden="true" />
                       Download
                     </a>
                   </Button>
@@ -803,7 +803,7 @@ function EditorContent() {
 
           {docLoading ? (
             <div className="flex aspect-[9/16] max-h-[70vh] items-center justify-center rounded-3xl border border-hairline bg-muted/30 text-sm text-muted-foreground">
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+              <Loader2 className="me-2 h-4 w-4 animate-spin" aria-hidden="true" />
               Loading document…
             </div>
           ) : document === null ? (
@@ -858,7 +858,7 @@ function EditorContent() {
                       onClick={() => void loadPreview()}
                       disabled={previewLoading || scene === undefined}
                     >
-                      {previewLoading ? <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden="true" /> : <Play className="mr-1 h-4 w-4" aria-hidden="true" />}
+                      {previewLoading ? <Loader2 className="me-1 h-4 w-4 animate-spin" aria-hidden="true" /> : <Play className="me-1 h-4 w-4" aria-hidden="true" />}
                       Load preview
                     </Button>
                   </div>
@@ -924,7 +924,7 @@ function EditorContent() {
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs text-muted-foreground">
-                    Edit text in place — Arabic cues are right-to-left automatically.
+                    Edit text in place — Arabic cues are end-to-left automatically.
                   </p>
                   <Button
                     type="button"

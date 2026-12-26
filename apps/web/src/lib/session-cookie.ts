@@ -6,7 +6,8 @@
  * `.session_token`. Verified against a live sign-up response:
  * `better-auth.session_token=...; Path=/; HttpOnly; SameSite=Lax`.
  *
- * Used by the edge `middleware.ts` (route protection) and by the `/api` proxy
- * (pre-flight check before forwarding to the API).
+ * Used by the Next.js 16 proxy (`proxy.ts`, formerly middleware) for route
+ * protection and by the `/api` proxy (pre-flight check before forwarding to
+ * the API).
  */
 export const SESSION_COOKIE_NAME = "better-auth.session_token";

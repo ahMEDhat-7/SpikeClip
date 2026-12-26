@@ -208,7 +208,7 @@ export default function PricingPage() {
             </p>
           </div>
           <div className="overflow-x-auto rounded-xl border border-hairline bg-card">
-            <table className="w-full min-w-[520px] text-left border-collapse">
+            <table className="w-full min-w-[520px] text-start border-collapse">
               <thead>
                 <tr className="border-b border-hairline bg-surface/50 text-xs font-medium text-muted-foreground">
                   <th className="py-3.5 px-5">Feature</th>

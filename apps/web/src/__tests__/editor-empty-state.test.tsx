@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import ProjectEditorPage from "@/app/projects/[projectId]/editor/page";
+import ProjectEditorPage from "@/app/[locale]/projects/[projectId]/editor/page";
 import { useProjectDetails } from "@/application/hooks/use-projects";
 
 /**

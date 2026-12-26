@@ -70,12 +70,12 @@ export function CaptionEditor({
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-base font-semibold">Captions</h2>
-          <p className="text-[10px] text-muted-foreground">
+          <p className="text-caption text-muted-foreground">
             {captions.length} caption{captions.length !== 1 ? "s" : ""} for this scene
           </p>
         </div>
         <Button size="sm" onClick={handleAdd} className="h-7 px-2 text-xs">
-          <Plus className="h-3 w-3 mr-1" />
+          <Plus className="h-3 w-3 me-1" />
           Add
         </Button>
       </div>
@@ -96,7 +96,7 @@ export function CaptionEditor({
               <button
                 key={c.id}
                 onClick={() => setSelectedId(c.id)}
-                className={`px-2 py-1 rounded text-[10px] font-mono transition-colors ${
+                className={`px-2 py-1 rounded text-caption font-mono transition-colors ${
                   selectedId === c.id
                     ? "bg-primary text-primary-foreground"
                     : "bg-muted text-muted-foreground hover:bg-muted/80"
@@ -111,7 +111,7 @@ export function CaptionEditor({
             <Card>
               <CardContent className="p-2.5 space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-medium text-muted-foreground uppercase">
+                  <span className="text-caption font-medium text-muted-foreground uppercase">
                     Edit Caption
                   </span>
                   <Button
@@ -127,7 +127,7 @@ export function CaptionEditor({
                       <Button
                         variant="destructive"
                         size="sm"
-                        className="h-6 text-[10px] px-1.5"
+                        className="h-6 text-caption px-1.5"
                         onClick={() => {
                           onRemove(selected.id);
                           setSelectedId(captions.length > 1 ? captions.find((c) => c.id !== selected.id)?.id ?? null : null);
@@ -139,7 +139,7 @@ export function CaptionEditor({
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-6 text-[10px] px-1.5"
+                        className="h-6 text-caption px-1.5"
                         onClick={() => setPendingDeleteId(null)}
                       >
                         Cancel
@@ -157,12 +157,12 @@ export function CaptionEditor({
                 />
 
                 <div className="space-y-1">
-                  <label className="text-[10px] text-muted-foreground uppercase flex items-center gap-1">
+                  <label className="text-caption text-muted-foreground uppercase flex items-center gap-1">
                     <Clock className="h-3 w-3" /> Timing (seconds)
                   </label>
                   <div className="grid grid-cols-2 gap-1.5">
                     <div>
-                      <span className="text-[10px] text-muted-foreground">Start</span>
+                      <span className="text-caption text-muted-foreground">Start</span>
                       <Input
                         type="number"
                         min={0}
@@ -178,7 +178,7 @@ export function CaptionEditor({
                       />
                     </div>
                     <div>
-                      <span className="text-[10px] text-muted-foreground">End</span>
+                      <span className="text-caption text-muted-foreground">End</span>
                       <Input
                         type="number"
                         min={0}
@@ -193,13 +193,13 @@ export function CaptionEditor({
                       />
                     </div>
                   </div>
-                  <p className="text-[10px] text-muted-foreground">
+                  <p className="text-caption text-muted-foreground">
                     {formatFrame(selected.startFrame)} — {formatFrame(selected.endFrame)}
                   </p>
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[10px] text-muted-foreground uppercase flex items-center gap-1">
+                  <label className="text-caption text-muted-foreground uppercase flex items-center gap-1">
                     <Type className="h-3 w-3" /> Font
                   </label>
                   <div className="flex flex-wrap gap-1">
@@ -207,7 +207,7 @@ export function CaptionEditor({
                       <button
                         key={f}
                         onClick={() => onUpdate(selected.id, { font: f })}
-                        className={`px-1.5 py-0.5 rounded text-[10px] transition-colors ${
+                        className={`px-1.5 py-0.5 rounded text-caption transition-colors ${
                           selected.font === f
                             ? "bg-primary text-primary-foreground"
                             : "bg-muted text-muted-foreground hover:bg-muted/80"
@@ -221,7 +221,7 @@ export function CaptionEditor({
 
                 <div className="grid grid-cols-2 gap-1.5">
                   <div className="space-y-1">
-                    <label className="text-[10px] text-muted-foreground uppercase">Size</label>
+                    <label className="text-caption text-muted-foreground uppercase">Size</label>
                     <div className="flex items-center gap-1.5">
                       <input
                         type="range"
@@ -232,13 +232,13 @@ export function CaptionEditor({
                         className="flex-1 accent-primary h-1"
                         aria-label="Caption size"
                       />
-                      <span className="text-[10px] font-mono text-muted-foreground w-7 text-right">
+                      <span className="text-caption font-mono text-muted-foreground w-7 text-end">
                         {selected.size}
                       </span>
                     </div>
                   </div>
                   <div className="space-y-1">
-                    <label className="text-[10px] text-muted-foreground uppercase flex items-center gap-1">
+                    <label className="text-caption text-muted-foreground uppercase flex items-center gap-1">
                       <Eye className="h-3 w-3" /> Opacity
                     </label>
                     <div className="flex items-center gap-1.5">
@@ -252,7 +252,7 @@ export function CaptionEditor({
                         className="flex-1 accent-primary h-1"
                         aria-label="Caption opacity"
                       />
-                      <span className="text-[10px] font-mono text-muted-foreground w-7 text-right">
+                      <span className="text-caption font-mono text-muted-foreground w-7 text-end">
                         {Math.round(selected.opacity * 100)}%
                       </span>
                     </div>
@@ -260,7 +260,7 @@ export function CaptionEditor({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[10px] text-muted-foreground uppercase flex items-center gap-1">
+                  <label className="text-caption text-muted-foreground uppercase flex items-center gap-1">
                     <Palette className="h-3 w-3" /> Color
                   </label>
                   <div className="flex flex-wrap gap-1">
@@ -291,12 +291,12 @@ export function CaptionEditor({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[10px] text-muted-foreground uppercase flex items-center gap-1">
+                  <label className="text-caption text-muted-foreground uppercase flex items-center gap-1">
                     <Move className="h-3 w-3" /> Position (drag on preview)
                   </label>
                   <div className="grid grid-cols-2 gap-1.5">
                     <div>
-                      <span className="text-[10px] text-muted-foreground">X: {Math.round(selected.x ?? 50)}%</span>
+                      <span className="text-caption text-muted-foreground">X: {Math.round(selected.x ?? 50)}%</span>
                       <input
                         type="range"
                         min={5}
@@ -308,7 +308,7 @@ export function CaptionEditor({
                       />
                     </div>
                     <div>
-                      <span className="text-[10px] text-muted-foreground">Y: {Math.round(selected.y ?? 50)}%</span>
+                      <span className="text-caption text-muted-foreground">Y: {Math.round(selected.y ?? 50)}%</span>
                       <input
                         type="range"
                         min={5}
@@ -328,7 +328,7 @@ export function CaptionEditor({
                           const posMap: Record<string, { x: number; y: number }> = { top: { x: 50, y: 15 }, center: { x: 50, y: 50 }, bottom: { x: 50, y: 85 }, left: { x: 15, y: 50 }, right: { x: 85, y: 50 } };
                           onUpdate(selected.id, { position: p, ...posMap[p] });
                         }}
-                        className={`flex-1 px-1.5 py-1 rounded text-[10px] capitalize transition-colors ${
+                        className={`flex-1 px-1.5 py-1 rounded text-caption capitalize transition-colors ${
                           selected.position === p
                             ? "bg-primary text-primary-foreground"
                             : "bg-muted text-muted-foreground hover:bg-muted/80"
@@ -341,13 +341,13 @@ export function CaptionEditor({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[10px] text-muted-foreground uppercase">Alignment</label>
+                  <label className="text-caption text-muted-foreground uppercase">Alignment</label>
                   <div className="flex gap-1">
                     {TEXT_ALIGNMENTS.map((a) => (
                       <button
                         key={a.id}
                         onClick={() => onUpdate(selected.id, { textAlign: a.id })}
-                        className={`flex-1 flex items-center justify-center gap-1 px-1.5 py-1 rounded text-[10px] transition-colors ${
+                        className={`flex-1 flex items-center justify-center gap-1 px-1.5 py-1 rounded text-caption transition-colors ${
                           selected.textAlign === a.id
                             ? "bg-primary text-primary-foreground"
                             : "bg-muted text-muted-foreground hover:bg-muted/80"
@@ -362,13 +362,13 @@ export function CaptionEditor({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[10px] text-muted-foreground uppercase">Direction</label>
+                  <label className="text-caption text-muted-foreground uppercase">Direction</label>
                   <div className="flex gap-1">
                     {(["auto", "ltr", "rtl"] as const).map((d) => (
                       <button
                         key={d}
                         onClick={() => onUpdate(selected.id, { direction: d })}
-                        className={`flex-1 px-1.5 py-1 rounded text-[10px] uppercase transition-colors ${
+                        className={`flex-1 px-1.5 py-1 rounded text-caption uppercase transition-colors ${
                           (selected.direction ?? "auto") === d
                             ? "bg-primary text-primary-foreground"
                             : "bg-muted text-muted-foreground hover:bg-muted/80"
@@ -381,7 +381,7 @@ export function CaptionEditor({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[10px] text-muted-foreground uppercase flex items-center gap-1">
+                  <label className="text-caption text-muted-foreground uppercase flex items-center gap-1">
                     <Bold className="h-3 w-3" /> Text Style
                   </label>
                   <div className="flex flex-wrap gap-1">
@@ -389,7 +389,7 @@ export function CaptionEditor({
                       <button
                         key={s.id}
                         onClick={() => onUpdate(selected.id, { textStyle: s.id })}
-                        className={`px-1.5 py-0.5 rounded text-[10px] transition-colors ${
+                        className={`px-1.5 py-0.5 rounded text-caption transition-colors ${
                           selected.textStyle === s.id
                             ? "bg-primary text-primary-foreground"
                             : "bg-muted text-muted-foreground hover:bg-muted/80"
@@ -402,7 +402,7 @@ export function CaptionEditor({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[10px] text-muted-foreground uppercase flex items-center gap-1">
+                  <label className="text-caption text-muted-foreground uppercase flex items-center gap-1">
                     <Paintbrush className="h-3 w-3" /> Animation
                   </label>
                   <div className="flex gap-1">
@@ -410,7 +410,7 @@ export function CaptionEditor({
                       <button
                         key={a.id}
                         onClick={() => onUpdate(selected.id, { animation: a.id })}
-                        className={`flex-1 px-1.5 py-1 rounded text-[10px] capitalize transition-colors ${
+                        className={`flex-1 px-1.5 py-1 rounded text-caption capitalize transition-colors ${
                           selected.animation === a.id
                             ? "bg-primary text-primary-foreground"
                             : "bg-muted text-muted-foreground hover:bg-muted/80"
@@ -423,7 +423,7 @@ export function CaptionEditor({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[10px] text-muted-foreground uppercase">Background</label>
+                  <label className="text-caption text-muted-foreground uppercase">Background</label>
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() =>
@@ -452,7 +452,7 @@ export function CaptionEditor({
 
                 <div className="grid grid-cols-2 gap-1.5">
                   <div className="space-y-1">
-                    <label className="text-[10px] text-muted-foreground uppercase">Stroke</label>
+                    <label className="text-caption text-muted-foreground uppercase">Stroke</label>
                     <div className="flex items-center gap-1.5">
                       <input
                         type="range"
@@ -464,13 +464,13 @@ export function CaptionEditor({
                         className="flex-1 accent-primary h-1"
                         aria-label="Caption stroke width"
                       />
-                      <span className="text-[10px] font-mono text-muted-foreground w-5 text-right">
+                      <span className="text-caption font-mono text-muted-foreground w-5 text-end">
                         {selected.strokeWidth}
                       </span>
                     </div>
                   </div>
                   <div className="space-y-1">
-                    <label className="text-[10px] text-muted-foreground uppercase">Shadow</label>
+                    <label className="text-caption text-muted-foreground uppercase">Shadow</label>
                     <div className="flex items-center gap-1.5">
                       <input
                         type="range"
@@ -482,7 +482,7 @@ export function CaptionEditor({
                         className="flex-1 accent-primary h-1"
                         aria-label="Caption shadow radius"
                       />
-                      <span className="text-[10px] font-mono text-muted-foreground w-5 text-right">
+                      <span className="text-caption font-mono text-muted-foreground w-5 text-end">
                         {selected.shadowRadius}
                       </span>
                     </div>
@@ -490,7 +490,7 @@ export function CaptionEditor({
                 </div>
 
                 <div className="pt-1 border-t">
-                  <label className="text-[10px] text-muted-foreground uppercase mb-1 block">
+                  <label className="text-caption text-muted-foreground uppercase mb-1 block">
                     Preview
                   </label>
                   <div

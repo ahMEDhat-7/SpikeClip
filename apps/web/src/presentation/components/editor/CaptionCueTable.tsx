@@ -68,7 +68,7 @@ export function CaptionCueTable({
       <div className="max-h-80 overflow-x-auto overflow-y-auto rounded-md border border-hairline">
         <table className="w-full min-w-[520px] text-sm">
           <caption className="sr-only">Caption cues for this clip</caption>
-          <thead className="sticky top-0 bg-surface text-left text-xs text-muted-foreground border-b border-hairline">
+          <thead className="sticky top-0 bg-surface text-start text-xs text-muted-foreground border-b border-hairline">
             <tr>
               <th scope="col" className="px-2.5 py-2 font-medium">
                 Text
@@ -82,7 +82,7 @@ export function CaptionCueTable({
               <th scope="col" className="w-16 px-2 py-2 font-medium">
                 Dir
               </th>
-              <th scope="col" className="w-20 px-2 py-2 text-right font-medium">
+              <th scope="col" className="w-20 px-2 py-2 text-end font-medium">
                 <span className="sr-only">Actions</span>
               </th>
             </tr>
@@ -156,7 +156,7 @@ export function CaptionCueTable({
                     {cue.direction === "rtl" ? "RTL" : "LTR"}
                   </span>
                 </td>
-                <td className="px-2 py-1.5 text-right">
+                <td className="px-2 py-1.5 text-end">
                   <Button
                     type="button"
                     variant="ghost"

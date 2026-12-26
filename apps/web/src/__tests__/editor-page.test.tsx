@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { CaptionCue, EditDocumentV1 } from "@spikeclip/shared";
-import ProjectEditorPage from "@/app/projects/[projectId]/editor/page";
+import ProjectEditorPage from "@/app/[locale]/projects/[projectId]/editor/page";
 import { useProjectDetails } from "@/application/hooks/use-projects";
 
 /**

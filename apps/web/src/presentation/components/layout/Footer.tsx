@@ -1,8 +1,12 @@
 "use client";
 
-import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 
 export function Footer() {
+  const t = useTranslations("footer");
+  const navT = useTranslations("common");
+
   return (
     <footer className="border-t border-hairline bg-background">
       <div className="container mx-auto px-4 sm:px-6 py-16">
@@ -16,36 +20,36 @@ export function Footer() {
               </span>
             </Link>
             <p className="text-sm text-muted-foreground leading-relaxed max-w-[240px]">
-              Find the moments viewers actually rewatch using YouTube heatmap data.
+              {t("tagline")}
             </p>
           </div>
 
           {/* Product */}
           <div className="space-y-3">
-            <h4 className="text-xs font-semibold text-foreground">Product</h4>
+            <h4 className="text-xs font-semibold text-foreground">{t("product")}</h4>
             <ul className="space-y-1">
               <li>
                 <Link
                   href="/features"
-                  className="inline-flex min-h-10 items-center text-sm text-muted-foreground hover:text-foreground transition-colors"
+                  className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground transition-colors"
                 >
-                  Features
+                  {t("features")}
                 </Link>
               </li>
               <li>
                 <Link
                   href="/pricing"
-                  className="inline-flex min-h-10 items-center text-sm text-muted-foreground hover:text-foreground transition-colors"
+                  className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground transition-colors"
                 >
-                  Pricing
+                  {t("pricing")}
                 </Link>
               </li>
               <li>
                 <Link
                   href="/projects"
-                  className="inline-flex min-h-10 items-center text-sm text-muted-foreground hover:text-foreground transition-colors"
+                  className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground transition-colors"
                 >
-                  Projects
+                  {t("projects")}
                 </Link>
               </li>
             </ul>
@@ -53,30 +57,30 @@ export function Footer() {
 
           {/* Company */}
           <div className="space-y-3">
-            <h4 className="text-xs font-semibold text-foreground">Company</h4>
+            <h4 className="text-xs font-semibold text-foreground">{t("company")}</h4>
             <ul className="space-y-1">
               <li>
                 <Link
                   href="/about"
-                  className="inline-flex min-h-10 items-center text-sm text-muted-foreground hover:text-foreground transition-colors"
+                  className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground transition-colors"
                 >
-                  About
+                  {t("about")}
                 </Link>
               </li>
               <li>
                 <Link
                   href="/login"
-                  className="inline-flex min-h-10 items-center text-sm text-muted-foreground hover:text-foreground transition-colors"
+                  className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground transition-colors"
                 >
-                  Sign In
+                  {t("signIn")}
                 </Link>
               </li>
               <li>
                 <a
                   href="mailto:hello@spikeclip.app"
-                  className="inline-flex min-h-10 items-center text-sm text-muted-foreground hover:text-foreground transition-colors"
+                  className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground transition-colors"
                 >
-                  Contact
+                  {t("contact")}
                 </a>
               </li>
             </ul>
@@ -84,22 +88,22 @@ export function Footer() {
 
           {/* Legal */}
           <div className="space-y-3">
-            <h4 className="text-xs font-semibold text-foreground">Legal</h4>
+            <h4 className="text-xs font-semibold text-foreground">{t("legal")}</h4>
             <ul className="space-y-1">
               <li>
                 <Link
                   href="/terms"
-                  className="inline-flex min-h-10 items-center text-sm text-muted-foreground hover:text-foreground transition-colors"
+                  className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground transition-colors"
                 >
-                  Terms
+                  {t("terms")}
                 </Link>
               </li>
               <li>
                 <Link
                   href="/privacy"
-                  className="inline-flex min-h-10 items-center text-sm text-muted-foreground hover:text-foreground transition-colors"
+                  className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground transition-colors"
                 >
-                  Privacy
+                  {t("privacy")}
                 </Link>
               </li>
               <li>
@@ -107,9 +111,9 @@ export function Footer() {
                   href="https://github.com/ahmedhat/SpikeClip"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-10 items-center text-sm text-muted-foreground hover:text-foreground transition-colors"
+                  className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground transition-colors"
                 >
-                  GitHub
+                  {t("github")}
                 </a>
               </li>
             </ul>
@@ -117,8 +121,8 @@ export function Footer() {
         </div>
 
         <div className="mt-12 pt-6 border-t border-hairline flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
-          <p>&copy; {new Date().getFullYear()} SpikeClip. All rights reserved.</p>
-          <p>Data-driven vertical clip extraction</p>
+          <p>{t("rights", { year: new Date().getFullYear() })}</p>
+          <p>{t("taglineMeta")}</p>
         </div>
       </div>
     </footer>

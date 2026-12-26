@@ -321,7 +321,7 @@ export function StudioLayout({
           {projectName}
         </span>
 
-        <div className="ml-auto flex items-center gap-3 shrink-0">
+        <div className="ms-auto flex items-center gap-3 shrink-0">
           <span className="hidden md:inline font-mono text-xs text-muted-foreground tabular-nums">
             {platformLabel} · {(sceneEnd - sceneStart).toFixed(1)}s
           </span>
@@ -367,7 +367,7 @@ export function StudioLayout({
               <Icon className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{label}</span>
               {count !== null && count > 0 && (
-                <span className="font-mono text-[10px] tabular-nums text-muted-foreground">
+                <span className="font-mono text-caption tabular-nums text-muted-foreground">
                   {count}
                 </span>
               )}
@@ -382,7 +382,7 @@ export function StudioLayout({
         <div
           className={`${
             mobilePane === "chat" ? "flex flex-col flex-1" : "hidden"
-          } lg:flex lg:flex-col lg:w-80 lg:flex-none shrink-0 lg:border-r border-hairline min-h-0`}
+          } lg:flex lg:flex-col lg:w-80 lg:flex-none shrink-0 lg:border-e border-hairline min-h-0`}
         >
           <ChatPanel
             messages={messages}
@@ -432,18 +432,18 @@ export function StudioLayout({
               <Button variant="ghost" size="icon" className="h-8 w-8" onClick={skipForward} aria-label="Skip forward 5 seconds">
                 <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
               </Button>
-              <span className="ml-2 text-xs text-muted-foreground font-mono tabular-nums">
+              <span className="ms-2 text-xs text-muted-foreground font-mono tabular-nums">
                 {sceneStart.toFixed(1)}s — {sceneEnd.toFixed(1)}s
               </span>
             </div>
 
             <div className="flex items-center gap-3">
               <span className="hidden xl:inline text-[11px] text-muted-foreground">
-                <kbd className="rounded border border-hairline bg-surface px-1.5 py-0.5 font-mono text-[10px]">
+                <kbd className="rounded border border-hairline bg-surface px-1.5 py-0.5 font-mono text-caption">
                   Space
                 </kbd>{" "}
                 play ·{" "}
-                <kbd className="rounded border border-hairline bg-surface px-1.5 py-0.5 font-mono text-[10px]">
+                <kbd className="rounded border border-hairline bg-surface px-1.5 py-0.5 font-mono text-caption">
                   ⌘Z
                 </kbd>{" "}
                 undo
@@ -469,7 +469,7 @@ export function StudioLayout({
         <div
           className={`${
             mobilePane === "actions" ? "flex flex-col flex-1" : "hidden"
-          } lg:flex lg:flex-col lg:w-72 lg:flex-none shrink-0 lg:border-l border-hairline min-h-0`}
+          } lg:flex lg:flex-col lg:w-72 lg:flex-none shrink-0 lg:border-s border-hairline min-h-0`}
         >
           <ActionListPanel
             actions={actions}

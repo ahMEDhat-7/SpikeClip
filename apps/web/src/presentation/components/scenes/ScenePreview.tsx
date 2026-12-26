@@ -76,7 +76,7 @@ export function ScenePreview({ videoId, startTime, endTime, duration, onTimeChan
         <div className="space-y-2">
           <div className="relative h-2 rounded-full bg-muted overflow-hidden">
             <div
-              className="absolute inset-y-0 left-0 bg-primary transition-all"
+              className="absolute inset-y-0 start-0 bg-primary transition-all"
               style={{ width: `${progress}%` }}
             />
           </div>

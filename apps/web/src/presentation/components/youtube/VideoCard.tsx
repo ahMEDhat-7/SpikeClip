@@ -73,12 +73,12 @@ export function VideoCard({
             <Play className="h-7 w-7 text-muted-foreground/60" aria-hidden="true" />
           </div>
         )}
-        <div className="absolute bottom-2 right-2 rounded-[4px] bg-black/80 px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-white">
+        <div className="absolute bottom-2 end-2 rounded-[4px] bg-black/80 px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-white">
           {formatDuration(video.duration)}
         </div>
         {video.privacyStatus && video.privacyStatus !== "public" && (
           <span
-            className={`absolute top-2 left-2 rounded-[4px] bg-black/80 px-1.5 py-0.5 text-[11px] font-medium capitalize ${
+            className={`absolute top-2 start-2 rounded-[4px] bg-black/80 px-1.5 py-0.5 text-[11px] font-medium capitalize ${
               video.privacyStatus === "private" ? "text-rose-300" : "text-white/90"
             }`}
           >

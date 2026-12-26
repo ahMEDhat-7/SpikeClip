@@ -56,7 +56,7 @@ export function ProjectSettingsCard({
         </CardTitle>
         {!editing && !disabled && (
           <Button type="button" variant="outline" size="sm" onClick={() => setEditing(true)}>
-            <Pencil className="mr-1 h-3 w-3" aria-hidden="true" />
+            <Pencil className="me-1 h-3 w-3" aria-hidden="true" />
             Edit
           </Button>
         )}
@@ -68,9 +68,9 @@ export function ProjectSettingsCard({
             <div className="flex gap-2">
               <Button type="button" size="sm" onClick={() => void handleSave()} disabled={saving}>
                 {saving ? (
-                  <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden="true" />
+                  <Loader2 className="me-1 h-4 w-4 animate-spin" aria-hidden="true" />
                 ) : (
-                  <Save className="mr-1 h-4 w-4" aria-hidden="true" />
+                  <Save className="me-1 h-4 w-4" aria-hidden="true" />
                 )}
                 Save settings
               </Button>

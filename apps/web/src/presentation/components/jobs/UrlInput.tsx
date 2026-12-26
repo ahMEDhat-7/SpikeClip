@@ -39,20 +39,20 @@ export function UrlInput({ onSubmit, isLoading }: UrlInputProps) {
         className="flex flex-col sm:flex-row gap-3"
       >
         <div className="relative flex-1">
-          <LinkIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <LinkIcon className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             type="url"
             placeholder="https://youtube.com/watch?v=..."
             value={url}
             onChange={(e) => setUrl(e.target.value)}
-            className="pl-10"
+            className="ps-10"
             disabled={isLoading}
           />
         </div>
         <Button type="submit" disabled={isLoading} className="w-full sm:w-auto">
           {isLoading ? (
             <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              <Loader2 className="me-2 h-4 w-4 animate-spin" />
               Analyzing...
             </>
           ) : (

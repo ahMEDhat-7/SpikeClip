@@ -163,9 +163,9 @@ export function MusicPanel({
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-xs font-medium">Original Audio</p>
-              <p className="text-[10px] text-muted-foreground">Source video sound</p>
+              <p className="text-caption text-muted-foreground">Source video sound</p>
             </div>
-            <span className="text-[10px] font-mono text-muted-foreground shrink-0">
+            <span className="text-caption font-mono text-muted-foreground shrink-0">
               {Math.round(originalVolume * 100)}%
             </span>
           </div>
@@ -192,10 +192,10 @@ export function MusicPanel({
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-medium truncate">{musicTrack.name}</p>
-                  <p className="text-[10px] text-muted-foreground font-mono">
+                  <p className="text-caption text-muted-foreground font-mono">
                     {formatDuration(effectiveDuration)}
                     {musicTrack.trimStart > 0 || (musicTrack.trimEnd > 0 && musicTrack.trimEnd < musicTrack.duration) ? (
-                      <span className="text-primary ml-1">(trimmed)</span>
+                      <span className="text-primary ms-1">(trimmed)</span>
                     ) : null}
                   </p>
                 </div>
@@ -230,7 +230,7 @@ export function MusicPanel({
             )}
 
             <div className="space-y-1">
-              <div className="flex justify-between text-[10px] text-muted-foreground">
+              <div className="flex justify-between text-caption text-muted-foreground">
                 <span>Music Volume</span>
                 <span className="font-mono">{Math.round(musicTrack.volume * 100)}%</span>
               </div>
@@ -250,7 +250,7 @@ export function MusicPanel({
 
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
-                <div className="flex justify-between text-[10px] text-muted-foreground">
+                <div className="flex justify-between text-caption text-muted-foreground">
                   <span>Fade In</span>
                   <span className="font-mono">{musicTrack.fadeIn}s</span>
                 </div>
@@ -268,7 +268,7 @@ export function MusicPanel({
                 />
               </div>
               <div className="space-y-1">
-                <div className="flex justify-between text-[10px] text-muted-foreground">
+                <div className="flex justify-between text-caption text-muted-foreground">
                   <span>Fade Out</span>
                   <span className="font-mono">{musicTrack.fadeOut}s</span>
                 </div>
@@ -289,12 +289,12 @@ export function MusicPanel({
 
             {musicTrack.duration > 0 && (
               <div className="space-y-1.5 pt-1 border-t border-primary/20">
-                <div className="flex items-center gap-1 text-[10px] text-muted-foreground uppercase">
+                <div className="flex items-center gap-1 text-caption text-muted-foreground uppercase">
                   <Scissors className="h-3 w-3" /> Trim
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <span className="text-[10px] text-muted-foreground">Start ({formatDuration(musicTrack.trimStart)})</span>
+                    <span className="text-caption text-muted-foreground">Start ({formatDuration(musicTrack.trimStart)})</span>
                     <input
                       type="range"
                       min={0}
@@ -312,7 +312,7 @@ export function MusicPanel({
                     />
                   </div>
                   <div>
-                    <span className="text-[10px] text-muted-foreground">End ({formatDuration(musicTrack.trimEnd)})</span>
+                    <span className="text-caption text-muted-foreground">End ({formatDuration(musicTrack.trimEnd)})</span>
                     <input
                       type="range"
                       min={0}
@@ -330,7 +330,7 @@ export function MusicPanel({
                     />
                   </div>
                 </div>
-                <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                <div className="flex items-center gap-1 text-caption text-muted-foreground">
                   <ArrowLeftRight className="h-2.5 w-2.5" />
                   Effective: {formatDuration(effectiveDuration)}
                 </div>
@@ -361,7 +361,7 @@ export function MusicPanel({
                 <p className="text-xs font-medium">
                   {isUploading ? "Uploading..." : "Upload Music"}
                 </p>
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-caption text-muted-foreground">
                   MP3, WAV, OGG, M4A (max 10MB)
                 </p>
               </div>

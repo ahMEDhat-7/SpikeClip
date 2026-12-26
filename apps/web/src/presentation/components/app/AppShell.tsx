@@ -6,8 +6,7 @@
  * slim sidebar (desktop) or top bar + drawer (mobile) keeps the work area
  * full-height and puts navigation where users expect it.
  */
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { Link, usePathname } from "@/i18n/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useTheme } from "next-themes";
 import { FolderKanban, LogOut, Menu, Moon, Sun, User, Users, X, Sparkles } from "lucide-react";
@@ -149,7 +148,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-background lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
-      <aside className="sticky top-0 hidden h-screen flex-col justify-between border-r border-hairline px-3 py-5 lg:flex">
+      <aside className="sticky top-0 hidden h-screen flex-col justify-between border-e border-hairline px-3 py-5 lg:flex">
         <div className="space-y-8">
           <div className="px-2">
             <Logo />
@@ -177,7 +176,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {open && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
           <button type="button" aria-label="Close menu" className="absolute inset-0 bg-black/50" onClick={() => setOpen(false)} tabIndex={-1} />
-          <div className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col justify-between border-r border-hairline bg-background p-4 shadow-2xl">
+          <div className="absolute inset-y-0 start-0 flex w-72 max-w-[85vw] flex-col justify-between border-e border-hairline bg-background p-4 shadow-2xl">
             <div className="space-y-6">
               <div className="flex items-center justify-between">
                 <Logo />

@@ -142,7 +142,7 @@ export function VideoScenePreview({
         />
 
         {selectedSceneIndex != null && scenes[selectedSceneIndex] && (
-          <div className="absolute top-2 left-2 bg-black/80 text-white text-[10px] font-mono px-1.5 py-0.5 rounded z-10">
+          <div className="absolute top-2 start-2 bg-black/80 text-white text-caption font-mono px-1.5 py-0.5 rounded z-10">
             S{selectedSceneIndex + 1}: {formatTime(scenes[selectedSceneIndex].start_time)} — {formatTime(scenes[selectedSceneIndex].end_time)}
           </div>
         )}
@@ -175,7 +175,7 @@ export function VideoScenePreview({
           </Button>
         </div>
 
-        <span className="text-[10px] font-mono text-muted-foreground">
+        <span className="text-caption font-mono text-muted-foreground">
           {formatTime(currentTime)} / {formatTime(duration || job.videoDuration || 0)}
         </span>
       </div>

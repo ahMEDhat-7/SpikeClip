@@ -111,9 +111,9 @@ export function ExportPackagesCard({
           aria-label="Create export package"
         >
           {creating ? (
-            <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden="true" />
+            <Loader2 className="me-1 h-4 w-4 animate-spin" aria-hidden="true" />
           ) : (
-            <Plus className="mr-1 h-4 w-4" aria-hidden="true" />
+            <Plus className="me-1 h-4 w-4" aria-hidden="true" />
           )}
           Create package
         </Button>

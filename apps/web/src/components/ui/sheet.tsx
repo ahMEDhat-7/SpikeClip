@@ -46,7 +46,7 @@ export function Sheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="absolute inset-y-0 right-0 flex w-full max-w-lg flex-col border-l border-hairline bg-background shadow-2xl"
+        className="absolute inset-y-0 end-0 flex w-full max-w-lg flex-col border-s border-hairline bg-background shadow-2xl"
       >
         <div className="flex items-start justify-between gap-4 border-b border-hairline px-5 py-4">
           <div>
@@ -59,7 +59,7 @@ export function Sheet({
             ref={closeRef}
             type="button"
             onClick={onClose}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-surface-hover hover:text-foreground"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-surface-hover hover:text-foreground"
             aria-label="Close"
           >
             <X className="h-5 w-5" aria-hidden />

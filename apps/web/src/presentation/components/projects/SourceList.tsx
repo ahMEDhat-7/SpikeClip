@@ -76,9 +76,9 @@ function RightsIndicator({
       onClick={() => onConfirmRights(source.id)}
     >
       {confirmingRightsSourceId === source.id ? (
-        <Loader2 className="mr-1 h-3 w-3 animate-spin" aria-hidden="true" />
+        <Loader2 className="me-1 h-3 w-3 animate-spin" aria-hidden="true" />
       ) : (
-        <ShieldAlert className="mr-1 h-3 w-3" aria-hidden="true" />
+        <ShieldAlert className="me-1 h-3 w-3" aria-hidden="true" />
       )}
       Confirm rights
     </Button>
@@ -161,15 +161,15 @@ export function SourceList({
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="ml-auto h-8"
+                  className="ms-auto h-8"
                   disabled={generatingSourceId === source.id}
                   onClick={() => onGenerateScenes(source.id)}
                   title="Heatmap-only scan: finds moments without rendering. Production does this and more."
                 >
                   {generatingSourceId === source.id ? (
-                    <Loader2 className="mr-1 h-3 w-3 animate-spin" aria-hidden="true" />
+                    <Loader2 className="me-1 h-3 w-3 animate-spin" aria-hidden="true" />
                   ) : (
-                    <Sparkles className="mr-1 h-3 w-3" aria-hidden="true" />
+                    <Sparkles className="me-1 h-3 w-3" aria-hidden="true" />
                   )}
                   Quick scan
                 </Button>

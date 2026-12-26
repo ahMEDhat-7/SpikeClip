@@ -255,7 +255,7 @@ export default function OrganizationDetailPage() {
           </div>
             <Button variant="outline" asChild>
             <Link href="/organizations">
-              <ArrowLeft className="h-4 w-4 mr-2" aria-hidden="true" />
+              <ArrowLeft className="h-4 w-4 me-2" aria-hidden="true" />
               Back to organizations
             </Link>
           </Button>
@@ -466,7 +466,7 @@ export default function OrganizationDetailPage() {
                 <Button type="submit" disabled={inviting || inviteEmail.trim().length === 0}>
                   {inviting ? (
                     <>
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      <Loader2 className="h-4 w-4 me-2 animate-spin" />
                       Creating...
                     </>
                   ) : (

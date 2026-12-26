@@ -47,10 +47,10 @@ function TemplatePreviewCard({ template }: { template: EditTemplate }) {
         </div>
       )}
       {hasLines && !hasGrid && config.layout === "split-horizontal" && (
-        <div className="absolute left-0 right-0 top-1/2 h-px bg-white/30" />
+        <div className="absolute start-0 end-0 top-1/2 h-px bg-white/30" />
       )}
       {hasLines && !hasGrid && config.layout === "split-vertical" && (
-        <div className="absolute top-0 bottom-0 left-1/2 w-px bg-white/30" />
+        <div className="absolute top-0 bottom-0 start-1/2 w-px bg-white/30" />
       )}
       {config.overlayEffects?.includes("vignette") && (
         <div className="absolute inset-0" style={{
@@ -58,14 +58,14 @@ function TemplatePreviewCard({ template }: { template: EditTemplate }) {
         }} />
       )}
       {config.overlayEffects?.includes("pov-label") && (
-        <div className="absolute top-2 left-0 right-0 text-center">
-          <span className="inline-block px-1.5 py-0.5 bg-black/60 rounded text-white text-[7px] font-bold uppercase">
+        <div className="absolute top-2 start-0 end-0 text-center">
+          <span className="inline-block px-1.5 py-0.5 bg-black/60 rounded text-white text-caption font-bold uppercase">
             POV:
           </span>
         </div>
       )}
-      <div className="absolute bottom-2 left-2 right-2 text-center">
-        <span className="text-white text-[8px] font-bold drop-shadow-lg">
+      <div className="absolute bottom-2 start-2 end-2 text-center">
+        <span className="text-white text-caption font-bold drop-shadow-lg">
           {config.textStyle === "outlined" ? "TEXT" : config.textStyle === "neon" ? "GLOW" : "BOLD"}
         </span>
       </div>
@@ -103,7 +103,7 @@ export function TemplateLibrary({
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-base font-semibold">Templates</h2>
-          <p className="text-[10px] text-muted-foreground">
+          <p className="text-caption text-muted-foreground">
             {selectedTemplate ? `Selected: ${selectedTemplate.name}` : "Choose a template style"}
           </p>
         </div>
@@ -114,7 +114,7 @@ export function TemplateLibrary({
             onClick={() => setShowCustomize(!showCustomize)}
             className="h-7 px-2 text-xs"
           >
-            <Sliders className="h-3 w-3 mr-1" />
+            <Sliders className="h-3 w-3 me-1" />
             {showCustomize ? "Hide" : "Customize"}
           </Button>
         )}
@@ -125,7 +125,7 @@ export function TemplateLibrary({
           <button
             key={cat.id}
             onClick={() => setActiveCategory(cat.id)}
-            className={`px-2 py-1 rounded text-[10px] font-medium whitespace-nowrap transition-colors ${
+            className={`px-2 py-1 rounded text-caption font-medium whitespace-nowrap transition-colors ${
               activeCategory === cat.id
                 ? "bg-primary text-primary-foreground"
                 : "bg-muted text-muted-foreground hover:bg-muted/80"
@@ -139,12 +139,12 @@ export function TemplateLibrary({
       {showCustomize && selectedTemplate && (
         <Card className="border-primary/30">
           <CardContent className="p-2.5 space-y-2">
-            <div className="text-[10px] font-medium text-muted-foreground uppercase">
+            <div className="text-caption font-medium text-muted-foreground uppercase">
               Template Config
             </div>
             <div className="space-y-1.5">
               <div className="space-y-0.5">
-                <label className="text-[10px] text-muted-foreground flex items-center gap-1">
+                <label className="text-caption text-muted-foreground flex items-center gap-1">
                   <Zap className="h-3 w-3" /> Text Animation
                 </label>
                 <div className="flex flex-wrap gap-0.5">
@@ -154,7 +154,7 @@ export function TemplateLibrary({
                       onClick={() =>
                         onSelect({ ...selectedTemplate, config: { ...selectedTemplate.config, textAnimation: a.id } })
                       }
-                      className={`px-1.5 py-0.5 rounded text-[10px] transition-colors ${
+                      className={`px-1.5 py-0.5 rounded text-caption transition-colors ${
                         selectedTemplate.config.textAnimation === a.id
                           ? "bg-primary text-primary-foreground"
                           : "bg-muted text-muted-foreground"
@@ -166,7 +166,7 @@ export function TemplateLibrary({
                 </div>
               </div>
               <div className="space-y-0.5">
-                <label className="text-[10px] text-muted-foreground flex items-center gap-1">
+                <label className="text-caption text-muted-foreground flex items-center gap-1">
                   <ArrowRightLeft className="h-3 w-3" /> Transition
                 </label>
                 <div className="flex flex-wrap gap-0.5">
@@ -176,7 +176,7 @@ export function TemplateLibrary({
                       onClick={() =>
                         onSelect({ ...selectedTemplate, config: { ...selectedTemplate.config, transitionIn: t.id } })
                       }
-                      className={`px-1.5 py-0.5 rounded text-[10px] transition-colors ${
+                      className={`px-1.5 py-0.5 rounded text-caption transition-colors ${
                         selectedTemplate.config.transitionIn === t.id
                           ? "bg-primary text-primary-foreground"
                           : "bg-muted text-muted-foreground"
@@ -188,7 +188,7 @@ export function TemplateLibrary({
                 </div>
               </div>
               <div className="space-y-0.5">
-                <label className="text-[10px] text-muted-foreground flex items-center gap-1">
+                <label className="text-caption text-muted-foreground flex items-center gap-1">
                   <LayoutGrid className="h-3 w-3" /> Layout
                 </label>
                 <div className="flex flex-wrap gap-0.5">
@@ -198,7 +198,7 @@ export function TemplateLibrary({
                       onClick={() =>
                         onSelect({ ...selectedTemplate, config: { ...selectedTemplate.config, layout: l.id } })
                       }
-                      className={`px-1.5 py-0.5 rounded text-[10px] transition-colors ${
+                      className={`px-1.5 py-0.5 rounded text-caption transition-colors ${
                         selectedTemplate.config.layout === l.id
                           ? "bg-primary text-primary-foreground"
                           : "bg-muted text-muted-foreground"
@@ -210,7 +210,7 @@ export function TemplateLibrary({
                 </div>
               </div>
               <div className="space-y-0.5">
-                <label className="text-[10px] text-muted-foreground flex items-center gap-1">
+                <label className="text-caption text-muted-foreground flex items-center gap-1">
                   <Type className="h-3 w-3" /> Text Style
                 </label>
                 <div className="flex flex-wrap gap-0.5">
@@ -220,7 +220,7 @@ export function TemplateLibrary({
                       onClick={() =>
                         onSelect({ ...selectedTemplate, config: { ...selectedTemplate.config, textStyle: s.id } })
                       }
-                      className={`px-1.5 py-0.5 rounded text-[10px] transition-colors ${
+                      className={`px-1.5 py-0.5 rounded text-caption transition-colors ${
                         selectedTemplate.config.textStyle === s.id
                           ? "bg-primary text-primary-foreground"
                           : "bg-muted text-muted-foreground"
@@ -259,12 +259,12 @@ export function TemplateLibrary({
               <div className="relative">
                 <TemplatePreviewCard template={template} />
                 {isSelected && (
-                  <div className="absolute top-1 right-1 h-5 w-5 bg-primary rounded-full flex items-center justify-center">
+                  <div className="absolute top-1 end-1 h-5 w-5 bg-primary rounded-full flex items-center justify-center">
                     <Check className="h-3 w-3 text-primary-foreground" />
                   </div>
                 )}
-                <div className="absolute top-1 left-1">
-                  <span className="text-[8px] bg-black/60 text-white px-1 py-0.5 rounded">
+                <div className="absolute top-1 start-1">
+                  <span className="text-caption bg-black/60 text-white px-1 py-0.5 rounded">
                     {CATEGORY_ICONS[template.category]}
                   </span>
                 </div>
@@ -272,13 +272,13 @@ export function TemplateLibrary({
               <CardContent className="p-2 space-y-0.5">
                 <p className="text-[11px] font-medium leading-tight truncate">{template.name}</p>
                 <div className="flex flex-wrap gap-0.5">
-                  <span className="text-[8px] px-1 py-0 rounded bg-muted text-muted-foreground">
+                  <span className="text-caption px-1 py-0 rounded bg-muted text-muted-foreground">
                     {template.config.textAnimation}
                   </span>
-                  <span className="text-[8px] px-1 py-0 rounded bg-muted text-muted-foreground">
+                  <span className="text-caption px-1 py-0 rounded bg-muted text-muted-foreground">
                     {template.config.layout}
                   </span>
-                  <span className="text-[8px] px-1 py-0 rounded bg-muted text-muted-foreground">
+                  <span className="text-caption px-1 py-0 rounded bg-muted text-muted-foreground">
                     {template.config.textStyle}
                   </span>
                 </div>
@@ -295,7 +295,7 @@ export function TemplateLibrary({
               <Sparkles className="h-4 w-4 text-primary shrink-0 mt-0.5" />
               <div className="min-w-0">
                 <p className="text-xs font-medium">{selectedTemplate.name}</p>
-                <p className="text-[10px] text-muted-foreground line-clamp-2">
+                <p className="text-caption text-muted-foreground line-clamp-2">
                   {selectedTemplate.description}
                 </p>
               </div>

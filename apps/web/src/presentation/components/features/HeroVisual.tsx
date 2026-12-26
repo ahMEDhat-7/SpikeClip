@@ -30,7 +30,7 @@ const SCENES: SceneItem[] = [
     score: "0.94",
     startIndex: 12,
     endIndex: 18,
-    accentClass: "bg-timeline-thinking",
+    accentClass: "bg-muted-foreground/45",
   },
   {
     id: "scene-2",
@@ -42,7 +42,7 @@ const SCENES: SceneItem[] = [
     score: "0.89",
     startIndex: 35,
     endIndex: 42,
-    accentClass: "bg-timeline-read",
+    accentClass: "bg-muted-foreground/35",
   },
   {
     id: "scene-3",
@@ -54,7 +54,7 @@ const SCENES: SceneItem[] = [
     score: "0.85",
     startIndex: 50,
     endIndex: 56,
-    accentClass: "bg-timeline-edit",
+    accentClass: "bg-muted-foreground/25",
   },
 ];
 
@@ -181,7 +181,7 @@ export function HeroVisual() {
                   type="button"
                   onClick={() => setSelectedId(scene.id)}
                   aria-pressed={active}
-                  className={`text-left rounded-md border p-3.5 transition-colors duration-150 cursor-pointer ${
+                  className={`text-start rounded-md border p-3.5 transition-colors duration-150 cursor-pointer ${
                     active
                       ? "border-primary/60 bg-primary/[0.05]"
                       : "border-hairline bg-card hover:bg-surface-hover"
@@ -201,7 +201,7 @@ export function HeroVisual() {
                   </div>
                   <div className="mt-2.5 flex items-center gap-3">
                     <div
-                      className={`h-12 w-8 shrink-0 rounded-[4px] ${scene.accentClass}/30 flex items-center justify-center border border-hairline`}
+                      className={`h-12 w-8 shrink-0 rounded-[4px] ${scene.accentClass} flex items-center justify-center border border-hairline`}
                     >
                       <Play className="h-3 w-3 text-foreground/70" aria-hidden="true" />
                     </div>

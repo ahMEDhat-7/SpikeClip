@@ -87,7 +87,7 @@ export function ChatPanel({
                   type="button"
                   disabled={disabled || isLoading}
                   onClick={() => onSuggestionClick(prompt)}
-                  className="w-full text-left rounded-md border border-hairline bg-card px-2.5 py-2 text-xs text-muted-foreground hover:text-foreground hover:bg-surface-hover hover:border-hairline-strong transition-colors disabled:opacity-50 cursor-pointer"
+                  className="w-full text-start rounded-md border border-hairline bg-card px-2.5 py-2 text-xs text-muted-foreground hover:text-foreground hover:bg-surface-hover hover:border-hairline-strong transition-colors disabled:opacity-50 cursor-pointer"
                 >
                   {prompt}
                 </button>
@@ -111,7 +111,7 @@ export function ChatPanel({
                   {msg.actions.map((a, i) => (
                     <span
                       key={i}
-                      className="font-mono text-[10px] font-medium text-primary"
+                      className="font-mono text-caption font-medium text-primary"
                     >
                       {a.action}
                     </span>
@@ -145,7 +145,7 @@ export function ChatPanel({
                 </p>
               )}
 
-              <p className="text-[10px] mt-1 opacity-60 font-mono tabular-nums">
+              <p className="text-caption mt-1 opacity-60 font-mono tabular-nums">
                 {new Date(msg.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
               </p>
             </div>

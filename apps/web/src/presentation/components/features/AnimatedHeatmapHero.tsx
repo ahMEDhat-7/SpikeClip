@@ -250,7 +250,7 @@ export function AnimatedHeatmapHero({
     >
       <div className="relative aspect-video overflow-hidden bg-black/5 rounded-xl">
         {/* Top-left label */}
-        <div className="absolute top-4 left-4 z-20 flex items-center gap-2 rounded-lg bg-black/40 backdrop-blur-sm px-3 py-1.5 border border-white/10">
+        <div className="absolute top-4 start-4 z-20 flex items-center gap-2 rounded-lg bg-black/40 backdrop-blur-sm px-3 py-1.5 border border-white/10">
           <Activity className="h-3.5 w-3.5 text-red-400" />
           <span className="text-xs font-medium text-white/90 tracking-wide">
             Viewer Heatmap
@@ -258,7 +258,7 @@ export function AnimatedHeatmapHero({
         </div>
 
         {/* Top-right timestamp */}
-        <div className="absolute top-4 right-4 z-20 flex items-center gap-1.5 rounded-lg bg-black/40 backdrop-blur-sm px-3 py-1.5 border border-white/10">
+        <div className="absolute top-4 end-4 z-20 flex items-center gap-1.5 rounded-lg bg-black/40 backdrop-blur-sm px-3 py-1.5 border border-white/10">
           <Clock className="h-3.5 w-3.5 text-emerald-400" />
           <span className="text-xs font-mono font-semibold text-emerald-400 tabular-nums">
             {timestamp}

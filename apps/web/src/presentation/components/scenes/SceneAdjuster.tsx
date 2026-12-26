@@ -97,7 +97,7 @@ export function SceneAdjuster({ sceneId, startTime, endTime, duration, onSave, o
             onClick={handleReset}
             disabled={!hasChanges}
           >
-            <RotateCcw className="mr-1 h-3 w-3" />
+            <RotateCcw className="me-1 h-3 w-3" />
             Reset
           </Button>
           <Button
@@ -107,7 +107,7 @@ export function SceneAdjuster({ sceneId, startTime, endTime, duration, onSave, o
             onClick={handleSave}
             disabled={!hasChanges}
           >
-            <Save className="mr-1 h-3 w-3" />
+            <Save className="me-1 h-3 w-3" />
             Save
           </Button>
         </div>

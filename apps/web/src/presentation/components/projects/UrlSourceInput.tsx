@@ -43,7 +43,7 @@ export function UrlSourceInput({ onAddUrl, disabled }: UrlSourceInputProps) {
       <div className="flex flex-col gap-2 sm:flex-row">
         <div className="relative flex-1">
           <Link
-            className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+            className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
             aria-hidden="true"
           />
           <Input
@@ -56,7 +56,7 @@ export function UrlSourceInput({ onAddUrl, disabled }: UrlSourceInputProps) {
             disabled={loading || disabled}
             aria-label="YouTube video URL"
             aria-invalid={Boolean(error)}
-            className="pl-8 font-mono text-xs sm:text-sm"
+            className="ps-8 font-mono text-xs sm:text-sm"
           />
         </div>
         <Button

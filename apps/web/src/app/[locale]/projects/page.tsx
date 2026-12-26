@@ -86,12 +86,12 @@ function ProjectsContent() {
             </span>
           ) : (
             <Button variant="outline" className="h-10" onClick={connect}>
-              <Youtube className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              <Youtube className="me-1.5 h-4 w-4" aria-hidden="true" />
               Connect YouTube
             </Button>
           )}
           <Button className="h-10" onClick={() => setShowNewProject(true)}>
-            <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            <Plus className="me-1.5 h-4 w-4" aria-hidden="true" />
             New project
           </Button>
         </div>
@@ -113,7 +113,7 @@ function ProjectsContent() {
             Add a long video and SpikeClip finds the moments viewers rewatch, then turns them into vertical clips.
           </p>
           <Button className="mt-6 h-10" onClick={() => setShowNewProject(true)}>
-            <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            <Plus className="me-1.5 h-4 w-4" aria-hidden="true" />
             Create project
           </Button>
         </div>
@@ -134,7 +134,7 @@ function ProjectsContent() {
                     vectorEffect="non-scaling-stroke"
                   />
                 </svg>
-                <Flame className="absolute left-4 top-4 h-5 w-5 text-primary-text" />
+                <Flame className="absolute start-4 top-4 h-5 w-5 text-primary-text" />
               </div>
               <div className="flex flex-1 items-start gap-2 p-4">
                 <div className="min-w-0 flex-1">
@@ -202,7 +202,7 @@ function ProjectsContent() {
               Cancel
             </Button>
             <Button type="submit" disabled={!newProjectName.trim() || creating}>
-              {creating ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+              {creating ? <Loader2 className="me-1.5 h-4 w-4 animate-spin" aria-hidden="true" /> : null}
               Create project
             </Button>
           </div>
