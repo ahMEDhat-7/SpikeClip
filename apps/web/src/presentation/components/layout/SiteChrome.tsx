@@ -16,10 +16,16 @@ export function isAppRoute(pathname: string | null): boolean {
 export function SiteChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   if (isAppRoute(pathname)) return <AppShell>{children}</AppShell>;
+  // The landing hero is full-bleed under the transparent header (§6.1), so it
+  // owns its own top spacing; every other marketing page reserves the bar height.
+  const isHome = pathname === "/";
   return (
     <div className="relative flex min-h-screen flex-col">
       <Header />
-      <main id="main-content" className="flex-1 pt-18 md:pt-20">
+      <main
+        id="main-content"
+        className={isHome ? "flex-1" : "flex-1 pt-18 md:pt-20"}
+      >
         {children}
       </main>
       <Footer />

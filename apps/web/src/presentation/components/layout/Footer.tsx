@@ -108,7 +108,7 @@ export function Footer() {
               </li>
               <li>
                 <a
-                  href="https://github.com/ahmedhat/SpikeClip"
+                  href="https://github.com/ahmedhat-7/SpikeClip"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground transition-colors"

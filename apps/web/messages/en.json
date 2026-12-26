@@ -48,5 +48,506 @@
     "title": "SpikeClip — Find what viewers actually rewatch",
     "description": "Turn long videos into ready-to-post vertical clips with Arabic and English captions. SpikeClip finds the moments viewers actually rewatch, then frames, captions and packages them for Shorts, Reels and TikTok.",
     "ogAlt": "SpikeClip — heat-guided vertical clips"
+  },
+  "home": {
+    "hero": {
+      "overline": "Replay Heat · YouTube retention intelligence",
+      "titleLead": "Find what viewers",
+      "titleAccent": "actually rewatch",
+      "subtitle": "SpikeClip reads real YouTube replay heatmaps to surface the moments people return to, then frames, captions and exports them as ready-to-post vertical clips.",
+      "primaryCta": "Start for free",
+      "secondaryCta": "See how it works",
+      "trust": "Free plan includes {analyses} heatmap analyses per month · No credit card required",
+      "chartLabel": "Viewer replay intensity curve across a 12 minute 34 second source video with three detected peak moments",
+      "sourceLabel": "Source timeline · {from} – {to}",
+      "peakLabel": "{score} peak replay",
+      "momentOne": "Hook · 1:42",
+      "momentTwo": "Core demo · 4:39",
+      "momentThree": "Payoff · 10:34",
+      "clipReady": "3 vertical clips ready",
+      "signalHeat": "Per-second replay curve",
+      "signalFraming": "9:16 smart framing",
+      "signalCaptions": "Arabic RTL + English captions"
+    },
+    "problem": {
+      "overline": "The problem",
+      "title": "Stop scrubbing through full videos to guess the highlight",
+      "body": "Creators spend hours rewatching recordings, hopping between editors, and manually reframing vertical cuts—hoping intuition matches what audiences care about. SpikeClip starts with the moments viewers already chose to replay."
+    },
+    "social": {
+      "lead": "Export vertical clips directly for"
+    },
+    "stats": {
+      "label": "Product specifications",
+      "flexibleValue": "3–60s",
+      "flexibleLabel": "Flexible clip length",
+      "verticalValue": "9:16",
+      "verticalLabel": "Native vertical export",
+      "extractValue": "< 10s",
+      "extractLabel": "Heatmap extraction",
+      "bilingualValue": "RTL + EN",
+      "bilingualLabel": "Bilingual caption engine"
+    },
+    "workflow": {
+      "title": "From URL to publishable clip",
+      "subtitle": "A structured six-step pipeline designed for repeatable output.",
+      "steps": {
+        "s1": {
+          "title": "Paste a URL",
+          "desc": "Drop in any YouTube link. We validate the source and confirm processing rights."
+        },
+        "s2": {
+          "title": "Extract heatmap",
+          "desc": "Per-second viewer replay scores are fetched directly from YouTube engagement data."
+        },
+        "s3": {
+          "title": "Detect scenes",
+          "desc": "Gap-tolerant spike merging groups peak moments into scored, natural cuts."
+        },
+        "s4": {
+          "title": "Select highlights",
+          "desc": "Inspect scenes ranked by replay intensity and adjust in/out points precisely."
+        },
+        "s5": {
+          "title": "Refine captions",
+          "desc": "Edit bilingual Arabic RTL and English cues, reframing crops, and styling."
+        },
+        "s6": {
+          "title": "Export clips",
+          "desc": "Render crisp vertical 9:16 videos prepared for Shorts, TikTok, and Reels."
+        }
+      }
+    },
+    "capabilities": {
+      "title": "Built for creators who value signal over noise",
+      "subtitle": "Every tool inside SpikeClip centers on verified audience retention and fast vertical finishing.",
+      "items": {
+        "data": {
+          "title": "Real viewer data",
+          "desc": "Uses actual YouTube heatmap data — not AI guesses — to find moments viewers truly rewatch."
+        },
+        "vertical": {
+          "title": "Vertical reformatting",
+          "desc": "Automatically crops and reformats clips to 9:16 for TikTok, Shorts, and Reels."
+        },
+        "instant": {
+          "title": "Instant analysis",
+          "desc": "Heatmap extraction in under 10 seconds. Spike merging algorithm runs in milliseconds."
+        },
+        "decisions": {
+          "title": "Data-driven decisions",
+          "desc": "Stop guessing which moments to clip. Let actual viewer behavior guide your edits."
+        }
+      }
+    },
+    "pipeline": {
+      "title": "One calm workspace for analysis, editing, and export",
+      "body": "Move smoothly from replay analysis into crop framing, bilingual caption editing, and versioned exports without leaving your project.",
+      "cta": "Open SpikeClip",
+      "runLabel": "Pipeline run",
+      "stagesLabel": "4 stages",
+      "stages": {
+        "analyze": {
+          "label": "Analyze",
+          "desc": "Heatmap extracted · 6 candidate scenes found"
+        },
+        "select": {
+          "label": "Select",
+          "desc": "3 scenes queued · 1:46 total runtime"
+        },
+        "edit": {
+          "label": "Edit",
+          "desc": "Captions, crop frame, and timing locked"
+        },
+        "export": {
+          "label": "Export",
+          "desc": "Rendering 9:16 vertical deliverables"
+        }
+      }
+    },
+    "cta": {
+      "title": "Clip moments backed by real attention",
+      "body": "Start with {analyses} free heatmap analyses per month. No credit card required.",
+      "button": "Get started free"
+    }
+  },
+  "faq": {
+    "title": "Common questions",
+    "subtitle": "Clear answers about replay data, editing workflows, and plans.",
+    "items": {
+      "data": {
+        "question": "What data does SpikeClip use?",
+        "answer": "SpikeClip extracts YouTube heatmap replay data—the engagement signal collected directly from viewers. Every detected spike reflects real audience attention rather than guesswork."
+      },
+      "security": {
+        "question": "Is my data secure?",
+        "answer": "Source media and generated assets remain private to your workspace, and access is enforced per user and organization. Only the videos you confirm rights to process are analyzed."
+      },
+      "cancel": {
+        "question": "Can I cancel anytime?",
+        "answer": "Yes. There are no long-term contracts. You can upgrade, downgrade, or cancel your subscription at any time from account settings."
+      },
+      "limit": {
+        "question": "What happens when I exceed my usage limit?",
+        "answer": "Free tier accounts can upgrade to Pro for unlimited analyses, or wait for the monthly quota to reset. You will be notified before reaching your limit."
+      },
+      "experience": {
+        "question": "Do I need video editing experience?",
+        "answer": "No. Paste a YouTube URL, review the highest-engagement scenes ranked by replay intensity, refine captions if desired, and export 9:16 vertical clips."
+      },
+      "platforms": {
+        "question": "Which platforms are supported?",
+        "answer": "Exports are formatted in 9:16 vertical aspect ratio optimized for YouTube Shorts, TikTok, and Instagram Reels, with Arabic RTL and English caption support."
+      },
+      "accuracy": {
+        "question": "How accurate is spike detection?",
+        "answer": "Our merging algorithm clusters high-engagement replay moments with configurable intensity thresholds and gap tolerance to produce naturally bounded scenes."
+      },
+      "trial": {
+        "question": "Can I try before upgrading?",
+        "answer": "Yes. The Free plan includes {analyses} heatmap analyses per month, up to {scenes} scenes per video, and {clips} clip exports with no credit card required."
+      }
+    }
+  },
+  "featuresPage": {
+    "meta": {
+      "title": "Features",
+      "description": "Discover how SpikeClip uses real YouTube heatmap data to identify the most-replayed moments and create engaging vertical shorts."
+    },
+    "hero": {
+      "titleLead": "Features built for",
+      "titleAccent": "data-driven",
+      "titleEnd": "creators",
+      "subtitle": "Every capability focuses on turning verified audience replay behavior into finished vertical clips."
+    },
+    "items": {
+      "heat": {
+        "title": "Real Heatmap Data",
+        "description": "Extracts actual viewer engagement data directly from YouTube's heatmap API. Every data point represents real human attention — not algorithmic guesses.",
+        "d1": "Direct YouTube heatmap extraction",
+        "d2": "Per-second viewer engagement scores",
+        "d3": "Normalized intensity mapping"
+      },
+      "merge": {
+        "title": "Spike Merging Algorithm v2",
+        "description": "Proprietary algorithm with gap-tolerant clustering and intensity scoring. Merges adjacent high-engagement moments into coherent clips respecting natural scene boundaries.",
+        "d1": "Gap-tolerant clustering (5s tolerance)",
+        "d2": "Intensity delta scoring (0.25 threshold)",
+        "d3": "Configurable clip duration (3-60s)"
+      },
+      "vertical": {
+        "title": "Vertical Reformatting",
+        "description": "Automatically crops and reformats landscape videos to 9:16 vertical format optimized for TikTok, YouTube Shorts, and Instagram Reels.",
+        "d1": "Smart center-crop algorithm",
+        "d2": "9:16 aspect ratio optimization",
+        "d3": "Keyframe-accurate cuts"
+      },
+      "instant": {
+        "title": "Instant Analysis",
+        "description": "Heatmap extraction completes in under 10 seconds. The spike merging algorithm runs in milliseconds. From URL to clips in under a minute.",
+        "d1": "Sub-10s heatmap extraction",
+        "d2": "Millisecond algorithm execution",
+        "d3": "Parallel clip generation"
+      },
+      "decisions": {
+        "title": "Data-Driven Decisions",
+        "description": "Stop guessing which moments to clip. Let actual viewer behavior guide your content strategy with quantified engagement metrics.",
+        "d1": "Peak intensity scoring",
+        "d2": "Confidence levels per scene",
+        "d3": "Exportable analytics"
+      },
+      "export": {
+        "title": "Multi-Platform Export",
+        "description": "Download clips ready for every major short-form platform. One analysis, multiple content opportunities.",
+        "d1": "TikTok-optimized format",
+        "d2": "YouTube Shorts ready",
+        "d3": "Instagram Reels compatible"
+      }
+    },
+    "workflow": {
+      "title": "How it works",
+      "subtitle": "Four focused stages from long-form upload to ready-to-post clips.",
+      "s1": {
+        "title": "Paste YouTube URL",
+        "description": "Drop in any YouTube video link. We validate the URL, confirm processing rights, and fetch heatmap data."
+      },
+      "s2": {
+        "title": "Review Heatmap",
+        "description": "Inspect exact viewer replay spikes mapped clearly along the video timeline."
+      },
+      "s3": {
+        "title": "Select Scenes",
+        "description": "Compare detected scenes ranked by engagement score and refine timing before export."
+      },
+      "s4": {
+        "title": "Export Vertical Clips",
+        "description": "Download 9:16 clips formatted cleanly for YouTube Shorts, TikTok, and Instagram Reels."
+      }
+    },
+    "cta": {
+      "title": "Start analyzing with real data",
+      "body": "Free tier includes {analyses} analyses per month. No credit card required.",
+      "button": "Get started free"
+    }
+  },
+  "aboutPage": {
+    "meta": {
+      "title": "About",
+      "description": "SpikeClip uses real YouTube heatmap data to identify the most-replayed moments. Built for creators who value data over guesswork."
+    },
+    "hero": {
+      "titleLead": "Built for creators who",
+      "titleAccent": "measure",
+      "subtitle": "Why guess which moments to clip when audience replay behavior already shows what holds attention?"
+    },
+    "pillars": {
+      "what": {
+        "title": "What SpikeClip is",
+        "i1": "Heatmap-driven clip extraction workspace",
+        "i2": "Real viewer replay data instead of guesswork",
+        "i3": "Unified Analyze, Edit, and Export workflow",
+        "i4": "Vertical 9:16 formatting for every platform"
+      },
+      "who": {
+        "title": "Who it serves",
+        "i1": "Solo creators scaling short-form output",
+        "i2": "Agencies managing multiple channels",
+        "i3": "Podcast, tutorial, and commentary editors",
+        "i4": "Bilingual Arabic RTL and English teams"
+      },
+      "why": {
+        "title": "Why it works",
+        "i1": "Starts with proven viewer attention signals",
+        "i2": "Preserves original narrative context",
+        "i3": "Refined manual control alongside smart tooling",
+        "i4": "Fast repeatable delivery from source to clip"
+      }
+    },
+    "story": {
+      "problem": {
+        "label": "The problem",
+        "text": "Creators spend hours scrubbing through long recordings to guess which moments might perform. Meanwhile, YouTube already surfaces heatmap data revealing exactly where viewers rewind and rewatch."
+      },
+      "approach": {
+        "label": "Our approach",
+        "text": "SpikeClip extracts replay intensity data and applies gap-tolerant spike merging to propose naturally bounded scenes backed by real audience behavior."
+      },
+      "outcome": {
+        "label": "The outcome",
+        "text": "Teams move straight into selecting strong moments, polishing bilingual captions and framing, and publishing consistent short-form clips with far less manual triage."
+      }
+    },
+    "monetization": {
+      "title": "Short-form monetization landscape",
+      "subtitle": "Typical benchmark ranges across major short-form platforms and creator tiers.",
+      "platformsTitle": "Platform RPMs",
+      "sponsorshipTitle": "Sponsorship rates",
+      "streamsTitle": "Revenue streams",
+      "perThousandViews": "per 1K views",
+      "platforms": {
+        "shorts": "YouTube Shorts",
+        "tiktok": "TikTok Creator Rewards",
+        "reels": "Instagram Reels"
+      },
+      "tiers": {
+        "nano": "Nano (1K–10K)",
+        "micro": "Micro (10K–100K)",
+        "mid": "Mid (100K–500K)",
+        "macro": "Macro (500K+)"
+      },
+      "streams": {
+        "s1": "Ad revenue funnel to long-form videos",
+        "s2": "Sponsorships and brand partnerships",
+        "s3": "Affiliate product placements",
+        "s4": "Original merch and digital products",
+        "s5": "Licensing standout clips"
+      }
+    },
+    "cta": {
+      "title": "Ready to clip with data?",
+      "body": "Create an account and turn audience replay peaks into vertical clips.",
+      "button": "Get started free"
+    }
+  },
+  "pricingPage": {
+    "meta": {
+      "title": "Pricing",
+      "description": "Simple, transparent pricing for SpikeClip — start free with replay heatmap analyses, upgrade for unlimited analyses and vertical exports."
+    },
+    "title": "Simple, transparent pricing",
+    "subtitle": "Every plan includes our core YouTube replay heatmap analysis. Switch or cancel anytime.",
+    "monthly": "Monthly",
+    "annual": "Annual · Save 21%",
+    "mostPopular": "Most popular",
+    "perMonth": "/month",
+    "unlimited": "Unlimited",
+    "included": "Included",
+    "notIncluded": "Not included",
+    "tiers": {
+      "free": {
+        "name": "Free",
+        "audience": "For testing the workflow",
+        "description": "Explore replay heatmap analysis with starter quotas.",
+        "f1": "{analyses} heatmap analyses per month",
+        "f2": "Up to {scenes} scenes per video",
+        "f3": "{clips} clip exports per month",
+        "f4": "Scene editor with heatmap",
+        "f5": "Standard processing queue",
+        "cta": "Get Started"
+      },
+      "pro": {
+        "name": "Pro",
+        "audience": "For solo creators",
+        "description": "Full production pipeline for consistent weekly publishing.",
+        "f1": "Unlimited heatmap analyses",
+        "f2": "Up to {scenes} scenes per video",
+        "f3": "Unlimited clip exports",
+        "f4": "Native 9:16 vertical reformatting",
+        "f5": "Priority processing queue",
+        "f6": "All export formats and captions",
+        "cta": "Start Pro"
+      },
+      "team": {
+        "name": "Team",
+        "audience": "For agencies and teams",
+        "description": "Shared workspaces, roles, and higher throughput.",
+        "f1": "Everything in Pro",
+        "f2": "Up to {scenes} scenes per video",
+        "f3": "Unlimited clip exports",
+        "f4": "5 team seats with roles",
+        "f5": "Organization audit feed",
+        "f6": "Priority support",
+        "cta": "Contact Sales"
+      }
+    },
+    "comparison": {
+      "title": "Plan comparison",
+      "subtitle": "Concrete limits and capabilities across every tier.",
+      "feature": "Feature",
+      "analyses": "Heatmap analyses / mo",
+      "scenes": "Scenes per video",
+      "clips": "Clip exports / mo",
+      "captions": "Arabic RTL & English captions",
+      "reframing": "Vertical 9:16 reframing",
+      "teams": "Team workspaces & roles",
+      "priority": "Priority rendering queue"
+    },
+    "region": {
+      "title": "Built for MENA and global clippers",
+      "subtitle": "When margins per thousand views are tight, picking the strongest clip moments matters even more.",
+      "cpmLabel": "Egypt CPM",
+      "cpmNote": "Every clip must perform",
+      "clippersLabel": "Arabic clippers",
+      "clippersNote": "RTL-first caption support",
+      "usersLabel": "MENA TikTok users",
+      "usersNote": "Fast-growing short-form reach"
+    },
+    "enterprise": {
+      "title": "Need something custom?",
+      "body": "Reach out for custom quotas, API access, or dedicated agency setups.",
+      "cta": "Contact us"
+    },
+    "billingLabel": "Billing interval"
+  },
+  "login": {
+    "logoAlt": "SpikeClip logo",
+    "titleSignIn": "Sign in to SpikeClip",
+    "titleSignUp": "Create your account",
+    "subtitle": "Turn YouTube replay heatmaps into vertical clips",
+    "modeSignIn": "Sign in",
+    "modeSignUp": "Create account",
+    "name": "Name",
+    "namePlaceholder": "Your name",
+    "email": "Email",
+    "emailPlaceholder": "you@example.com",
+    "password": "Password",
+    "passwordPlaceholderSignIn": "Your password",
+    "passwordPlaceholderSignUp": "At least {min} characters",
+    "submitSignIn": "Sign in",
+    "submitSignUp": "Create account",
+    "or": "or",
+    "google": "Continue with Google",
+    "termsPrefix": "By continuing, you agree to our",
+    "termsLink": "Terms",
+    "termsAnd": "and",
+    "privacyLink": "Privacy Policy",
+    "termsSuffix": ".",
+    "errorEmailRequired": "Email is required.",
+    "errorPasswordRequired": "Password is required.",
+    "errorPasswordShort": "Password must be at least {min} characters.",
+    "errorAuthFailed": "Authentication failed. Please try again.",
+    "errorGoogleFailed": "Could not start Google sign-in.",
+    "connectionTitle": "Unable to connect to the authentication service.",
+    "connectionBody": "Please check your connection and try again.",
+    "tryAgain": "Try Again"
+  },
+  "legal": {
+    "lastUpdated": "Last updated {date}",
+    "privacy": {
+      "metaTitle": "Privacy Policy",
+      "metaDescription": "SpikeClip Privacy Policy",
+      "title": "Privacy Policy",
+      "s1Title": "1. Information We Collect",
+      "s1Intro": "We collect the following information when you use SpikeClip:",
+      "s1Account": "Account information:",
+      "s1AccountText": "Email address and display name",
+      "s1Usage": "Usage data:",
+      "s1UsageText": "YouTube URLs analyzed, clips created, and usage quotas",
+      "s1Payment": "Payment information:",
+      "s1PaymentText": "Processed by Stripe (we do not store card details)",
+      "s2Title": "2. How We Use Your Information",
+      "s2i1": "Provide and maintain the Service",
+      "s2i2": "Process your video analyses and clip exports",
+      "s2i3": "Manage your account and subscription",
+      "s2i4": "Communicate with you about the Service",
+      "s3Title": "3. Data Storage",
+      "s3Body": "Your data is stored securely on our infrastructure. Video analyses and clips are stored temporarily and may be deleted after a period of inactivity.",
+      "s4Title": "4. Third-Party Services",
+      "s4YouTube": "YouTube (yt-dlp):",
+      "s4YouTubeText": "To fetch video metadata and heatmap data",
+      "s4Stripe": "Stripe:",
+      "s4StripeText": "To process payments for premium plans",
+      "s4Google": "Google OAuth:",
+      "s4GoogleText": "For optional social sign-in",
+      "s5Title": "5. Data Retention",
+      "s5Body": "We retain your account information for as long as your account is active. Video analysis data and clips may be automatically deleted after 30 days of inactivity.",
+      "s6Title": "6. Your Rights",
+      "s6i1": "Access your personal data",
+      "s6i2": "Correct inaccurate data",
+      "s6i3": "Delete your account and associated data",
+      "s6i4": "Export your data",
+      "s7Title": "7. Contact",
+      "s7Prefix": "For privacy-related inquiries, open an issue on our",
+      "s7Link": "GitHub repository",
+      "s7Suffix": "."
+    },
+    "terms": {
+      "metaTitle": "Terms of Service",
+      "metaDescription": "SpikeClip Terms of Service",
+      "title": "Terms of Service",
+      "s1Title": "1. Acceptance of Terms",
+      "s1Body": "By accessing or using SpikeClip (\"the Service\"), you agree to be bound by these Terms of Service. If you do not agree, do not use the Service.",
+      "s2Title": "2. Description of Service",
+      "s2Body": "SpikeClip is a YouTube heatmap-driven clip extraction tool. It analyzes viewer engagement data to identify the most-replayed moments in videos and allows users to create short-form clips.",
+      "s3Title": "3. Account Registration",
+      "s3Body": "You must provide accurate and complete information when creating an account. You are responsible for maintaining the security of your account credentials.",
+      "s4Title": "4. Acceptable Use",
+      "s4i1": "Do not use the Service for any unlawful purpose",
+      "s4i2": "Do not attempt to circumvent usage limits or quotas",
+      "s4i3": "Do not interfere with or disrupt the Service",
+      "s4i4": "Do not use the Service to infringe on intellectual property rights",
+      "s5Title": "5. Intellectual Property",
+      "s5Body": "The Service and its original content, features, and functionality are owned by SpikeClip and are protected by copyright, trademark, and other intellectual property laws.",
+      "s6Title": "6. Termination",
+      "s6Body": "We may terminate or suspend your account at any time for conduct that violates these Terms or is harmful to other users, third parties, or the business interests of SpikeClip.",
+      "s7Title": "7. Disclaimer",
+      "s7Body": "The Service is provided \"as is\" without warranties of any kind. SpikeClip does not guarantee uninterrupted or error-free operation.",
+      "s8Title": "8. Changes to Terms",
+      "s8Body": "We reserve the right to modify these Terms at any time. Continued use of the Service after changes constitutes acceptance of the new Terms.",
+      "s9Title": "9. Contact",
+      "s9Prefix": "For questions about these Terms, open an issue on our",
+      "s9Link": "GitHub repository",
+      "s9Suffix": "."
+    }
   }
 }

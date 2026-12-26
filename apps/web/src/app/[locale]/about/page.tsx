@@ -1,121 +1,88 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { ArrowRight } from "lucide-react";
+import { resolveAppLocale } from "@/i18n/routing";
 
-export const metadata: Metadata = {
-  title: "About",
-  description:
-    "SpikeClip uses real YouTube heatmap data to identify the most-replayed moments. Built for creators who value data over guesswork.",
+const PILLAR_KEYS = ["what", "who", "why"] as const;
+const ITEM_KEYS = ["i1", "i2", "i3", "i4"] as const;
+const STORY_KEYS = ["problem", "approach", "outcome"] as const;
+const PLATFORM_KEYS = ["shorts", "tiktok", "reels"] as const;
+const TIER_KEYS = ["nano", "micro", "mid", "macro"] as const;
+const STREAM_KEYS = ["s1", "s2", "s3", "s4", "s5"] as const;
+
+const PLATFORM_RPM: Record<(typeof PLATFORM_KEYS)[number], string> = {
+  shorts: "$0.04 – $0.30",
+  tiktok: "$0.40 – $1.00",
+  reels: "$0.01 – $0.12",
 };
 
-const whatWhyWho = [
-  {
-    number: "01",
-    title: "What SpikeClip is",
-    items: [
-      "Heatmap-driven clip extraction workspace",
-      "Real viewer replay data instead of guesswork",
-      "Unified Analyze, Edit, and Export workflow",
-      "Vertical 9:16 formatting for every platform",
-    ],
-  },
-  {
-    number: "02",
-    title: "Who it serves",
-    items: [
-      "Solo creators scaling short-form output",
-      "Agencies managing multiple channels",
-      "Podcast, tutorial, and commentary editors",
-      "Bilingual Arabic RTL and English teams",
-    ],
-  },
-  {
-    number: "03",
-    title: "Why it works",
-    items: [
-      "Starts with proven viewer attention signals",
-      "Preserves original narrative context",
-      "Refined manual control alongside smart tooling",
-      "Fast repeatable delivery from source to clip",
-    ],
-  },
-];
-
-const storySections = [
-  {
-    label: "The problem",
-    text: "Creators spend hours scrubbing through long recordings to guess which moments might perform. Meanwhile, YouTube already surfaces heatmap data revealing exactly where viewers rewind and rewatch.",
-  },
-  {
-    label: "Our approach",
-    text: "SpikeClip extracts replay intensity data and applies gap-tolerant spike merging to propose naturally bounded scenes backed by real audience behavior.",
-  },
-  {
-    label: "The outcome",
-    text: "Teams move straight into selecting strong moments, polishing bilingual captions and framing, and publishing consistent short-form clips with far less manual triage.",
-  },
-];
-
-const monetizationData = {
-  platforms: [
-    { name: "YouTube Shorts", rpm: "$0.04 – $0.30", unit: "per 1K views" },
-    { name: "TikTok Creator Rewards", rpm: "$0.40 – $1.00", unit: "per 1K views" },
-    { name: "Instagram Reels", rpm: "$0.01 – $0.12", unit: "per 1K views" },
-  ],
-  sponsorships: [
-    { tier: "Nano (1K–10K)", rate: "$25 – $150" },
-    { tier: "Micro (10K–100K)", rate: "$250 – $1.5K" },
-    { tier: "Mid (100K–500K)", rate: "$1.5K – $8K" },
-    { tier: "Macro (500K+)", rate: "$8K – $100K+" },
-  ],
-  streams: [
-    "Ad revenue funnel to long-form videos",
-    "Sponsorships and brand partnerships",
-    "Affiliate product placements",
-    "Original merch and digital products",
-    "Licensing standout clips",
-  ],
+const TIER_RATE: Record<(typeof TIER_KEYS)[number], string> = {
+  nano: "$25 – $150",
+  micro: "$250 – $1.5K",
+  mid: "$1.5K – $8K",
+  macro: "$8K – $100K+",
 };
 
-export default function AboutPage() {
+type LocalePageProps = {
+  params: Promise<{ locale: string }>;
+};
+
+export async function generateMetadata({
+  params,
+}: LocalePageProps): Promise<Metadata> {
+  const { locale: raw } = await params;
+  const locale = resolveAppLocale(raw);
+  const t = await getTranslations({ locale, namespace: "aboutPage.meta" });
+  return {
+    title: t("title"),
+    description: t("description"),
+  };
+}
+
+export default async function AboutPage({ params }: LocalePageProps) {
+  const { locale: raw } = await params;
+  const locale = resolveAppLocale(raw);
+  setRequestLocale(locale);
+  const t = await getTranslations({ locale, namespace: "aboutPage" });
+
   return (
     <div>
       {/* Header */}
-      <section className="pt-16 pb-16 sm:pt-24 sm:pb-20 border-b border-hairline">
-        <div className="container mx-auto px-4 sm:px-6 max-w-3xl text-center space-y-5">
-          <h1 className="text-[clamp(2.1rem,4.5vw,3.5rem)] font-semibold tracking-tight leading-[1.08]">
-            Built for creators who{" "}
-            <span className="text-primary">measure</span>
+      <section className="border-b border-hairline pb-16 pt-10 sm:pb-20 sm:pt-14">
+        <div className="container mx-auto max-w-3xl space-y-5 px-4 text-center sm:px-6">
+          <h1 className="text-display-xl text-foreground">
+            {t("hero.titleLead")}{" "}
+            <span className="text-primary-text">{t("hero.titleAccent")}</span>
           </h1>
-          <p className="text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-            Why guess which moments to clip when audience replay behavior already
-            shows what holds attention?
+          <p className="mx-auto max-w-2xl text-body-l text-muted-foreground">
+            {t("hero.subtitle")}
           </p>
         </div>
       </section>
 
       {/* What / Who / Why */}
-      <section className="py-16 sm:py-24">
+      <section className="py-section">
         <div className="container mx-auto px-4 sm:px-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-px bg-hairline border border-hairline rounded-xl overflow-hidden max-w-5xl mx-auto">
-            {whatWhyWho.map((section) => (
-              <div key={section.title} className="bg-card p-7 sm:p-8 space-y-5">
+          <div className="mx-auto grid max-w-5xl grid-cols-1 gap-px overflow-hidden rounded-lg border border-hairline bg-hairline md:grid-cols-3">
+            {PILLAR_KEYS.map((pillar, index) => (
+              <div key={pillar} className="space-y-5 bg-card p-7 sm:p-8">
                 <div className="space-y-1.5">
-                  <span className="font-mono text-xs tabular-nums text-muted-foreground">
-                    {section.number}
+                  <span className="font-mono text-caption tabular-nums text-muted-foreground">
+                    {String(index + 1).padStart(2, "0")}
                   </span>
-                  <h2 className="text-lg font-semibold text-foreground">
-                    {section.title}
+                  <h2 className="text-h2 text-foreground">
+                    {t(`pillars.${pillar}.title`)}
                   </h2>
                 </div>
                 <ul className="space-y-2.5">
-                  {section.items.map((item) => (
+                  {ITEM_KEYS.map((item) => (
                     <li
                       key={item}
-                      className="text-sm text-muted-foreground leading-relaxed"
+                      className="text-small text-muted-foreground"
                     >
-                      {item}
+                      {t(`pillars.${pillar}.${item}`)}
                     </li>
                   ))}
                 </ul>
@@ -126,19 +93,19 @@ export default function AboutPage() {
       </section>
 
       {/* Story chapters */}
-      <section className="py-16 sm:py-24 border-t border-hairline bg-surface/25">
-        <div className="container mx-auto px-4 sm:px-6 max-w-3xl">
+      <section className="border-t border-hairline bg-surface/25 py-section">
+        <div className="container mx-auto max-w-3xl px-4 sm:px-6">
           <div className="divide-y divide-hairline">
-            {storySections.map((section) => (
+            {STORY_KEYS.map((story) => (
               <div
-                key={section.label}
-                className="py-8 first:pt-0 last:pb-0 grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-8"
+                key={story}
+                className="grid grid-cols-1 gap-3 py-8 first:pt-0 last:pb-0 sm:grid-cols-12 sm:gap-8"
               >
-                <h2 className="sm:col-span-4 text-base font-semibold text-foreground">
-                  {section.label}
+                <h2 className="text-h3 text-foreground sm:col-span-4">
+                  {t(`story.${story}.label`)}
                 </h2>
-                <p className="sm:col-span-8 text-sm sm:text-base text-muted-foreground leading-relaxed">
-                  {section.text}
+                <p className="text-body text-muted-foreground sm:col-span-8">
+                  {t(`story.${story}.text`)}
                 </p>
               </div>
             ))}
@@ -147,65 +114,70 @@ export default function AboutPage() {
       </section>
 
       {/* Creator monetization reference */}
-      <section className="py-16 sm:py-24 border-t border-hairline">
-        <div className="container mx-auto px-4 sm:px-6 max-w-5xl space-y-10">
+      <section className="border-t border-hairline py-section">
+        <div className="container mx-auto max-w-5xl space-y-10 px-4 sm:px-6">
           <div className="max-w-xl space-y-2">
-            <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight">
-              Short-form monetization landscape
+            <h2 className="text-display-l text-foreground">
+              {t("monetization.title")}
             </h2>
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              Typical benchmark ranges across major short-form platforms and
-              creator tiers.
+            <p className="text-small text-muted-foreground">
+              {t("monetization.subtitle")}
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="rounded-xl border border-hairline bg-card p-6 space-y-4">
-              <h3 className="text-base font-semibold text-foreground pb-3 border-b border-hairline">
-                Platform RPMs
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+            <div className="space-y-4 rounded-lg border border-hairline bg-card p-6">
+              <h3 className="border-b border-hairline pb-3 text-h3 text-foreground">
+                {t("monetization.platformsTitle")}
               </h3>
               <div className="space-y-3">
-                {monetizationData.platforms.map((platform) => (
-                  <div key={platform.name} className="space-y-0.5">
-                    <div className="flex items-baseline justify-between gap-2 text-sm">
-                      <span className="text-muted-foreground">{platform.name}</span>
-                      <span className="font-mono text-xs tabular-nums font-medium text-foreground">
-                        {platform.rpm}
+                {PLATFORM_KEYS.map((platform) => (
+                  <div key={platform} className="space-y-0.5">
+                    <div className="flex items-baseline justify-between gap-2 text-small">
+                      <span className="text-muted-foreground">
+                        {t(`monetization.platforms.${platform}`)}
+                      </span>
+                      <span className="font-mono text-caption font-medium tabular-nums text-foreground">
+                        {PLATFORM_RPM[platform]}
                       </span>
                     </div>
-                    <p className="text-xs text-muted-foreground/80">{platform.unit}</p>
+                    <p className="text-caption text-muted-foreground/80">
+                      {t("monetization.perThousandViews")}
+                    </p>
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="rounded-xl border border-hairline bg-card p-6 space-y-4">
-              <h3 className="text-base font-semibold text-foreground pb-3 border-b border-hairline">
-                Sponsorship rates
+            <div className="space-y-4 rounded-lg border border-hairline bg-card p-6">
+              <h3 className="border-b border-hairline pb-3 text-h3 text-foreground">
+                {t("monetization.sponsorshipTitle")}
               </h3>
               <div className="space-y-3">
-                {monetizationData.sponsorships.map((sponsor) => (
+                {TIER_KEYS.map((tier) => (
                   <div
-                    key={sponsor.tier}
-                    className="flex items-baseline justify-between gap-2 text-sm"
+                    key={tier}
+                    className="flex items-baseline justify-between gap-2 text-small"
                   >
-                    <span className="text-muted-foreground">{sponsor.tier}</span>
-                    <span className="font-mono text-xs tabular-nums font-medium text-foreground">
-                      {sponsor.rate}
+                    <span className="text-muted-foreground">
+                      {t(`monetization.tiers.${tier}`)}
+                    </span>
+                    <span className="font-mono text-caption font-medium tabular-nums text-foreground">
+                      {TIER_RATE[tier]}
                     </span>
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="rounded-xl border border-hairline bg-card p-6 space-y-4">
-              <h3 className="text-base font-semibold text-foreground pb-3 border-b border-hairline">
-                Revenue streams
+            <div className="space-y-4 rounded-lg border border-hairline bg-card p-6">
+              <h3 className="border-b border-hairline pb-3 text-h3 text-foreground">
+                {t("monetization.streamsTitle")}
               </h3>
               <ul className="space-y-2.5">
-                {monetizationData.streams.map((stream) => (
-                  <li key={stream} className="text-sm text-muted-foreground leading-relaxed">
-                    {stream}
+                {STREAM_KEYS.map((stream) => (
+                  <li key={stream} className="text-small text-muted-foreground">
+                    {t(`monetization.streams.${stream}`)}
                   </li>
                 ))}
               </ul>
@@ -215,18 +187,17 @@ export default function AboutPage() {
       </section>
 
       {/* CTA */}
-      <section className="py-20 sm:py-24 border-t border-hairline bg-surface/30">
-        <div className="container mx-auto px-4 sm:px-6 text-center max-w-xl space-y-5">
-          <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight">
-            Ready to clip with data?
-          </h2>
-          <p className="text-sm sm:text-base text-muted-foreground">
-            Create an account and turn audience replay peaks into vertical clips.
-          </p>
+      <section className="border-t border-hairline bg-surface/30 py-section">
+        <div className="container mx-auto max-w-xl space-y-5 px-4 text-center sm:px-6">
+          <h2 className="text-display-l text-foreground">{t("cta.title")}</h2>
+          <p className="text-body text-muted-foreground">{t("cta.body")}</p>
           <Button asChild size="lg" className="group">
             <Link href="/login">
-              Get started free
-              <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+              {t("cta.button")}
+              <ArrowRight
+                className="transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180"
+                aria-hidden="true"
+              />
             </Link>
           </Button>
         </div>

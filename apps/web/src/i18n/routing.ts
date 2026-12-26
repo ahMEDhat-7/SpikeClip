@@ -5,6 +5,12 @@ export const locales = ["en", "ar"] as const;
 
 export type AppLocale = (typeof locales)[number];
 
+export function resolveAppLocale(raw: string): AppLocale {
+  return (locales as readonly string[]).includes(raw)
+    ? (raw as AppLocale)
+    : routing.defaultLocale;
+}
+
 export const routing = defineRouting({
   locales,
   defaultLocale: "en",

@@ -1,87 +1,105 @@
 import type { Metadata } from "next";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { resolveAppLocale } from "@/i18n/routing";
+import { formatDate } from "@/i18n/format";
 
-export const metadata: Metadata = {
-  title: "Privacy Policy",
-  description: "SpikeClip Privacy Policy",
+type LocalePageProps = {
+  params: Promise<{ locale: string }>;
 };
 
-export default function PrivacyPage() {
+export async function generateMetadata({
+  params,
+}: LocalePageProps): Promise<Metadata> {
+  const { locale: raw } = await params;
+  const locale = resolveAppLocale(raw);
+  const t = await getTranslations({ locale, namespace: "legal.privacy" });
+  return {
+    title: t("metaTitle"),
+    description: t("metaDescription"),
+  };
+}
+
+export default async function PrivacyPage({ params }: LocalePageProps) {
+  const { locale: raw } = await params;
+  const locale = resolveAppLocale(raw);
+  setRequestLocale(locale);
+  const t = await getTranslations({ locale, namespace: "legal" });
+  const updated = formatDate(locale, new Date(), {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+
   return (
-    <article className="container mx-auto px-4 sm:px-6 py-16 sm:py-24 max-w-2xl">
-      <header className="space-y-3 pb-8 border-b border-hairline mb-10">
-        <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight">
-          Privacy Policy
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Last updated{" "}
-          {new Date().toLocaleDateString("en-US", {
-            year: "numeric",
-            month: "long",
-            day: "numeric",
-          })}
+    <article className="container mx-auto max-w-2xl px-4 py-12 sm:px-6 sm:py-16">
+      <header className="mb-10 space-y-3 border-b border-hairline pb-8">
+        <h1 className="text-display-l text-foreground">{t("privacy.title")}</h1>
+        <p className="text-small text-muted-foreground">
+          {t("lastUpdated", { date: updated })}
         </p>
       </header>
 
-      <div className="prose prose-sm sm:prose-base dark:prose-invert max-w-none prose-headings:font-display prose-headings:font-semibold prose-headings:tracking-tight prose-a:text-primary prose-a:no-underline hover:prose-a:underline">
-        <h2>1. Information We Collect</h2>
-        <p>We collect the following information when you use SpikeClip:</p>
+      <div className="prose prose-sm max-w-none dark:prose-invert sm:prose-base prose-headings:font-display prose-headings:font-semibold prose-headings:tracking-tight prose-a:text-primary hover:prose-a:underline">
+        <h2>{t("privacy.s1Title")}</h2>
+        <p>{t("privacy.s1Intro")}</p>
         <ul>
           <li>
-            <strong>Account information:</strong> Email address and display name
+            <strong>{t("privacy.s1Account")}</strong> {t("privacy.s1AccountText")}
           </li>
           <li>
-            <strong>Usage data:</strong> YouTube URLs analyzed, clips created, and usage quotas
+            <strong>{t("privacy.s1Usage")}</strong> {t("privacy.s1UsageText")}
           </li>
           <li>
-            <strong>Payment information:</strong> Processed by Stripe (we do not store card details)
+            <strong>{t("privacy.s1Payment")}</strong> {t("privacy.s1PaymentText")}
           </li>
         </ul>
 
-        <h2>2. How We Use Your Information</h2>
+        <h2>{t("privacy.s2Title")}</h2>
         <ul>
-          <li>Provide and maintain the Service</li>
-          <li>Process your video analyses and clip exports</li>
-          <li>Manage your account and subscription</li>
-          <li>Communicate with you about the Service</li>
+          <li>{t("privacy.s2i1")}</li>
+          <li>{t("privacy.s2i2")}</li>
+          <li>{t("privacy.s2i3")}</li>
+          <li>{t("privacy.s2i4")}</li>
         </ul>
 
-        <h2>3. Data Storage</h2>
+        <h2>{t("privacy.s3Title")}</h2>
+        <p>{t("privacy.s3Body")}</p>
+
+        <h2>{t("privacy.s4Title")}</h2>
+        <ul>
+          <li>
+            <strong>{t("privacy.s4YouTube")}</strong> {t("privacy.s4YouTubeText")}
+          </li>
+          <li>
+            <strong>{t("privacy.s4Stripe")}</strong> {t("privacy.s4StripeText")}
+          </li>
+          <li>
+            <strong>{t("privacy.s4Google")}</strong> {t("privacy.s4GoogleText")}
+          </li>
+        </ul>
+
+        <h2>{t("privacy.s5Title")}</h2>
+        <p>{t("privacy.s5Body")}</p>
+
+        <h2>{t("privacy.s6Title")}</h2>
+        <ul>
+          <li>{t("privacy.s6i1")}</li>
+          <li>{t("privacy.s6i2")}</li>
+          <li>{t("privacy.s6i3")}</li>
+          <li>{t("privacy.s6i4")}</li>
+        </ul>
+
+        <h2>{t("privacy.s7Title")}</h2>
         <p>
-          Your data is stored securely on our infrastructure. Video analyses and clips are
-          stored temporarily and may be deleted after a period of inactivity.
-        </p>
-
-        <h2>4. Third-Party Services</h2>
-        <ul>
-          <li>
-            <strong>YouTube (yt-dlp):</strong> To fetch video metadata and heatmap data
-          </li>
-          <li>
-            <strong>Stripe:</strong> To process payments for premium plans
-          </li>
-          <li>
-            <strong>Google OAuth:</strong> For optional social sign-in
-          </li>
-        </ul>
-
-        <h2>5. Data Retention</h2>
-        <p>
-          We retain your account information for as long as your account is active. Video
-          analysis data and clips may be automatically deleted after 30 days of inactivity.
-        </p>
-
-        <h2>6. Your Rights</h2>
-        <ul>
-          <li>Access your personal data</li>
-          <li>Correct inaccurate data</li>
-          <li>Delete your account and associated data</li>
-          <li>Export your data</li>
-        </ul>
-
-        <h2>7. Contact</h2>
-        <p>
-          For privacy-related inquiries, open an issue on our{" "}
-          <a href="https://github.com/ahmedhat/SpikeClip">GitHub repository</a>.
+          {t("privacy.s7Prefix")}{" "}
+          <a
+            href="https://github.com/ahmedhat-7/SpikeClip"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {t("privacy.s7Link")}
+          </a>
+          {t("privacy.s7Suffix")}
         </p>
       </div>
     </article>

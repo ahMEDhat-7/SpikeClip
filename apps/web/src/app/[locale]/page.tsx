@@ -1,146 +1,143 @@
-import Link from "next/link";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { Link } from "@/i18n/navigation";
+import {
+  ArrowRight,
+  BarChart3,
+  Captions,
+  Flame,
+  Scan,
+  Scissors,
+  Smartphone,
+  Zap,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { HeroVisual } from "@/presentation/components/features/HeroVisual";
+import { HeroHeatCurve } from "@/presentation/components/features/HeroHeatCurve";
 import { SocialProofBar } from "@/presentation/components/features/SocialProofBar";
 import { ProblemSection } from "@/presentation/components/features/ProblemSection";
 import { FAQ } from "@/presentation/components/features/FAQ";
-import { ArrowRight } from "lucide-react";
-import { LANDING_FEATURES } from "@/presentation/constants/features";
+import { resolveAppLocale } from "@/i18n/routing";
+import { PLAN_LIMITS } from "@/lib/plans";
 
-const stats = [
-  { value: "3–60s", label: "Flexible clip length" },
-  { value: "9:16", label: "Native vertical export" },
-  { value: "< 10s", label: "Heatmap extraction" },
-  { value: "RTL + EN", label: "Bilingual caption engine" },
-];
+const STAT_KEYS = ["flexible", "vertical", "extract", "bilingual"] as const;
+const WORKFLOW_KEYS = ["s1", "s2", "s3", "s4", "s5", "s6"] as const;
+const CAPABILITY_ITEMS = [
+  { key: "data", icon: BarChart3 },
+  { key: "vertical", icon: Smartphone },
+  { key: "instant", icon: Zap },
+  { key: "decisions", icon: Scissors },
+] as const;
+const PIPELINE_STAGES = [
+  { key: "analyze", stage: "01", progress: "100%", barClass: "bg-stage-understand" },
+  { key: "select", stage: "02", progress: "100%", barClass: "bg-stage-discover" },
+  { key: "edit", stage: "03", progress: "100%", barClass: "bg-stage-compose" },
+  { key: "export", stage: "04", progress: "78%", barClass: "bg-stage-deliver" },
+] as const;
+const HERO_SIGNALS = [
+  { key: "signalHeat", icon: Scan },
+  { key: "signalFraming", icon: Smartphone },
+  { key: "signalCaptions", icon: Captions },
+] as const;
 
-const workflowSteps = [
-  {
-    num: "01",
-    title: "Paste a URL",
-    desc: "Drop in any YouTube link. We validate the source and confirm processing rights.",
-  },
-  {
-    num: "02",
-    title: "Extract heatmap",
-    desc: "Per-second viewer replay scores are fetched directly from YouTube engagement data.",
-  },
-  {
-    num: "03",
-    title: "Detect scenes",
-    desc: "Gap-tolerant spike merging groups peak moments into scored, natural cuts.",
-  },
-  {
-    num: "04",
-    title: "Select highlights",
-    desc: "Inspect scenes ranked by replay intensity and adjust in/out points precisely.",
-  },
-  {
-    num: "05",
-    title: "Refine captions",
-    desc: "Edit bilingual Arabic RTL and English cues, reframing crops, and styling.",
-  },
-  {
-    num: "06",
-    title: "Export clips",
-    desc: "Render crisp vertical 9:16 videos prepared for Shorts, TikTok, and Reels.",
-  },
-];
+type HomePageProps = {
+  params: Promise<{ locale: string }>;
+};
 
-const pipelineStages = [
-  {
-    stage: "01",
-    label: "Analyze",
-    desc: "Heatmap extracted · 6 candidate scenes found",
-    progress: "100%",
-    barClass: "bg-foreground/70",
-  },
-  {
-    stage: "02",
-    label: "Select",
-    desc: "3 scenes queued · 1:46 total runtime",
-    progress: "100%",
-    barClass: "bg-foreground/55",
-  },
-  {
-    stage: "03",
-    label: "Edit",
-    desc: "Captions, crop frame, and timing locked",
-    progress: "100%",
-    barClass: "bg-foreground/40",
-  },
-  {
-    stage: "04",
-    label: "Export",
-    desc: "Rendering 9:16 vertical deliverables",
-    progress: "78%",
-    barClass: "bg-foreground/30",
-  },
-];
+export default async function HomePage({ params }: HomePageProps) {
+  const { locale: raw } = await params;
+  const locale = resolveAppLocale(raw);
+  setRequestLocale(locale);
+  const t = await getTranslations({ locale, namespace: "home" });
+  const planVars = {
+    analyses: PLAN_LIMITS.free.analysesLimit,
+    scenes: PLAN_LIMITS.free.scenesLimit,
+    clips: PLAN_LIMITS.free.clipsLimit,
+  };
 
-export default function HomePage() {
   return (
     <div>
-      {/* Hero */}
-      <section className="pt-16 pb-20 sm:pt-24 sm:pb-28">
-        <div className="container mx-auto px-4 sm:px-6 space-y-12 sm:space-y-14">
-          <div className="flex flex-col items-center text-center max-w-3xl mx-auto space-y-6">
-            <h1 className="text-[clamp(2.35rem,5vw,4rem)] font-semibold tracking-tight leading-[1.06] text-foreground">
-              Find what viewers{" "}
-              <span className="text-primary">actually rewatch</span>
-            </h1>
-            <p className="text-base sm:text-lg text-muted-foreground max-w-xl leading-relaxed">
-              SpikeClip reads real YouTube replay heatmaps to surface peak moments
-              and reformat them into sharp vertical clips—without guesswork.
+      {/* Signature full-bleed screening-room hero (§6.1) */}
+      <section
+        data-hero="dark"
+        className="relative isolate overflow-hidden bg-hero-bg pb-14 pt-28 text-hero-fg sm:pb-20 md:pt-36"
+      >
+        <div className="container mx-auto px-4 sm:px-6">
+          <div className="mx-auto max-w-3xl text-center">
+            <p className="inline-flex items-center gap-2 rounded-pill border border-white/15 bg-white/5 px-3.5 py-1.5 text-caption text-hero-muted">
+              <Flame className="h-3.5 w-3.5 text-heat-4" aria-hidden="true" />
+              {t("hero.overline")}
             </p>
-            <div className="flex flex-col sm:flex-row items-center gap-3 pt-1 w-full sm:w-auto">
-              <Button asChild size="lg" className="w-full sm:w-auto group">
+            <h1 className="mt-6 text-display-hero text-hero-fg">
+              {t("hero.titleLead")}{" "}
+              <span className="text-heat-4">{t("hero.titleAccent")}</span>
+            </h1>
+            <p className="mx-auto mt-6 max-w-2xl text-body-l text-hero-muted">
+              {t("hero.subtitle")}
+            </p>
+            <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+              <Button asChild size="xl" className="group w-full sm:w-auto">
                 <Link href="/login">
-                  Start for free
-                  <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+                  {t("hero.primaryCta")}
+                  <ArrowRight
+                    className="transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180"
+                    aria-hidden="true"
+                  />
                 </Link>
               </Button>
               <Button
                 asChild
                 variant="outline"
-                size="lg"
-                className="w-full sm:w-auto"
+                size="xl"
+                className="w-full border-white/20 bg-transparent text-hero-fg hover:bg-white/10 hover:text-hero-fg sm:w-auto"
               >
-                <a href="#workflow">How it works</a>
+                <a href="#workflow">{t("hero.secondaryCta")}</a>
               </Button>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Free tier includes 3 analyses per month · No credit card required
+            <p className="mt-4 text-caption text-hero-muted">
+              {t("hero.trust", planVars)}
             </p>
           </div>
 
-          <HeroVisual />
+          <div className="mt-12 sm:mt-16">
+            <HeroHeatCurve />
+          </div>
+
+          <ul className="mx-auto mt-6 grid max-w-3xl grid-cols-1 gap-3 text-small text-hero-muted sm:grid-cols-3">
+            {HERO_SIGNALS.map((signal) => {
+              const Icon = signal.icon;
+              return (
+                <li
+                  key={signal.key}
+                  className="flex items-center justify-center gap-2 sm:justify-start"
+                >
+                  <Icon className="h-4 w-4 shrink-0 text-hero-fg" aria-hidden="true" />
+                  <span>{t(`hero.${signal.key}`)}</span>
+                </li>
+              );
+            })}
+          </ul>
         </div>
       </section>
 
-      {/* Platforms */}
       <SocialProofBar />
-
-      {/* Problem */}
       <ProblemSection />
 
-      {/* Key Metrics */}
+      {/* Key metrics */}
       <section className="border-y border-hairline bg-surface/35">
         <div className="container mx-auto px-4 sm:px-6">
           <div
-            className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-hairline border-x border-hairline"
-            aria-label="Product specifications"
+            className="grid grid-cols-2 gap-px border-x border-hairline bg-hairline lg:grid-cols-4"
+            aria-label={t("stats.label")}
           >
-            {stats.map((stat) => (
+            {STAT_KEYS.map((key) => (
               <div
-                key={stat.label}
-                className="bg-background px-5 py-8 sm:py-10 text-center space-y-1.5"
+                key={key}
+                className="space-y-1.5 bg-background px-5 py-8 text-center sm:py-10"
               >
-                <div className="text-2xl sm:text-3xl font-mono font-semibold tabular-nums text-foreground">
-                  {stat.value}
+                <div className="font-mono text-2xl font-semibold tabular-nums text-foreground sm:text-3xl">
+                  {t(`stats.${key}Value`)}
                 </div>
-                <div className="text-xs sm:text-sm text-muted-foreground">
-                  {stat.label}
+                <div className="text-small text-muted-foreground">
+                  {t(`stats.${key}Label`)}
                 </div>
               </div>
             ))}
@@ -148,73 +145,68 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Workflow Grid */}
-      <section id="workflow" className="py-20 sm:py-24 scroll-mt-20">
-        <div className="container mx-auto px-4 sm:px-6 space-y-12">
+      {/* Workflow grid */}
+      <section id="workflow" className="scroll-mt-20 py-section">
+        <div className="container mx-auto px-4 sm:px-6">
           <div className="max-w-xl space-y-3">
-            <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight">
-              From URL to publishable clip
-            </h2>
-            <p className="text-base text-muted-foreground leading-relaxed">
-              A structured six-step pipeline designed for repeatable output.
+            <h2 className="text-display-l text-foreground">{t("workflow.title")}</h2>
+            <p className="text-body-l text-muted-foreground">
+              {t("workflow.subtitle")}
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-px bg-hairline border border-hairline rounded-xl overflow-hidden">
-            {workflowSteps.map((step) => (
-              <div
-                key={step.num}
-                className="bg-card p-6 sm:p-8 flex flex-col justify-between gap-5 transition-colors hover:bg-surface/40"
+          <ol className="mt-10 grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-hairline bg-hairline sm:grid-cols-2 lg:grid-cols-3">
+            {WORKFLOW_KEYS.map((key, index) => (
+              <li
+                key={key}
+                className="flex flex-col justify-between gap-5 bg-card p-6 transition-colors hover:bg-surface/40 sm:p-8"
               >
-                <span className="font-mono text-xs tabular-nums text-muted-foreground">
-                  {step.num}
+                <span className="font-mono text-caption tabular-nums text-muted-foreground">
+                  {String(index + 1).padStart(2, "0")}
                 </span>
                 <div className="space-y-2">
-                  <h3 className="text-base font-semibold text-foreground">
-                    {step.title}
+                  <h3 className="text-h2 text-foreground">
+                    {t(`workflow.steps.${key}.title`)}
                   </h3>
-                  <p className="text-sm text-muted-foreground leading-relaxed">
-                    {step.desc}
+                  <p className="text-small text-muted-foreground">
+                    {t(`workflow.steps.${key}.desc`)}
                   </p>
                 </div>
-              </div>
+              </li>
             ))}
-          </div>
+          </ol>
         </div>
       </section>
 
-      {/* Capabilities Bento */}
-      <section className="py-20 sm:py-24 border-t border-hairline bg-surface/25">
-        <div className="container mx-auto px-4 sm:px-6 space-y-12">
+      {/* Capabilities */}
+      <section className="border-t border-hairline bg-surface/25 py-section">
+        <div className="container mx-auto px-4 sm:px-6">
           <div className="max-w-2xl space-y-3">
-            <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight">
-              Built for creators who value signal over noise
+            <h2 className="text-display-l text-foreground">
+              {t("capabilities.title")}
             </h2>
-            <p className="text-base text-muted-foreground leading-relaxed">
-              Every tool inside SpikeClip centers on verified audience retention
-              and fast vertical finishing.
+            <p className="text-body-l text-muted-foreground">
+              {t("capabilities.subtitle")}
             </p>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            {LANDING_FEATURES.map((feature, index) => {
-              const Icon = feature.icon;
+          <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+            {CAPABILITY_ITEMS.map((item) => {
+              const Icon = item.icon;
               return (
                 <div
-                  key={feature.title}
-                  className={`bg-card p-6 sm:p-8 flex flex-col gap-4 transition-colors hover:bg-surface/40 ${
-                    index === 0 ? "md:col-span-2" : ""
-                  }`}
+                  key={item.key}
+                  className="flex flex-col gap-4 rounded-lg border border-hairline bg-card p-6 transition-colors hover:bg-surface/40 sm:p-7"
                 >
-                  <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-hairline bg-surface text-foreground">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-sm border border-hairline bg-surface text-foreground">
                     <Icon className="h-4 w-4" aria-hidden="true" />
                   </div>
                   <div className="space-y-2">
-                    <h3 className="text-lg font-semibold text-foreground">
-                      {feature.title}
+                    <h3 className="text-h2 text-foreground">
+                      {t(`capabilities.items.${item.key}.title`)}
                     </h3>
-                    <p className="text-sm text-muted-foreground leading-relaxed">
-                      {feature.description}
+                    <p className="text-small text-muted-foreground">
+                      {t(`capabilities.items.${item.key}.desc`)}
                     </p>
                   </div>
                 </div>
@@ -224,54 +216,55 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Pipeline Preview Split */}
-      <section className="py-20 sm:py-24 border-t border-hairline">
+      {/* Pipeline preview split */}
+      <section className="border-t border-hairline py-section">
         <div className="container mx-auto px-4 sm:px-6">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            <div className="lg:col-span-5 space-y-6">
-              <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight leading-tight">
-                One calm workspace for analysis, editing, and export
-              </h2>
-              <p className="text-base text-muted-foreground leading-relaxed">
-                Move smoothly from replay analysis into crop framing, bilingual
-                caption editing, and versioned exports without leaving your
-                project.
-              </p>
+          <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
+            <div className="space-y-6 lg:col-span-5">
+              <h2 className="text-display-l text-foreground">{t("pipeline.title")}</h2>
+              <p className="text-body-l text-muted-foreground">{t("pipeline.body")}</p>
               <div>
                 <Button asChild size="lg" className="group">
                   <Link href="/login">
-                    Open SpikeClip
-                    <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+                    {t("pipeline.cta")}
+                    <ArrowRight
+                      className="transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180"
+                      aria-hidden="true"
+                    />
                   </Link>
                 </Button>
               </div>
             </div>
 
             <div className="lg:col-span-7">
-              <div className="rounded-xl border border-hairline bg-card p-5 sm:p-7 space-y-4">
-                <div className="flex items-center justify-between text-xs text-muted-foreground pb-3 border-b border-hairline">
-                  <span className="font-medium text-foreground">Pipeline run</span>
-                  <span className="font-mono tabular-nums">4 stages</span>
+              <div className="space-y-4 rounded-xl border border-hairline bg-card p-5 shadow-e2 sm:p-7">
+                <div className="flex items-center justify-between border-b border-hairline pb-3 text-caption text-muted-foreground">
+                  <span className="font-medium text-foreground">
+                    {t("pipeline.runLabel")}
+                  </span>
+                  <span className="font-mono tabular-nums">
+                    {t("pipeline.stagesLabel")}
+                  </span>
                 </div>
                 <div className="space-y-4">
-                  {pipelineStages.map((item) => (
-                    <div key={item.stage} className="space-y-2">
-                      <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+                  {PIPELINE_STAGES.map((item) => (
+                    <div key={item.key} className="space-y-2">
+                      <div className="flex flex-wrap items-baseline justify-between gap-2 text-small">
                         <div className="flex items-baseline gap-2.5">
-                          <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                          <span className="font-mono text-caption tabular-nums text-muted-foreground">
                             {item.stage}
                           </span>
                           <span className="font-medium text-foreground">
-                            {item.label}
+                            {t(`pipeline.stages.${item.key}.label`)}
                           </span>
                         </div>
-                        <span className="text-xs text-muted-foreground">
-                          {item.desc}
+                        <span className="text-caption text-muted-foreground">
+                          {t(`pipeline.stages.${item.key}.desc`)}
                         </span>
                       </div>
-                      <div className="h-1.5 w-full rounded-full bg-surface overflow-hidden">
+                      <div className="h-1.5 w-full overflow-hidden rounded-pill bg-surface">
                         <div
-                          className={`h-full rounded-full ${item.barClass}`}
+                          className={`h-full rounded-pill ${item.barClass}`}
                           style={{ width: item.progress }}
                         />
                       </div>
@@ -284,23 +277,23 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* FAQ */}
       <FAQ />
 
       {/* Final CTA */}
-      <section className="py-20 sm:py-28 border-t border-hairline bg-surface/30">
-        <div className="container mx-auto px-4 sm:px-6 text-center space-y-6 max-w-2xl">
-          <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight">
-            Clip moments backed by real attention
-          </h2>
-          <p className="text-base text-muted-foreground leading-relaxed">
-            Start with 3 free heatmap analyses per month. No credit card required.
+      <section className="border-t border-hairline bg-surface/30 py-section">
+        <div className="container mx-auto max-w-2xl space-y-6 px-4 text-center sm:px-6">
+          <h2 className="text-display-l text-foreground">{t("cta.title")}</h2>
+          <p className="text-body-l text-muted-foreground">
+            {t("cta.body", planVars)}
           </p>
           <div>
             <Button asChild size="xl" className="group">
               <Link href="/login">
-                Get started free
-                <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+                {t("cta.button")}
+                <ArrowRight
+                  className="transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180"
+                  aria-hidden="true"
+                />
               </Link>
             </Button>
           </div>

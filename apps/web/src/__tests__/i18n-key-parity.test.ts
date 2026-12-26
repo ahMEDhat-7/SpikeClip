@@ -47,7 +47,9 @@ describe("i18n catalogue key parity (§6.10)", () => {
 
   it("covers the shared chrome namespaces", () => {
     for (const catalogue of [en, ar]) {
-      expect(Object.keys(catalogue).sort()).toEqual(["common", "footer", "meta", "nav"]);
+      for (const namespace of ["common", "footer", "meta", "nav"]) {
+        expect(catalogue).toHaveProperty(namespace);
+      }
     }
   });
 });

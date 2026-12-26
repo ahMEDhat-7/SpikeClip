@@ -2,12 +2,14 @@
 
 import { Suspense, useEffect, useState, FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import { useAuth } from "@/application/hooks/use-auth";
 import { useAuthApi } from "@/application/providers/api-provider";
 import { Loader2, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { sanitizeCallbackUrl } from "@/lib/callback-url";
 
 /** Must match `emailAndPassword.minPasswordLength` in better-auth.config.ts. */
@@ -39,6 +41,7 @@ function GoogleIcon({ className }: { className?: string }) {
 type Mode = "signin" | "signup";
 
 function LoginContent() {
+  const t = useTranslations("login");
   const router = useRouter();
   const searchParams = useSearchParams();
   const callbackUrl = sanitizeCallbackUrl(searchParams.get("callbackUrl"), "/projects");
@@ -60,10 +63,10 @@ function LoginContent() {
   }, [user, authLoading, router, callbackUrl]);
 
   const validate = (): string | null => {
-    if (!email.trim()) return "Email is required.";
-    if (!password) return "Password is required.";
+    if (!email.trim()) return t("errorEmailRequired");
+    if (!password) return t("errorPasswordRequired");
     if (mode === "signup" && password.length < MIN_PASSWORD_LENGTH) {
-      return `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
+      return t("errorPasswordShort", { min: MIN_PASSWORD_LENGTH });
     }
     return null;
   };
@@ -90,7 +93,7 @@ function LoginContent() {
       window.location.href = callbackUrl;
       return;
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Authentication failed. Please try again.");
+      setFormError(err instanceof Error ? err.message : t("errorAuthFailed"));
     } finally {
       setSubmitting(false);
     }
@@ -103,7 +106,7 @@ function LoginContent() {
       const url = await authApi.getGoogleSignInUrl(callbackUrl);
       window.location.href = url;
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Could not start Google sign-in.");
+      setFormError(err instanceof Error ? err.message : t("errorGoogleFailed"));
       setSubmitting(false);
     }
   };
@@ -117,86 +120,66 @@ function LoginContent() {
   }
 
   return (
-    <div className="container mx-auto px-4 sm:px-6 py-16 sm:py-24 flex items-center justify-center min-h-[calc(100vh-12rem)]">
+    <div className="container mx-auto flex min-h-[calc(100vh-12rem)] items-center justify-center px-4 py-16 sm:px-6 sm:py-20">
       <div className="w-full max-w-sm space-y-6">
-        <div className="text-center space-y-2.5">
-          <Link href="/" className="inline-flex items-center justify-center mb-1">
-            <img src="/logo.svg" alt="SpikeClip logo" className="h-7 w-7" />
+        <div className="space-y-2.5 text-center">
+          <Link href="/" className="mb-1 inline-flex items-center justify-center">
+            <img src="/logo.svg" alt={t("logoAlt")} className="h-7 w-7" />
           </Link>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            {mode === "signin" ? "Sign in to SpikeClip" : "Create your account"}
+          <h1 className="text-h1 text-foreground">
+            {mode === "signin" ? t("titleSignIn") : t("titleSignUp")}
           </h1>
-          <p className="text-sm text-muted-foreground">
-            Turn YouTube replay heatmaps into vertical clips
-          </p>
+          <p className="text-small text-muted-foreground">{t("subtitle")}</p>
         </div>
 
-        <div className="rounded-[10px] border border-hairline bg-card p-6 sm:p-7 space-y-5">
+        <div className="space-y-5 rounded-lg border border-hairline bg-card p-6 sm:p-7">
           {redirectError ? (
             <div className="space-y-4">
               <div className="rounded-md border border-destructive/30 bg-destructive/10 p-4">
                 <div className="flex items-center gap-2 text-destructive">
-                  <AlertTriangle className="h-4 w-4 shrink-0" />
-                  <p className="text-sm font-medium">
-                    Unable to connect to the authentication service.
-                  </p>
+                  <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <p className="text-small font-medium">{t("connectionTitle")}</p>
                 </div>
-                <p className="text-xs text-muted-foreground mt-2">
-                  Please check your connection and try again.
+                <p className="mt-2 text-caption text-muted-foreground">
+                  {t("connectionBody")}
                 </p>
               </div>
-              <Button onClick={() => window.location.reload()} variant="outline" className="w-full">
-                Try Again
+              <Button
+                onClick={() => window.location.reload()}
+                variant="outline"
+                className="w-full"
+              >
+                {t("tryAgain")}
               </Button>
             </div>
           ) : (
             <>
-              {/* Clean mode switch */}
-              <div className="grid grid-cols-2 gap-1 p-1 rounded-md bg-surface-2 border border-hairline">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode("signin");
-                    setFormError(null);
-                  }}
-                  aria-pressed={mode === "signin"}
-                  className={`py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                    mode === "signin"
-                      ? "bg-card text-foreground border border-hairline"
-                      : "text-muted-foreground hover:text-foreground border border-transparent"
-                  }`}
-                >
-                  Sign in
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode("signup");
-                    setFormError(null);
-                  }}
-                  aria-pressed={mode === "signup"}
-                  className={`py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                    mode === "signup"
-                      ? "bg-card text-foreground border border-hairline"
-                      : "text-muted-foreground hover:text-foreground border border-transparent"
-                  }`}
-                >
-                  Create account
-                </button>
-              </div>
+              <SegmentedControl<Mode>
+                ariaLabel={t("modeSignIn")}
+                value={mode}
+                onChange={(next) => {
+                  setMode(next);
+                  setFormError(null);
+                }}
+                className="grid w-full grid-cols-2"
+                options={[
+                  { value: "signin", label: t("modeSignIn") },
+                  { value: "signup", label: t("modeSignUp") },
+                ]}
+              />
 
               <form onSubmit={handleSubmit} className="space-y-4" noValidate>
                 {mode === "signup" && (
                   <div className="space-y-1.5">
-                    <label htmlFor="name" className="text-xs font-medium text-foreground">
-                      Name
+                    <label htmlFor="name" className="text-caption font-medium text-foreground">
+                      {t("name")}
                     </label>
                     <Input
                       id="name"
                       name="name"
                       type="text"
                       autoComplete="name"
-                      placeholder="Your name"
+                      placeholder={t("namePlaceholder")}
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                     />
@@ -204,8 +187,8 @@ function LoginContent() {
                 )}
 
                 <div className="space-y-1.5">
-                  <label htmlFor="email" className="text-xs font-medium text-foreground">
-                    Email
+                  <label htmlFor="email" className="text-caption font-medium text-foreground">
+                    {t("email")}
                   </label>
                   <Input
                     id="email"
@@ -213,15 +196,15 @@ function LoginContent() {
                     type="email"
                     autoComplete="email"
                     required
-                    placeholder="you@example.com"
+                    placeholder={t("emailPlaceholder")}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label htmlFor="password" className="text-xs font-medium text-foreground">
-                    Password
+                  <label htmlFor="password" className="text-caption font-medium text-foreground">
+                    {t("password")}
                   </label>
                   <Input
                     id="password"
@@ -232,8 +215,8 @@ function LoginContent() {
                     minLength={mode === "signup" ? MIN_PASSWORD_LENGTH : undefined}
                     placeholder={
                       mode === "signup"
-                        ? `At least ${MIN_PASSWORD_LENGTH} characters`
-                        : "Your password"
+                        ? t("passwordPlaceholderSignUp", { min: MIN_PASSWORD_LENGTH })
+                        : t("passwordPlaceholderSignIn")
                     }
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -243,7 +226,7 @@ function LoginContent() {
                 {formError && (
                   <div
                     role="alert"
-                    className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive leading-relaxed"
+                    className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-caption leading-relaxed text-destructive"
                   >
                     {formError}
                   </div>
@@ -251,11 +234,11 @@ function LoginContent() {
 
                 <Button type="submit" disabled={submitting} size="lg" className="w-full">
                   {submitting ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                   ) : mode === "signup" ? (
-                    "Create account"
+                    t("submitSignUp")
                   ) : (
-                    "Sign in"
+                    t("submitSignIn")
                   )}
                 </Button>
               </form>
@@ -264,8 +247,8 @@ function LoginContent() {
                 <div className="absolute inset-0 flex items-center" aria-hidden="true">
                   <span className="w-full border-t border-hairline" />
                 </div>
-                <div className="relative flex justify-center text-xs">
-                  <span className="bg-card px-2.5 text-muted-foreground">or</span>
+                <div className="relative flex justify-center text-caption">
+                  <span className="bg-card px-2.5 text-muted-foreground">{t("or")}</span>
                 </div>
               </div>
 
@@ -277,22 +260,28 @@ function LoginContent() {
                 className="w-full"
               >
                 <GoogleIcon className="h-4 w-4" />
-                Continue with Google
+                {t("google")}
               </Button>
             </>
           )}
         </div>
 
-        <p className="text-center text-xs text-muted-foreground">
-          By continuing, you agree to our{" "}
-          <Link href="/terms" className="text-foreground underline underline-offset-4 hover:text-primary">
-            Terms
+        <p className="text-center text-caption text-muted-foreground">
+          {t("termsPrefix")}{" "}
+          <Link
+            href="/terms"
+            className="text-foreground underline underline-offset-4 hover:text-primary-text"
+          >
+            {t("termsLink")}
           </Link>{" "}
-          and{" "}
-          <Link href="/privacy" className="text-foreground underline underline-offset-4 hover:text-primary">
-            Privacy Policy
+          {t("termsAnd")}{" "}
+          <Link
+            href="/privacy"
+            className="text-foreground underline underline-offset-4 hover:text-primary-text"
+          >
+            {t("privacyLink")}
           </Link>
-          .
+          {t("termsSuffix")}
         </p>
       </div>
     </div>
@@ -304,7 +293,7 @@ export default function LoginPage() {
     <Suspense
       fallback={
         <div className="flex min-h-[calc(100vh-12rem)] items-center justify-center px-4">
-          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden="true" />
         </div>
       }
     >

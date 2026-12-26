@@ -1,85 +1,85 @@
 import type { Metadata } from "next";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { resolveAppLocale } from "@/i18n/routing";
+import { formatDate } from "@/i18n/format";
 
-export const metadata: Metadata = {
-  title: "Terms of Service",
-  description: "SpikeClip Terms of Service",
+type LocalePageProps = {
+  params: Promise<{ locale: string }>;
 };
 
-export default function TermsPage() {
+export async function generateMetadata({
+  params,
+}: LocalePageProps): Promise<Metadata> {
+  const { locale: raw } = await params;
+  const locale = resolveAppLocale(raw);
+  const t = await getTranslations({ locale, namespace: "legal.terms" });
+  return {
+    title: t("metaTitle"),
+    description: t("metaDescription"),
+  };
+}
+
+export default async function TermsPage({ params }: LocalePageProps) {
+  const { locale: raw } = await params;
+  const locale = resolveAppLocale(raw);
+  setRequestLocale(locale);
+  const t = await getTranslations({ locale, namespace: "legal" });
+  const updated = formatDate(locale, new Date(), {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+
   return (
-    <article className="container mx-auto px-4 sm:px-6 py-16 sm:py-24 max-w-2xl">
-      <header className="space-y-3 pb-8 border-b border-hairline mb-10">
-        <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight">
-          Terms of Service
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Last updated{" "}
-          {new Date().toLocaleDateString("en-US", {
-            year: "numeric",
-            month: "long",
-            day: "numeric",
-          })}
+    <article className="container mx-auto max-w-2xl px-4 py-12 sm:px-6 sm:py-16">
+      <header className="mb-10 space-y-3 border-b border-hairline pb-8">
+        <h1 className="text-display-l text-foreground">{t("terms.title")}</h1>
+        <p className="text-small text-muted-foreground">
+          {t("lastUpdated", { date: updated })}
         </p>
       </header>
 
-      <div className="prose prose-sm sm:prose-base dark:prose-invert max-w-none prose-headings:font-display prose-headings:font-semibold prose-headings:tracking-tight prose-a:text-primary prose-a:no-underline hover:prose-a:underline">
-        <h2>1. Acceptance of Terms</h2>
-        <p>
-          By accessing or using SpikeClip (&quot;the Service&quot;), you agree to be bound by
-          these Terms of Service. If you do not agree, do not use the Service.
-        </p>
+      <div className="prose prose-sm max-w-none dark:prose-invert sm:prose-base prose-headings:font-display prose-headings:font-semibold prose-headings:tracking-tight prose-a:text-primary hover:prose-a:underline">
+        <h2>{t("terms.s1Title")}</h2>
+        <p>{t("terms.s1Body")}</p>
 
-        <h2>2. Description of Service</h2>
-        <p>
-          SpikeClip is a YouTube heatmap-driven clip extraction tool. It analyzes viewer
-          engagement data to identify the most-replayed moments in videos and allows users to
-          create short-form clips.
-        </p>
+        <h2>{t("terms.s2Title")}</h2>
+        <p>{t("terms.s2Body")}</p>
 
-        <h2>3. Account Registration</h2>
-        <p>
-          You must provide accurate and complete information when creating an account. You are
-          responsible for maintaining the security of your account credentials.
-        </p>
+        <h2>{t("terms.s3Title")}</h2>
+        <p>{t("terms.s3Body")}</p>
 
-        <h2>4. Acceptable Use</h2>
+        <h2>{t("terms.s4Title")}</h2>
         <ul>
-          <li>Do not use the Service for any unlawful purpose</li>
-          <li>Do not attempt to circumvent usage limits or quotas</li>
-          <li>Do not interfere with or disrupt the Service</li>
-          <li>Do not use the Service to infringe on intellectual property rights</li>
+          <li>{t("terms.s4i1")}</li>
+          <li>{t("terms.s4i2")}</li>
+          <li>{t("terms.s4i3")}</li>
+          <li>{t("terms.s4i4")}</li>
         </ul>
 
-        <h2>5. Intellectual Property</h2>
-        <p>
-          The Service and its original content, features, and functionality are owned by
-          SpikeClip and are protected by copyright, trademark, and other intellectual property
-          laws.
-        </p>
+        <h2>{t("terms.s5Title")}</h2>
+        <p>{t("terms.s5Body")}</p>
 
-        <h2>6. Termination</h2>
-        <p>
-          We may terminate or suspend your account at any time for conduct that violates these
-          Terms or is harmful to other users, third parties, or the business interests of
-          SpikeClip.
-        </p>
+        <h2>{t("terms.s6Title")}</h2>
+        <p>{t("terms.s6Body")}</p>
 
-        <h2>7. Disclaimer</h2>
-        <p>
-          The Service is provided &quot;as is&quot; without warranties of any kind. SpikeClip
-          does not guarantee uninterrupted or error-free operation.
-        </p>
+        <h2>{t("terms.s7Title")}</h2>
+        <p>{t("terms.s7Body")}</p>
 
-        <h2>8. Changes to Terms</h2>
-        <p>
-          We reserve the right to modify these Terms at any time. Continued use of the Service
-          after changes constitutes acceptance of the new Terms.
-        </p>
+        <h2>{t("terms.s8Title")}</h2>
+        <p>{t("terms.s8Body")}</p>
 
-        <h2>9. Contact</h2>
+        <h2>{t("terms.s9Title")}</h2>
         <p>
-          For questions about these Terms, open an issue on our{" "}
-          <a href="https://github.com/ahmedhat/SpikeClip">GitHub repository</a>.
+          {t("terms.s9Prefix")}{" "}
+          <a
+            href="https://github.com/ahmedhat-7/SpikeClip"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {t("terms.s9Link")}
+          </a>
+          {t("terms.s9Suffix")}
         </p>
       </div>
     </article>

@@ -12,12 +12,15 @@ This document is the source of truth for the web design system implemented in
 `src/presentation/components/layout/`. Tests in `src/__tests__/` enforce the
 token vocabulary and RTL rules in CI.
 
-> **Phase 1 status.** The system foundation is implemented: tokens, typography
-> utilities, logical-property migration, `next-intl` routing, shared chrome
-> translation, and the `Skeleton`, `EmptyState`, `SegmentedControl` and `Tabs`
-> primitives. Full page-level Arabic translations, the full-bleed heat-curve
-> hero and screen redesigns land in Phases 2–4. The retired OpenReel studio is
-> frozen for removal in Phase 4 and does not receive new design work.
+> **Status.** Phase 1 (system foundation) and Phase 2 (public/marketing
+> refresh) are implemented: tokens, typography utilities, logical-property
+> migration, `next-intl` routing, shared chrome translation, the `Skeleton`,
+> `EmptyState`, `SegmentedControl` and `Tabs` primitives, the full-bleed
+> heat-curve hero with `data-hero="dark"`, bilingual public pages (home,
+> features, pricing, about, login, privacy, terms) and `plans.ts` as the single
+> source for plan limits and prices. Workspace screens and profile language
+> preference land in Phase 3; the retired OpenReel studio is frozen for removal
+> in Phase 4 and does not receive new design work.
 
 ## 1. Principles
 
@@ -310,11 +313,14 @@ CSS class were removed.
 - **Formatting:** `formatNumber`, `formatDate`, `formatRelativeTime` in
   `src/i18n/format.ts` always use Latin digits, with Arabic month/relative
   wording for `ar`.
-- **Phase 1 scope:** shared chrome (Header, Footer, LocaleSwitcher, skip link,
-  metadata) is bilingual. Marketing, legal, auth and workspace page bodies
-  still ship English copy under localized chrome at `/ar` and are translated
-  phase by phase (Phases 2–4); the `/ar` layout already sets `lang="ar"`
-  `dir="rtl"`.
+- **Translation scope:** shared chrome (Header, Footer, LocaleSwitcher, skip
+  link, metadata) and the public surface (home, features, pricing, about,
+  login, privacy, terms) are bilingual in `en` and `ar`. Workspace page bodies
+  are translated in Phase 3; the `/ar` layout sets `lang="ar"` `dir="rtl"`.
+- **Public page plan data:** `src/lib/plans.ts` re-exports `PLAN_LIMITS` from
+  `@spikeclip/shared` and holds `PLAN_PRICES`/`PLAN_ORDER`. Pricing, landing
+  FAQ and CTA copy interpolate limits from this module rather than hard-coding
+  numbers; tests fail if limits/prices drift back into page literals.
 
 ## 7. Accessibility
 
@@ -382,8 +388,11 @@ Rules enforced by tests instead of a separate linter:
 
 - **D2 display family:** `--font-display` aliases Inter until a licensed face
   is chosen (token change only).
-- **Phase 2:** full-bleed dark hero with `data-hero="dark"`, heat-curve
-  drawing, landing page copy/visual refresh, GitHub footer URL correction (M5).
+- **Phase 2 (implemented):** full-bleed dark hero with `data-hero="dark"`,
+  `HeroHeatCurve` draw animation, bilingual public pages with per-page
+  `generateMetadata`, `PricingView` driven by `plans.ts`, GitHub links
+  corrected to `ahmedhat-7/SpikeClip` (M5), and legacy animated hero
+  components removed.
 - **Phase 3:** workspace screens and profile language preference.
 - **Phase 4:** removal of the legacy studio (retired), full Arabic page copy
   audit, and remaining screen-level responsive work.

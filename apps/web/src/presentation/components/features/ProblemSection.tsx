@@ -1,16 +1,16 @@
+import { useTranslations } from "next-intl";
+
 export function ProblemSection() {
+  const t = useTranslations("home.problem");
+
   return (
-    <section className="py-20 sm:py-24">
+    <section className="py-section">
       <div className="container mx-auto px-4 sm:px-6">
-        <div className="max-w-3xl mx-auto text-center space-y-6">
-          <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight leading-tight">
-            Stop scrubbing through full videos to guess the highlight
-          </h2>
-          <p className="text-base sm:text-lg text-muted-foreground leading-relaxed max-w-2xl mx-auto">
-            Creators spend hours rewatching recordings, hopping between editors,
-            and manually reframing vertical cuts—hoping intuition matches what
-            audiences care about. SpikeClip starts with the moments viewers
-            already chose to replay.
+        <div className="mx-auto max-w-3xl space-y-5 text-center">
+          <p className="text-overline uppercase text-primary-text">{t("overline")}</p>
+          <h2 className="text-display-l text-foreground">{t("title")}</h2>
+          <p className="mx-auto max-w-2xl text-body-l text-muted-foreground">
+            {t("body")}
           </p>
         </div>
       </div>
