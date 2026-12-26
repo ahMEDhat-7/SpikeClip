@@ -19,7 +19,9 @@ test("creates a project, lands on it, and can find it again", async ({ page }) =
 
   await page.getByRole("button", { name: "New project" }).click();
   await page.getByLabel("Name").fill(projectName);
-  await page.getByRole("button", { name: "Create project", exact: true }).click();
+  // Two "Create project" buttons exist (empty-state CTA behind the sheet +
+  // the sheet submit). Scope to the dialog.
+  await page.getByRole("dialog").getByRole("button", { name: "Create project", exact: true }).click();
 
   await page.waitForURL((url) => /^\/projects\/[0-9a-f-]{36}$/.test(url.pathname));
   await expect(page.getByRole("heading", { name: projectName })).toBeVisible();
