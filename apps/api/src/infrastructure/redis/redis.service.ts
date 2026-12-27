@@ -61,7 +61,7 @@ export class RedisService {
       "local used = redis.call('INCRBY', KEYS[1], amount)",
       "if used == amount then redis.call('EXPIRE', KEYS[1], tonumber(ARGV[3])) end",
       "return {1, used}",
-    ].join("\\n");
+    ].join("\n");
     const result = await this.client.eval(script, 1, key, String(amount), String(limit), String(ttlSeconds)) as [number, number];
     return { allowed: Number(result[0]) === 1, used: Number(result[1]) };
   }
