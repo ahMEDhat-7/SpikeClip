@@ -139,16 +139,22 @@ export class PrismaUserRepository implements UserRepository {
     return this.update(user.id, user);
   }
 
-  async checkAndResetMonthlyUsage(userId: string, resetAt?: Date | null): Promise<void> {
+  async checkAndResetMonthlyUsage(userId: string, _resetAt?: Date | null): Promise<void> {
     const now = new Date();
-    const shouldReset =
-      !resetAt || resetAt.getMonth() !== now.getMonth() || resetAt.getFullYear() !== now.getFullYear();
-    if (shouldReset) {
-      await this.prisma.user.update({
-        where: { id: userId },
-        data: { analysesUsed: 0, clipsUsed: 0, analysesResetAt: now },
-      });
-    }
+    // Reset only when the persisted marker belongs to a previous UTC month.
+    // The conditional update is atomic: concurrent requests cannot reset
+    // counters again after another request has already reserved usage this month.
+    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    await this.prisma.user.updateMany({
+      where: {
+        id: userId,
+        OR: [
+          { analysesResetAt: null },
+          { analysesResetAt: { lt: monthStart } },
+        ],
+      },
+      data: { analysesUsed: 0, clipsUsed: 0, analysesResetAt: now },
+    });
   }
 
   async canUserAnalyze(userId: string): Promise<boolean> {
