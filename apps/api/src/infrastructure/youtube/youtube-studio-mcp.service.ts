@@ -67,7 +67,7 @@ export class YoutubeStudioMcpService implements YoutubeStudioProvider {
 
   constructor(private readonly mcpClient: McpClient) {}
 
-  async getChannel(): Promise<YoutubeChannel> {
+  async getChannel(_userId: string): Promise<YoutubeChannel> {
     try {
       const result = (await this.mcpClient.callTool("youtube_channel_overview")) as McpChannelResponse;
       const channel = result?.items?.[0];
@@ -88,7 +88,7 @@ export class YoutubeStudioMcpService implements YoutubeStudioProvider {
     }
   }
 
-  async listVideos(options?: ListVideosOptions): Promise<{ items: YoutubeVideo[]; nextPageToken?: string }> {
+  async listVideos(_userId: string, options?: ListVideosOptions): Promise<{ items: YoutubeVideo[]; nextPageToken?: string }> {
     try {
       const result = (await this.mcpClient.callTool("youtube_list_videos", {
         max_results: options?.maxResults ?? 10,
@@ -123,7 +123,7 @@ export class YoutubeStudioMcpService implements YoutubeStudioProvider {
     }
   }
 
-  async getVideo(videoId: string): Promise<YoutubeVideo> {
+  async getVideo(_userId: string, videoId: string): Promise<YoutubeVideo> {
     try {
       const result = (await this.mcpClient.callTool("youtube_get_video", { video_id: videoId })) as McpVideoResponse;
       if (!result?.id) throw new Error(`Video ${videoId} not found`);
@@ -149,7 +149,7 @@ export class YoutubeStudioMcpService implements YoutubeStudioProvider {
     }
   }
 
-  async getChannelAnalytics(startDate: string, endDate: string): Promise<YoutubeChannelAnalytics> {
+  async getChannelAnalytics(_userId: string, startDate: string, endDate: string): Promise<YoutubeChannelAnalytics> {
     try {
       const result = (await this.mcpClient.callTool("youtube_channel_analytics", {
         start_date: startDate,
@@ -174,7 +174,7 @@ export class YoutubeStudioMcpService implements YoutubeStudioProvider {
     }
   }
 
-  async getVideoAnalytics(videoId: string, startDate: string, endDate: string): Promise<YoutubeVideoAnalytics[]> {
+  async getVideoAnalytics(_userId: string, videoId: string, startDate: string, endDate: string): Promise<YoutubeVideoAnalytics[]> {
     try {
       const result = (await this.mcpClient.callTool("youtube_video_analytics", {
         video_id: videoId,

@@ -19,8 +19,10 @@ export class YoutubeApiClient implements YoutubeApiPort {
     return fetchJson("/api/youtube/status");
   }
 
-  async connect(): Promise<{ connectionId: string; channel: YoutubeChannel }> {
-    return fetchJson("/api/youtube/connect", { method: "POST" });
+  async connect(): Promise<void> {
+    const result = await fetchJson<{ url: string }>("/api/youtube/connect", { method: "POST" });
+    if (!result.url) throw new Error("Google did not return an authorization URL.");
+    window.location.assign(result.url);
   }
 
   async getChannel(): Promise<YoutubeChannel> {

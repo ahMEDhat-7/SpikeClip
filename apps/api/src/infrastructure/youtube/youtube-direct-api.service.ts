@@ -1,257 +1,169 @@
-import { Injectable, Logger, UnauthorizedException } from "@nestjs/common";
-import { AuthTokenVaultService } from "./auth-token-vault.service";
+import { ForbiddenException, Injectable, Logger, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
+import { PrismaService } from "../database/prisma.service";
 import { YouTubeQuotaGuard } from "./youtube-quota-guard.service";
-import type {
-  YoutubeChannel,
-  YoutubeVideo,
-  YoutubeChannelAnalytics,
-  YoutubeVideoAnalytics,
-  ListVideosOptions,
-} from "./types";
+import { auth } from "../auth/better-auth.config";
+import type { YoutubeChannel, YoutubeVideo, YoutubeChannelAnalytics, YoutubeVideoAnalytics, ListVideosOptions } from "./types";
 import type { YoutubeStudioProvider } from "../../domain/ports/youtube-studio.provider";
 
-const YOUTUBE_DATA_API = "https://www.googleapis.com/youtube/v3";
-const YOUTUBE_ANALYTICS_API = "https://youtubeanalytics.googleapis.com/v2";
-const MAX_RESULTS_PER_PAGE = 50;
+const DATA_API = "https://www.googleapis.com/youtube/v3";
+const ANALYTICS_API = "https://youtubeanalytics.googleapis.com/v2";
+const MAX_RESULTS = 50;
+const YOUTUBE_SCOPE = "https://www.googleapis.com/auth/youtube.readonly";
+const ANALYTICS_SCOPE = "https://www.googleapis.com/auth/yt-analytics.readonly";
 
-interface TokenProvider {
-  getAccessToken(): Promise<string | null>;
-  refreshToken(): Promise<string>;
-}
+type DataResponse = {
+  items?: Array<{
+    id?: string | { videoId?: string };
+    snippet?: { title?: string; description?: string; thumbnails?: { default?: { url?: string }; medium?: { url?: string } }; publishedAt?: string; tags?: string[]; categoryId?: string; defaultLanguage?: string; resourceId?: { videoId?: string } };
+    statistics?: { viewCount?: string; likeCount?: string; commentCount?: string; subscriberCount?: string; videoCount?: string };
+    contentDetails?: { duration?: string; relatedPlaylists?: { uploads?: string } };
+    status?: { privacyStatus?: string };
+  }>;
+  nextPageToken?: string;
+};
+type AnalyticsResponse = { rows?: Array<(string | number)[]> };
 
 @Injectable()
 export class YoutubeDirectApiService implements YoutubeStudioProvider {
   private readonly logger = new Logger(YoutubeDirectApiService.name);
 
-  constructor(
-    private readonly tokenVault: AuthTokenVaultService,
-    private readonly quotaGuard: YouTubeQuotaGuard,
-  ) {}
+  constructor(private readonly prisma: PrismaService, private readonly quota: YouTubeQuotaGuard) {}
 
-  private tokenProvider: TokenProvider | null = null;
-
-  setTokenProvider(provider: TokenProvider): void {
-    this.tokenProvider = provider;
-  }
-
-  private async getValidToken(): Promise<string> {
-    if (!this.tokenProvider) {
-      throw new UnauthorizedException("No token provider set. Connect a YouTube account first.");
-    }
-
-    let token = await this.tokenProvider.getAccessToken();
-    if (token) return token;
-
-    token = await this.tokenProvider.refreshToken();
-    return token;
-  }
-
-  private async apiGet<T>(url: string, apiMethod: string): Promise<T> {
-    this.quotaGuard.rejectIfExhausted(apiMethod);
-
-    const token = await this.getValidToken();
-    const response = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}` },
+  private async getAccount(userId: string) {
+    const account = await this.prisma.account.findFirst({
+      where: { userId, providerId: "google" },
+      orderBy: { updatedAt: "desc" },
     });
-
-    if (response.status === 401) {
-      this.logger.warn("YouTube API returned 401, attempting token refresh");
-      if (this.tokenProvider) {
-        const newToken = await this.tokenProvider.refreshToken();
-        const retryResponse = await fetch(url, {
-          headers: { Authorization: `Bearer ${newToken}` },
-        });
-        if (!retryResponse.ok) {
-          throw new Error(`YouTube API error after refresh: ${retryResponse.status}`);
-        }
-        this.quotaGuard.recordCall(apiMethod);
-        return retryResponse.json() as Promise<T>;
-      }
-      throw new UnauthorizedException("YouTube access token expired. Reconnect your account.");
+    if (!account) throw new UnauthorizedException("Connect your Google account with YouTube access to continue.");
+    const scopes = (account.scope ?? "").split(/[ ,]+/).filter(Boolean);
+    if (!scopes.includes(YOUTUBE_SCOPE)) {
+      throw new ForbiddenException("YouTube permission is missing. Reconnect your Google account and approve YouTube read access.");
     }
+    return account;
+  }
 
+  private async getValidToken(userId: string, forceRefresh = false): Promise<string> {
+    const account = await this.getAccount(userId);
+    try {
+      const result = forceRefresh
+        ? await auth.api.refreshToken({ body: { accountId: account.id, userId } })
+        : await auth.api.getAccessToken({ body: { accountId: account.id, userId } });
+      if (!result?.accessToken) throw new UnauthorizedException("Google did not return an access token. Reconnect YouTube.");
+      return result.accessToken;
+    } catch (error) {
+      if (error instanceof UnauthorizedException || error instanceof ForbiddenException) throw error;
+      this.logger.error(`Google token retrieval failed for user ${userId}: ${error instanceof Error ? error.message : String(error)}`);
+      throw new ServiceUnavailableException("Google authorization is temporarily unavailable. Please retry shortly.");
+    }
+  }
+
+  private async apiGet<T>(userId: string, url: string, method: string): Promise<T> {
+    this.quota.rejectIfExhausted(method);
+    let token = await this.getValidToken(userId);
+    let response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    if (response.status === 401) {
+      token = await this.getValidToken(userId, true);
+      response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    }
     if (!response.ok) {
       const body = await response.text();
-      throw new Error(`YouTube API error ${response.status}: ${body}`);
+      if (response.status === 401 || response.status === 403) {
+        throw new ForbiddenException("Google denied this YouTube request. Check the granted permissions and channel access.");
+      }
+      throw new ServiceUnavailableException(`YouTube API request failed (${response.status}). Please retry shortly.`);
     }
-
-    this.quotaGuard.recordCall(apiMethod);
+    this.quota.recordCall(method);
     return response.json() as Promise<T>;
   }
 
-  async getChannel(): Promise<YoutubeChannel> {
-    const data = await this.apiGet<YouTubeDataResponse>(
-      `${YOUTUBE_DATA_API}/channels?part=snippet,statistics&mine=true`,
-      "youtube.channels.list",
-    );
-
+  async getChannel(userId: string): Promise<YoutubeChannel> {
+    const data = await this.apiGet<DataResponse>(userId,
+      `${DATA_API}/channels?part=snippet,statistics,contentDetails&mine=true`, "youtube.channels.list");
     const channel = data.items?.[0];
-    if (!channel) throw new Error("No YouTube channel found for this account");
-
-    const channelId = typeof channel.id === "string" ? channel.id : "";
-
+    if (!channel || typeof channel.id !== "string") throw new UnauthorizedException("No YouTube channel is available for this Google account.");
     return {
-      id: channelId,
-      title: channel.snippet?.title ?? "",
-      description: channel.snippet?.description ?? "",
-      thumbnailUrl: channel.snippet?.thumbnails?.default?.url ?? "",
-      viewCount: channel.statistics?.viewCount ?? "0",
-      subscriberCount: channel.statistics?.subscriberCount ?? "0",
-      videoCount: channel.statistics?.videoCount ?? "0",
+      id: channel.id, title: channel.snippet?.title ?? "", description: channel.snippet?.description ?? "",
+      thumbnailUrl: channel.snippet?.thumbnails?.default?.url ?? "", viewCount: channel.statistics?.viewCount ?? "0",
+      subscriberCount: channel.statistics?.subscriberCount ?? "0", videoCount: channel.statistics?.videoCount ?? "0",
     };
   }
 
-  async listVideos(options?: ListVideosOptions): Promise<{ items: YoutubeVideo[]; nextPageToken?: string }> {
-    const requestedMax = options?.maxResults ?? 10;
-    const maxResults =
-      Number.isFinite(requestedMax) && requestedMax > 0
-        ? Math.min(Math.floor(requestedMax), MAX_RESULTS_PER_PAGE)
-        : 10;
-    const params = new URLSearchParams({
-      part: "snippet",
-      type: "video",
-      order: "date",
-      forMine: "true",
-      maxResults: String(maxResults),
-    });
+  async listVideos(userId: string, options?: ListVideosOptions): Promise<{ items: YoutubeVideo[]; nextPageToken?: string }> {
+    const requested = Number(options?.maxResults ?? 10);
+    const maxResults = Number.isFinite(requested) && requested > 0 ? Math.min(Math.floor(requested), MAX_RESULTS) : 10;
+    const channelData = await this.apiGet<DataResponse>(userId,
+      `${DATA_API}/channels?part=contentDetails&mine=true`, "youtube.channels.list");
+    const uploads = channelData.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
+    if (!uploads) throw new UnauthorizedException("The connected YouTube channel has no accessible uploads playlist.");
+    const params = new URLSearchParams({ part: "snippet,contentDetails,status", playlistId: uploads, maxResults: String(maxResults) });
     if (options?.pageToken) params.set("pageToken", options.pageToken);
-
-    // search.list without forMine returns arbitrary public YouTube videos,
-    // not the authenticated creator's channel uploads.
-    const data = await this.apiGet<YouTubeDataResponse>(
-      `${YOUTUBE_DATA_API}/search?${params.toString()}`,
-      "youtube.search.list",
-    );
-
-    if (!data.items?.length) return { items: [], nextPageToken: data.nextPageToken };
-
-    const videoIds = data.items
-      .map((item) => {
-        const id = item.id;
-        if (typeof id === "string") return id;
-        return id?.videoId;
-      })
-      .filter(Boolean)
-      .join(",");
-
-    if (!videoIds) return { items: [], nextPageToken: data.nextPageToken };
-
-    const detailsData = await this.apiGet<YouTubeDataResponse>(
-      `${YOUTUBE_DATA_API}/videos?part=snippet,statistics,contentDetails,status&id=${encodeURIComponent(videoIds)}`,
-      "youtube.videos.list",
-    );
-
-    const items: YoutubeVideo[] = (detailsData.items ?? []).map((video) => ({
-      id: typeof video.id === "string" ? video.id : video.id?.videoId ?? "",
-      title: video.snippet?.title ?? "",
-      description: video.snippet?.description ?? "",
-      thumbnailUrl: video.snippet?.thumbnails?.medium?.url ?? video.snippet?.thumbnails?.default?.url ?? "",
-      duration: video.contentDetails?.duration ?? "",
-      publishedAt: video.snippet?.publishedAt ?? "",
-      viewCount: video.statistics?.viewCount ?? "0",
-      likeCount: video.statistics?.likeCount ?? "0",
-      commentCount: video.statistics?.commentCount ?? "0",
-      privacyStatus: video.status?.privacyStatus ?? "unknown",
-      tags: video.snippet?.tags,
-      categoryId: video.snippet?.categoryId,
-      defaultLanguage: video.snippet?.defaultLanguage,
-    }));
-
-    return { items, nextPageToken: data.nextPageToken };
+    const page = await this.apiGet<DataResponse>(userId, `${DATA_API}/playlistItems?${params}`, "youtube.playlistItems.list");
+    const ids = (page.items ?? []).map(item => item.contentDetails?.resourceId?.videoId ?? item.snippet?.resourceId?.videoId).filter((id): id is string => Boolean(id));
+    if (!ids.length) return { items: [], nextPageToken: page.nextPageToken };
+    const details = await this.apiGet<DataResponse>(userId,
+      `${DATA_API}/videos?part=snippet,statistics,contentDetails,status&id=${encodeURIComponent(ids.join(","))}`, "youtube.videos.list");
+    const byId = new Map((details.items ?? []).map(item => [typeof item.id === "string" ? item.id : item.id?.videoId ?? "", item]));
+    const items = ids.flatMap(id => {
+      const item = byId.get(id);
+      return item ? [this.toVideo(item, id)] : [];
+    });
+    return { items, nextPageToken: page.nextPageToken };
   }
 
-  async getVideo(videoId: string): Promise<YoutubeVideo> {
-    const data = await this.apiGet<YouTubeDataResponse>(
-      `${YOUTUBE_DATA_API}/videos?part=snippet,statistics,contentDetails,status&id=${encodeURIComponent(videoId)}`,
-      "youtube.videos.list",
-    );
-
-    const video = data.items?.[0];
-    if (!video) throw new Error(`Video ${videoId} not found`);
-
-    const videoIdStr = typeof video.id === "string" ? video.id : video.id?.videoId ?? videoId;
-
-    return {
-      id: videoIdStr,
-      title: video.snippet?.title ?? "",
-      description: video.snippet?.description ?? "",
-      thumbnailUrl: video.snippet?.thumbnails?.medium?.url ?? video.snippet?.thumbnails?.default?.url ?? "",
-      duration: video.contentDetails?.duration ?? "",
-      publishedAt: video.snippet?.publishedAt ?? "",
-      viewCount: video.statistics?.viewCount ?? "0",
-      likeCount: video.statistics?.likeCount ?? "0",
-      commentCount: video.statistics?.commentCount ?? "0",
-      privacyStatus: video.status?.privacyStatus ?? "unknown",
-      tags: video.snippet?.tags,
-      categoryId: video.snippet?.categoryId,
-      defaultLanguage: video.snippet?.defaultLanguage,
-    };
+  async getVideo(userId: string, videoId: string): Promise<YoutubeVideo> {
+    if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) throw new ForbiddenException("Invalid YouTube video ID.");
+    const params = new URLSearchParams({ part: "snippet,statistics,contentDetails,status", id: videoId });
+    const data = await this.apiGet<DataResponse>(userId, `${DATA_API}/videos?${params}`, "youtube.videos.list");
+    const item = data.items?.[0];
+    if (!item) throw new UnauthorizedException("This video is unavailable to the connected account.");
+    return this.toVideo(item, videoId);
   }
 
-  async getChannelAnalytics(startDate: string, endDate: string): Promise<YoutubeChannelAnalytics> {
-    const data = await this.apiGet<YouTubeAnalyticsResponse>(
-      `${YOUTUBE_ANALYTICS_API}/reports?dimensions=channel&metrics=views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,likes,comments,shares,subscribersGained,subscribersLost&startDate=${startDate}&endDate=${endDate}`,
-      "youtubeAnalytics.reports.query",
-    );
-
+  async getChannelAnalytics(userId: string, startDate: string, endDate: string): Promise<YoutubeChannelAnalytics> {
+    this.validateDates(startDate, endDate);
+    const params = new URLSearchParams({
+      ids: "channel==MINE", startDate, endDate,
+      metrics: "views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,likes,comments,shares,subscribersGained,subscribersLost",
+    });
+    const data = await this.apiGet<AnalyticsResponse>(userId, `${ANALYTICS_API}/reports?${params}`, "youtubeAnalytics.reports.query");
     const row = data.rows?.[0];
     return {
-      views: Number(row?.[0] ?? 0),
-      estimatedMinutesWatched: Number(row?.[1] ?? 0),
-      averageViewDuration: Number(row?.[2] ?? 0),
-      averageViewPercentage: Number(row?.[3] ?? 0),
-      likes: Number(row?.[4] ?? 0),
-      comments: Number(row?.[5] ?? 0),
-      shares: Number(row?.[6] ?? 0),
-      subscribersGained: Number(row?.[7] ?? 0),
-      subscribersLost: Number(row?.[8] ?? 0),
+      views: Number(row?.[0] ?? 0), estimatedMinutesWatched: Number(row?.[1] ?? 0), averageViewDuration: Number(row?.[2] ?? 0),
+      averageViewPercentage: Number(row?.[3] ?? 0), likes: Number(row?.[4] ?? 0), comments: Number(row?.[5] ?? 0),
+      shares: Number(row?.[6] ?? 0), subscribersGained: Number(row?.[7] ?? 0), subscribersLost: Number(row?.[8] ?? 0),
     };
   }
 
-  async getVideoAnalytics(videoId: string, startDate: string, endDate: string): Promise<YoutubeVideoAnalytics[]> {
-    const data = await this.apiGet<YouTubeAnalyticsResponse>(
-      `${YOUTUBE_ANALYTICS_API}/reports?dimensions=day&metrics=views,estimatedMinutesWatched,averageViewDuration,likes,comments,shares,subscribersGained&filters=video==${videoId}&startDate=${startDate}&endDate=${endDate}`,
-      "youtubeAnalytics.reports.query",
-    );
-
-    return (data.rows ?? []).map((row) => ({
-      date: String(row[0] ?? ""),
-      views: Number(row[1] ?? 0),
-      estimatedMinutesWatched: Number(row[2] ?? 0),
-      averageViewDuration: Number(row[3] ?? 0),
-      likes: Number(row[4] ?? 0),
-      comments: Number(row[5] ?? 0),
-      shares: Number(row[6] ?? 0),
-      subscribersGained: Number(row[7] ?? 0),
+  async getVideoAnalytics(userId: string, videoId: string, startDate: string, endDate: string): Promise<YoutubeVideoAnalytics[]> {
+    this.validateDates(startDate, endDate);
+    if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) throw new ForbiddenException("Invalid YouTube video ID.");
+    const params = new URLSearchParams({
+      ids: "channel==MINE", startDate, endDate, dimensions: "day",
+      metrics: "views,estimatedMinutesWatched,averageViewDuration,likes,comments,shares,subscribersGained",
+      filters: `video==${videoId}`,
+    });
+    const data = await this.apiGet<AnalyticsResponse>(userId, `${ANALYTICS_API}/reports?${params}`, "youtubeAnalytics.reports.query");
+    return (data.rows ?? []).map(row => ({
+      date: String(row[0] ?? ""), views: Number(row[1] ?? 0), estimatedMinutesWatched: Number(row[2] ?? 0),
+      averageViewDuration: Number(row[3] ?? 0), likes: Number(row[4] ?? 0), comments: Number(row[5] ?? 0),
+      shares: Number(row[6] ?? 0), subscribersGained: Number(row[7] ?? 0),
     }));
   }
-}
 
-interface YouTubeDataResponse {
-  items?: Array<{
-    id?: { videoId?: string } | string;
-    snippet?: {
-      title?: string;
-      description?: string;
-      thumbnails?: { default?: { url?: string }; medium?: { url?: string } };
-      publishedAt?: string;
-      tags?: string[];
-      categoryId?: string;
-      defaultLanguage?: string;
-    };
-    statistics?: {
-      viewCount?: string;
-      likeCount?: string;
-      commentCount?: string;
-      subscriberCount?: string;
-      videoCount?: string;
-    };
-    status?: { privacyStatus?: string };
-    contentDetails?: { duration?: string };
-  }>;
-  nextPageToken?: string;
-}
+  private validateDates(start: string, end: string): void {
+    const valid = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+    if (!valid(start) || !valid(end) || start > end) throw new ForbiddenException("Analytics dates must be valid YYYY-MM-DD dates with startDate no later than endDate.");
+  }
 
-interface YouTubeAnalyticsResponse {
-  rows?: Array<(string | number)[]>;
+  private toVideo(item: NonNullable<DataResponse["items"]>[number], fallbackId: string): YoutubeVideo {
+    return {
+      id: typeof item.id === "string" ? item.id : item.id?.videoId ?? fallbackId,
+      title: item.snippet?.title ?? "", description: item.snippet?.description ?? "",
+      thumbnailUrl: item.snippet?.thumbnails?.medium?.url ?? item.snippet?.thumbnails?.default?.url ?? "",
+      duration: item.contentDetails?.duration ?? "", publishedAt: item.snippet?.publishedAt ?? "",
+      viewCount: item.statistics?.viewCount ?? "0", likeCount: item.statistics?.likeCount ?? "0",
+      commentCount: item.statistics?.commentCount ?? "0", privacyStatus: item.status?.privacyStatus ?? "unknown",
+      tags: item.snippet?.tags, categoryId: item.snippet?.categoryId, defaultLanguage: item.snippet?.defaultLanguage,
+    };
+  }
 }

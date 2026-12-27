@@ -39,7 +39,7 @@ export class SourceService {
     const existing = await this.sourceRepo.findByProjectIdAndVideoId(projectId, videoId);
     if (existing) return existing.toRaw();
 
-    const video = await this.youtubeProvider.getVideo(videoId);
+    const video = await this.youtubeProvider.getVideo(userId, videoId);
     const durationSeconds = parseSourceDuration(video.duration) ?? 0;
     this.assertSourceDurationWithinLimit(durationSeconds);
     const source = await this.sourceRepo.create({
