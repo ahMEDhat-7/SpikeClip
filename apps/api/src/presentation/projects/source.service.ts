@@ -1,5 +1,5 @@
 import { Injectable, Inject, NotFoundException, BadRequestException, UnauthorizedException, ForbiddenException, Logger } from "@nestjs/common";
-import { unlink } from "node:fs/promises";
+import { unlink, lstat, realpath } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { resolve, relative, sep } from "node:path";
 import {
@@ -18,14 +18,26 @@ import { STORAGE_SERVICE, type StorageService } from "../../infrastructure/stora
 export class SourceService {
   private static readonly UPLOAD_TEMP_ROOT = "/tmp/spikeclip-source-uploads";
 
-  private resolveSafeUploadTempPath(candidatePath: string): string | null {
-    const root = resolve(SourceService.UPLOAD_TEMP_ROOT);
-    const resolvedCandidate = resolve(candidatePath);
-    const rel = relative(root, resolvedCandidate);
-    if (rel === "" || (!rel.startsWith("..") && !rel.includes(`..${sep}`))) {
-      return resolvedCandidate;
+  private async resolveSafeUploadTempPath(candidatePath: string): Promise<string | null> {
+    try {
+      const resolvedRoot = resolve(SourceService.UPLOAD_TEMP_ROOT);
+      const canonicalRoot = await realpath(resolvedRoot);
+
+      const resolvedCandidate = resolve(candidatePath);
+      const canonicalCandidate = await realpath(resolvedCandidate);
+
+      const rel = relative(canonicalRoot, canonicalCandidate);
+      if (rel === "" || rel.startsWith("..") || rel.includes(`..${sep}`)) {
+        return null;
+      }
+
+      const stat = await lstat(canonicalCandidate);
+      if (!stat.isFile()) return null;
+
+      return canonicalCandidate;
+    } catch {
+      return null;
     }
-    return null;
   }
   private readonly logger = new Logger(SourceService.name);
 
@@ -215,7 +227,7 @@ export class SourceService {
         throw new BadRequestException("The uploaded video could not be saved to storage. Please retry.");
       }
     } finally {
-      const safeTempPath = this.resolveSafeUploadTempPath(file.path);
+      const safeTempPath = await this.resolveSafeUploadTempPath(file.path);
       if (safeTempPath) {
         await unlink(safeTempPath).catch(() => undefined);
       } else {
