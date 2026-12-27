@@ -43,10 +43,11 @@ export default defineConfig({
   webServer: [
     {
       command: "pnpm --filter @spikeclip/api dev",
+      env: { WORKER_CLASSES: "none" },
       url: `http://localhost:${API_PORT}/api/health`,
       reuseExistingServer: true,
       timeout: 240_000,
-      stdout: "ignore",
+      stdout: "pipe",
       stderr: "pipe",
     },
     {
