@@ -38,8 +38,6 @@ import { processTranscriptionJob } from "../../infrastructure/workers/content-un
 
 const execFileAsync = promisify(execFile);
 const TMP_DIR = "/tmp/spikeclips-pipeline";
-/** Fallback section end when the source duration is unknown (24 h ceiling). */
-const MAX_SECTION_SECONDS = 86_400;
 const FULL_SOURCE_KEY = (projectId: string, sourceId: string): string =>
   `sources/${projectId}/${sourceId}/full.mp4`;
 const SCOPED_KEY_PREFIX = "sources/scoped/";
