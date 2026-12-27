@@ -9,7 +9,6 @@ import {
 import type { PrismaService } from "../database/prisma.service";
 import type { StorageService } from "../storage/storage.interface";
 import type { FfmpegService } from "../external/ffmpeg.service";
-import type { YtdlpService } from "../external/ytdlp.service";
 import type { TranscriptionProvider } from "../external/transcription/transcription-provider.interface";
 import type { SceneGenerationService } from "../../application/services/scene-generation.service";
 import type { StageEnqueuer } from "../../application/services/pipeline-orchestrator";
@@ -56,7 +55,6 @@ export const STAGE_JOB_ATTEMPTS = 3;
 export interface PipelineWorkerDeps {
   readonly prisma: PrismaService;
   readonly storage?: StorageService;
-  readonly ytdlp?: YtdlpService;
   readonly ffmpeg: FfmpegService;
   readonly transcription: TranscriptionProvider;
   readonly sceneGeneration: SceneGenerationService;
@@ -253,7 +251,6 @@ export function createPipelineWorker(deps: PipelineWorkerDeps): PipelineWorkerHa
       const stageDeps: PipelineJobDeps = {
         prisma: deps.prisma,
         storage: deps.storage,
-        ytdlp: deps.ytdlp,
         ffmpeg: deps.ffmpeg,
         transcription: deps.transcription,
         sceneGeneration: deps.sceneGeneration,
