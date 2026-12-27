@@ -163,13 +163,6 @@ export class StudioService {
     return this.generatePreview(userId, { ...dto, sceneId });
   }
 
-  private getCacheKey(sceneId: string, actions: StudioAction[], platform: string): string {
-    const hash = createHash("sha256")
-      .update(JSON.stringify({ sceneId, actions, platform }))
-      .digest("hex")
-      .slice(0, 16);
-    return `preview:${hash}`;
-  }
 
   async saveActions(userId: string, jobId: string, studioEdits: Record<number, StudioAction[]> | null) {
     const job = await this.jobRepo.findById(jobId);
@@ -209,12 +202,7 @@ export class StudioService {
     await this.jobRepo.update(jobId, { project });
   }
 
-  /**
-   * Download the requested source section once, cache it in storage, and return
-   * a signed URL the OpenReel editor can import directly.
-   * First checks if the shared source from SourceWorker covers the range,
-   * and uses ffmpeg offset trimming instead of re-downloading.
-   */
+  /** Legacy URL-only jobs cannot prepare source media without a rights-confirmed project upload. */
   async prepareSource(
     userId: string,
     jobId: string,
