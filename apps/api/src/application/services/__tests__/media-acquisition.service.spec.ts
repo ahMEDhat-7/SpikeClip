@@ -28,7 +28,7 @@ function makeService(source: Partial<typeof OVER_LONG_SOURCE> | null) {
     findById: jest.fn().mockResolvedValue(source),
     update: jest.fn().mockResolvedValue(undefined),
   };
-  const ytdlp = { downloadSection: jest.fn().mockResolvedValue(undefined) };
+  const ytdlp = { downloadSection: jest.fn().mockResolvedValue(undefined), extractMetadata: jest.fn().mockResolvedValue({ duration: 600 }) };
   const storage = { upload: jest.fn(), uploadFromFile: jest.fn().mockResolvedValue("key"), delete: jest.fn().mockResolvedValue(undefined) };
   const service = new YoutubeMediaService(ytdlp as never, sourceRepo as never, storage as never);
   return { service, sourceRepo, ytdlp, storage };
@@ -63,6 +63,23 @@ describe("YoutubeMediaService duration cap (C3)", () => {
     expect(result).toEqual({ storageKey: "clips/source-1.mp4", duration: 14_400 });
     expect(ytdlp.downloadSection).not.toHaveBeenCalled();
     expect(sourceRepo.update).not.toHaveBeenCalled();
+  });
+
+  it("resolves an unknown duration before choosing the acquisition path", async () => {
+    const source = { ...OVER_LONG_SOURCE, duration: null, mediaStatus: "pending" };
+    const { service, sourceRepo, ytdlp } = makeService(source);
+
+    const result = await service.downloadSource("source-1");
+
+    expect(ytdlp.extractMetadata).toHaveBeenCalledWith(source.youtubeUrl);
+    expect(ytdlp.downloadSection).toHaveBeenCalledWith(
+      source.youtubeUrl,
+      0,
+      600,
+      expect.stringContaining("source-1.mp4"),
+    );
+    expect(sourceRepo.update).toHaveBeenCalledWith("source-1", { duration: 600 });
+    expect(result.duration).toBe(600);
   });
 
   it("does not mark a downloaded source available when storage upload fails", async () => {
