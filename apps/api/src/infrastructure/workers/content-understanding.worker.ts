@@ -62,7 +62,7 @@ async function acquireMedia(
   source: { mediaStatus: string; storageKey: string | null; rightsConfirmed: boolean },
   mediaPath: string,
 ): Promise<void> {
-  if (!source.rightsConfirmed || source.mediaStatus !== "available" || !source.storageKey) {
+  if (!source.rightsConfirmed || source.mediaStatus !== "available" || !source.storageKey || source.storageKey.startsWith(SCOPED_KEY_PREFIX)) {
     throw new UnrecoverableError(
       "Authorized source media is unavailable. Confirm processing rights and upload the original video before transcription.",
     );
@@ -70,8 +70,13 @@ async function acquireMedia(
   if (!deps.storage) {
     throw new UnrecoverableError("Private object storage is not configured for transcription.");
   }
-  const stream = await deps.storage.createReadStream(source.storageKey);
-  await pipeline(stream, createWriteStream(mediaPath));
+  try {
+    const stream = await deps.storage.createReadStream(source.storageKey);
+    await pipeline(stream, createWriteStream(mediaPath));
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "unknown storage error";
+    throw new UnrecoverableError(`Authorized source media could not be read from private storage: ${reason}`);
+  }
 }
 
 /**
