@@ -37,7 +37,8 @@ function makeService(options: {
     delete: jest.fn().mockResolvedValue(undefined),
   };
   const userRepo = {
-    findById: jest.fn().mockResolvedValue({ clipsLimit: 10, clipsUsed: 0 }),
+    findById: jest.fn().mockResolvedValue({ clipsLimit: 10, clipsUsed: 0, analysesResetAt: new Date("2026-12-01T00:00:00.000Z") }),
+    checkAndResetMonthlyUsage: jest.fn().mockResolvedValue(undefined),
     incrementClips: options.incrementClips ?? jest.fn().mockResolvedValue(true),
     decrementClips: jest.fn().mockResolvedValue(true),
   };
