@@ -2,18 +2,18 @@ import { Logger } from "@nestjs/common";
 import { Job as BullMQJob, Worker } from "bullmq";
 import { PrismaService } from "../database/prisma.service";
 import { StorageService } from "../storage/storage.interface";
-import { YtdlpService } from "../external/ytdlp.service";
 import { randomUUID } from "crypto";
 import { execFile } from "child_process";
 import { promisify } from "util";
 import { unlink, mkdir, stat, rename } from "fs/promises";
+import { createWriteStream } from "fs";
+import { pipeline } from "stream/promises";
 import { join } from "path";
 import { ProjectExportJobData } from "../../domain/services/queue";
 import {
   ClipStatus,
   FfmpegCodec,
   VERTICAL_CROP_FILTER,
-  YTDLP_FORMAT,
   CLIPS_STORAGE_PREFIX,
   MimeTypes,
 } from "@spikeclip/shared";
@@ -30,8 +30,7 @@ const connectionOptions = {
 
 export function createProjectExportWorker(
   prisma: PrismaService,
-  storage: StorageService,
-  ytdlp?: YtdlpService
+  storage: StorageService
 ): Worker {
   const logger = new Logger("ProjectExportWorker");
 
@@ -54,19 +53,25 @@ export function createProjectExportWorker(
         const tmpCropped = join(TMP_DIR, `${clipId}-cropped.mp4`);
         const tmpOutput = join(TMP_DIR, `${clipId}-output.mp4`);
 
-        // Step 1: Download section
-        if (ytdlp) {
-          await ytdlp.downloadSection(videoUrl, startTime, endTime, tmpInput);
-        } else {
-          await execFileAsync("yt-dlp", [
-            "--js-runtimes", "node",
-            "-f", YTDLP_FORMAT,
-            "--download-sections", `*${startTime}-${endTime}`,
-            "--force-keyframes-at-cuts",
-            "-o", tmpInput,
-            videoUrl,
-          ]);
+        // Step 1: Read the user-authorized original from private object storage.
+        // YouTube watch URLs are metadata identifiers, never media download sources.
+        const source = await prisma.projectSource.findUnique({
+          where: { id: sourceId },
+          select: { projectId: true, mediaStatus: true, storageKey: true, rightsConfirmed: true },
+        });
+        if (!source || source.projectId !== projectId || !source.rightsConfirmed ||
+            source.mediaStatus !== "available" || !source.storageKey) {
+          throw new Error("Authorized source media is unavailable. Confirm rights and upload the original video before exporting.");
         }
+        const mediaStream = await storage.createReadStream(source.storageKey);
+        await pipeline(mediaStream, createWriteStream(tmpInput));
+        const tmpSection = join(TMP_DIR, `${clipId}-section.mp4`);
+        await execFileAsync("ffmpeg", [
+          "-y", "-ss", String(startTime), "-i", tmpInput, "-t", String(duration),
+          "-c:v", "libx264", "-c:a", "aac", tmpSection,
+        ]);
+        await unlink(tmpInput).catch(() => undefined);
+        await rename(tmpSection, tmpInput);
 
         await prisma.generatedClip.update({
           where: { id: clipId },
