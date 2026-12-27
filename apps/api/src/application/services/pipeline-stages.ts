@@ -15,6 +15,7 @@ import {
 } from "@spikeclip/shared";
 import type { PrismaService } from "../../infrastructure/database/prisma.service";
 import type { FfmpegService } from "../../infrastructure/external/ffmpeg.service";
+import type { YtdlpService } from "../../infrastructure/external/ytdlp.service";
 import type { StorageService } from "../../infrastructure/storage/storage.interface";
 import type { TranscriptionProvider } from "../../infrastructure/external/transcription/transcription-provider.interface";
 import type { SceneGenerationService } from "./scene-generation.service";
@@ -51,6 +52,8 @@ export class PermanentStageError extends Error {
 export interface PipelineStageDeps {
   readonly prisma: PrismaService;
   readonly storage?: StorageService;
+  /** Legacy ASR worker dependency only; acquisition/discovery never uses it. */
+  readonly ytdlp?: YtdlpService;
   readonly ffmpeg: FfmpegService;
   readonly transcription: TranscriptionProvider;
   readonly sceneGeneration: SceneGenerationService;
