@@ -165,7 +165,7 @@ describe("SceneGenerationService", () => {
     const sourceRepo = createMockSourceRepo();
     const sceneRepo = createMockSceneRepo();
     const ytdlp = {
-      extractMetadata: jest.fn().mockRejectedValue(new Error("Network timeout")),
+      getPublicVideo: jest.fn().mockRejectedValue(new Error("Network timeout")),
     };
 
     const service = new SceneGenerationService(
@@ -315,7 +315,7 @@ describe("SceneGenerationService", () => {
   it("keeps metadata fallback behaviour when transcript discovery finds nothing", async () => {
     const sourceRepo = createMockSourceRepo();
     const sceneRepo = createMockSceneRepo();
-    const ytdlp = createMockYtdlp([{ start_time: 10, end_time: 40, value: 0.9 }]);
+    const ytdlp = createMockYtdlp([], 180);
     const moments = createMomentsService([], "no_transcript");
 
     const service = new SceneGenerationService(
