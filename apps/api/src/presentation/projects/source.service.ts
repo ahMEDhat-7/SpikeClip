@@ -153,7 +153,7 @@ export class SourceService {
         errorMessage: null,
       });
       return updated.toRaw();
-    } catch (error) {
+    } catch {
       await this.storage.delete(storageKey).catch(() => undefined);
       await this.sourceRepo.update(sourceId, {
         mediaStatus: "error",
