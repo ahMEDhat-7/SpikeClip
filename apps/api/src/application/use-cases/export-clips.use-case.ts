@@ -74,9 +74,12 @@ export class ExportClipsUseCase {
 
     const user = await this.userRepository.findById(userId);
     if (!user) throw new Error("User not found");
+    await this.userRepository.checkAndResetMonthlyUsage(userId, user.analysesResetAt);
+    const refreshedUser = await this.userRepository.findById(userId);
+    if (!refreshedUser) throw new Error("User not found");
 
-    if (!user.canExportClips(scenes.length)) {
-      const remaining = user.getClipsRemaining();
+    if (!refreshedUser.canExportClips(scenes.length)) {
+      const remaining = refreshedUser.getClipsRemaining();
       throw new BadRequestException(
         remaining === 0
           ? "Clip export limit reached. Upgrade your plan for more clips."
