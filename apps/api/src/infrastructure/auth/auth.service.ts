@@ -61,7 +61,9 @@ export class AuthService {
   }
 
   async incrementAnalyses(userId: string): Promise<boolean> {
-    await this.userRepository.checkAndResetMonthlyUsage(userId);
+    const user = await this.userRepository.findById(userId);
+    if (!user) return false;
+    await this.userRepository.checkAndResetMonthlyUsage(userId, user.analysesResetAt);
     return this.userRepository.incrementAnalyses(userId);
   }
 
@@ -80,6 +82,9 @@ export class AuthService {
   }
 
   async incrementClips(userId: string, count: number): Promise<boolean> {
+    const user = await this.userRepository.findById(userId);
+    if (!user) return false;
+    await this.userRepository.checkAndResetMonthlyUsage(userId, user.analysesResetAt);
     return this.userRepository.incrementClips(userId, count);
   }
 
