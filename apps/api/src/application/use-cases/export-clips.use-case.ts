@@ -1,4 +1,4 @@
-import { Injectable, Logger, Inject } from "@nestjs/common";
+import { Injectable, Logger, Inject, BadRequestException } from "@nestjs/common";
 import { randomUUID } from "crypto";
 import { QueueService, QUEUE_SERVICE, ExportJobConfig } from "../../domain/services/queue";
 import { JobNotFoundException } from "../../domain/exceptions/job-not-found.exception";
@@ -77,11 +77,18 @@ export class ExportClipsUseCase {
 
     if (!user.canExportClips(scenes.length)) {
       const remaining = user.getClipsRemaining();
-      throw new Error(
+      throw new BadRequestException(
         remaining === 0
           ? "Clip export limit reached. Upgrade your plan for more clips."
           : `Not enough clips remaining. You have ${remaining} clip(s) left.`
       );
+    }
+
+    // Reserve quota atomically before queueing any clip. A read-then-save
+    // counter update lets concurrent exports oversubscribe the same allowance.
+    const reserved = await this.userRepository.incrementClips(userId, scenes.length);
+    if (!reserved) {
+      throw new BadRequestException("Clip export limit reached. Refresh your plan usage and try again.");
     }
 
     const clipJobIds: string[] = [];
@@ -141,11 +148,26 @@ export class ExportClipsUseCase {
         }
       }
 
-      user.incrementClipUsage(scenes.length);
-      await this.userRepository.save(user);
     } catch (error) {
-      if (createdClipIds.length > 0) {
-        await this.clipRepository.deleteMany(createdClipIds).catch(() => {});
+      // Keep successfully queued clips and their quota reservations. Remove
+      // only rows that never reached the queue and release only that unused
+      // portion; queued workers must never race a deleted clip row.
+      const queuedIds = new Set(clipJobIds);
+      const unqueuedIds = createdClipIds.filter((id) => !queuedIds.has(id));
+      if (unqueuedIds.length > 0) {
+        await this.clipRepository.deleteMany(unqueuedIds).catch((cleanupError) => {
+          this.logger.error(`Failed to remove unqueued clips for job ${jobId}: ${cleanupError}`);
+        });
+      }
+      const unusedReservations = scenes.length - clipJobIds.length;
+      if (unusedReservations > 0) {
+        const released = await this.userRepository.decrementClips(userId, unusedReservations).catch((releaseError) => {
+          this.logger.error(`Failed to release ${unusedReservations} clip quota reservations: ${releaseError}`);
+          return false;
+        });
+        if (!released) {
+          this.logger.error(`Clip quota reservation release failed for user ${userId}`);
+        }
       }
       throw error;
     }
