@@ -9,6 +9,7 @@ import { YOUTUBE_STUDIO_PROVIDER, type YoutubeStudioProvider } from "../../domai
 import { ProjectAccessService } from "../../application/services/project-access.service";
 import { AuditService } from "../../application/services/audit.service";
 import { YtdlpService } from "../../infrastructure/external/ytdlp.service";
+import { YoutubeUrl } from "../../domain/value-objects/youtube-url";
 
 @Injectable()
 export class SourceService {
@@ -30,6 +31,11 @@ export class SourceService {
 
   async add(userId: string, projectId: string, videoId: string) {
     await this.access.requireEdit(projectId, userId);
+    try {
+      videoId = YoutubeUrl.create(`https://www.youtube.com/watch?v=${videoId}`).videoId;
+    } catch {
+      throw new BadRequestException("Invalid YouTube video ID.");
+    }
     const existing = await this.sourceRepo.findByProjectIdAndVideoId(projectId, videoId);
     if (existing) return existing.toRaw();
 
@@ -56,9 +62,11 @@ export class SourceService {
 
   async addByUrl(userId: string, projectId: string, url: string) {
     await this.access.requireEdit(projectId, userId);
-    const videoId = this.extractVideoId(url);
-    if (!videoId) {
-      throw new BadRequestException("Invalid YouTube URL. Must be an HTTPS youtube.com or youtu.be link.");
+    let videoId: string;
+    try {
+      videoId = YoutubeUrl.create(url).videoId;
+    } catch {
+      throw new BadRequestException("Invalid YouTube URL. Must be a supported HTTPS YouTube link with a valid video ID.");
     }
 
     const existing = await this.sourceRepo.findByProjectIdAndVideoId(projectId, videoId);
@@ -83,28 +91,6 @@ export class SourceService {
     return source.toRaw();
   }
 
-  private extractVideoId(input: string): string | null {
-    try {
-      const parsed = new URL(input);
-      const host = parsed.hostname.toLowerCase();
-      const allowedHosts = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be", "www.youtu.be"]);
-      if (parsed.protocol !== "https:" || !allowedHosts.has(host) || parsed.username || parsed.password) {
-        return null;
-      }
-
-      let candidate: string | null = null;
-      if (host === "youtu.be" || host === "www.youtu.be") {
-        candidate = parsed.pathname.split("/").filter(Boolean)[0] ?? null;
-      } else if (parsed.pathname === "/watch") {
-        candidate = parsed.searchParams.get("v");
-      } else {
-        candidate = parsed.pathname.match(/^\/(?:embed|shorts|live)\/([a-zA-Z0-9_-]{11})\/?$/)?.[1] ?? null;
-      }
-      return candidate && /^[a-zA-Z0-9_-]{11}$/.test(candidate) ? candidate : null;
-    } catch {
-      return null;
-    }
-  }
 
   private assertSourceDurationWithinLimit(durationSeconds: number): void {
     if (durationSeconds > MAX_SOURCE_DURATION_SECONDS) {
