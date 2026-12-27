@@ -1,11 +1,7 @@
 import { BadRequestException } from "@nestjs/common";
 import { SourceService } from "../source.service";
 
-/**
- * C3 — source duration cap (PRD §16: 3 hours maximum, enforced server-side
- * with an actionable error) plus the ISO 8601 / seconds parsing both
- * provider paths share.
- */
+/** Source duration cap and yt-dlp metadata parsing coverage. */
 
 function makeService(overrides: {
   extractMetadata?: jest.Mock;
@@ -30,21 +26,6 @@ function makeService(overrides: {
   return { service, sourceRepo, ytdlpService };
 }
 
-const VIDEO_BASE = {
-  id: "abcdefghijk",
-  title: "Test video",
-  description: "",
-  thumbnailUrl: "",
-  publishedAt: "2026-01-01",
-  viewCount: "0",
-  likeCount: "0",
-  commentCount: "0",
-  privacyStatus: "public",
-  tags: [],
-  categoryId: "22",
-  defaultLanguage: "en",
-};
-
 async function captureError(promise: Promise<unknown>): Promise<Error> {
   try {
     await promise;
@@ -56,7 +37,7 @@ async function captureError(promise: Promise<unknown>): Promise<Error> {
 
 describe("SourceService duration cap (C3, PRD §16)", () => {
   describe("add (yt-dlp metadata path, seconds duration)", () => {
-    it("rejects malformed video IDs before calling the YouTube provider", async () => {
+    it("rejects malformed video IDs before calling yt-dlp", async () => {
       const { service, ytdlpService } = makeService();
 
       await expect(service.add("user-1", "project-1", "not-an-id"))
@@ -88,7 +69,7 @@ describe("SourceService duration cap (C3, PRD §16)", () => {
       );
     });
 
-    it("parses a minutes-bearing ISO duration correctly", async () => {
+    it("persists yt-dlp duration seconds correctly", async () => {
       const { service, sourceRepo } = makeService({
         extractMetadata: jest.fn().mockResolvedValue({ id: "abcdefghijk", title: "Test video", thumbnail: "", duration: 3_720 }),
       });
