@@ -12,6 +12,7 @@ import {
   HttpStatus,
   NotFoundException,
   ForbiddenException,
+  Logger,
   ParseUUIDPipe,
 } from "@nestjs/common";
 import {
@@ -44,6 +45,7 @@ import { JobStatus, PlanTier, MAX_SCENES_PER_EXPORT, FREE_PLAN_MAX_SCENES } from
 @ApiTags("Jobs")
 @Controller("jobs")
 export class JobsController {
+  private readonly logger = new Logger(JobsController.name);
   constructor(
     private readonly createJobUseCase: CreateJobUseCase,
     private readonly exportClipsUseCase: ExportClipsUseCase,
@@ -89,7 +91,7 @@ export class JobsController {
       await this.authService.decrementAnalyses(req.user.userId).catch((refundError) => {
         // Do not hide the original failure; billing reconciliation can alert
         // on the failed refund from the API logs.
-        console.error("Failed to release analysis quota reservation", refundError);
+        this.logger.error("Failed to release analysis quota reservation", refundError);
       });
       throw error;
     }
