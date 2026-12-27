@@ -1,4 +1,4 @@
-import { BadRequestException } from "@nestjs/common";
+import { BadRequestException, UnauthorizedException } from "@nestjs/common";
 import { SourceService } from "../source.service";
 
 function makeService(getPublicVideo = jest.fn()) {
@@ -8,7 +8,10 @@ function makeService(getPublicVideo = jest.fn()) {
     update: jest.fn(),
     create: jest.fn().mockImplementation((data: Record<string, unknown>) => Promise.resolve({ toRaw: () => data })),
   };
-  const youtube = { getPublicVideo };
+  const youtube = {
+    getVideo: jest.fn().mockRejectedValue(new UnauthorizedException("No connected account")),
+    getPublicVideo,
+  };
   const access = { requireEdit: jest.fn().mockResolvedValue(undefined), requireView: jest.fn().mockResolvedValue(undefined) };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
   const storage = { uploadFromFile: jest.fn().mockResolvedValue("stored"), delete: jest.fn().mockResolvedValue(undefined) };
