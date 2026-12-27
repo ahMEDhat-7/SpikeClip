@@ -90,34 +90,37 @@ export class ClipsController {
     @Param("jobId", ParseUUIDPipe) jobId: string,
     @Req() req: Request & { user?: { userId?: string } }
   ): Observable<{ data: any }> {
-    const clip$ = new Observable<{ data: any }>((observer) => {
-      this.jobRepository.findById(jobId).then((job) => {
+    return new Observable<{ data: any }>((observer) => {
+      let unsubscribe: () => void = () => {};
+      let cancelled = false;
+
+      // Do not subscribe to a tenant's Redis progress channel until ownership
+      // has been verified; otherwise a fast event can race the async lookup.
+      void this.jobRepository.findById(jobId).then((job) => {
         if (!job || job.userId !== req.user?.userId) {
           observer.error(new ForbiddenException("Job not found or unauthorized"));
           return;
         }
 
-        // Send initial state
+        if (cancelled) return;
         observer.next({ data: { jobId, progress: 0, step: "subscribed" } });
-      }).catch(() => {
-        observer.error(new NotFoundException("Job not found"));
-      });
-
-      const { unsubscribe } = subscribeToJobProgress(jobId, (event) => {
-        observer.next({ data: event });
-        if (event.step === "completed" || event.step === "failed") {
-          observer.complete();
-        }
-      }, (err) => {
-        observer.error(err);
-      });
+        const subscription = subscribeToJobProgress(
+          jobId,
+          (event) => {
+            observer.next({ data: event });
+            if (event.step === "completed" || event.step === "failed") observer.complete();
+          },
+          (err) => observer.error(err),
+        );
+        unsubscribe = subscription.unsubscribe;
+        if (cancelled) unsubscribe();
+      }).catch(() => observer.error(new NotFoundException("Job not found")));
 
       return () => {
+        cancelled = true;
         unsubscribe();
       };
     });
-
-    return clip$;
   }
 
   @Get(":id/download")
