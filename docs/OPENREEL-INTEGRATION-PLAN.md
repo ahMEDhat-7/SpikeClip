@@ -11,7 +11,7 @@
 
 ```
 SpikeClip API (NestJS)
-  ├ yt-dlp ingest → MinIO storage
+  ├ rights-confirmed original-media upload → private object storage
   ├ heatmap analysis → scene selection
   └ Studio endpoints: translate-prompt, generate-preview, save-actions
 
