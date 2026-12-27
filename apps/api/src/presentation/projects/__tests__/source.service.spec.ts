@@ -4,15 +4,43 @@ import { SourceService } from "../source.service";
 function makeService(getPublicVideo = jest.fn()) {
   const sourceRepo = {
     findByProjectIdAndVideoId: jest.fn().mockResolvedValue(null),
+    findById: jest.fn(),
+    update: jest.fn(),
     create: jest.fn().mockImplementation((data: Record<string, unknown>) => Promise.resolve({ toRaw: () => data })),
   };
   const youtube = { getPublicVideo };
   const access = { requireEdit: jest.fn().mockResolvedValue(undefined), requireView: jest.fn().mockResolvedValue(undefined) };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
-  return { service: new SourceService(sourceRepo as never, access as never, youtube as never, audit as never), sourceRepo, youtube };
+  const storage = { uploadFromFile: jest.fn().mockResolvedValue("stored"), delete: jest.fn().mockResolvedValue(undefined) };
+  return { service: new SourceService(sourceRepo as never, access as never, youtube as never, audit as never, storage as never), sourceRepo, youtube, storage };
 }
 
 describe("SourceService official YouTube metadata ingestion", () => {
+
+  it("requires a rights confirmation before accepting source media", async () => {
+    const { service, sourceRepo, storage } = makeService();
+    sourceRepo.findById.mockResolvedValue({
+      projectId: "project-1", rightsConfirmed: false,
+    });
+    await expect(service.uploadAuthorizedMedia("user-1", "project-1", "source-1", {
+      path: "/tmp/video.mp4", size: 100, mimetype: "video/mp4", originalname: "video.mp4",
+    })).rejects.toThrow(BadRequestException);
+    expect(storage.uploadFromFile).not.toHaveBeenCalled();
+  });
+
+  it("stores a rights-confirmed upload as the real source media asset", async () => {
+    const { service, sourceRepo, storage } = makeService();
+    sourceRepo.findById.mockResolvedValue({ projectId: "project-1", rightsConfirmed: true });
+    sourceRepo.update.mockResolvedValue({ toRaw: () => ({ mediaStatus: "available", storageKey: "sources/project-1/source-1/authorized-original.mp4" }) });
+    const result = await service.uploadAuthorizedMedia("user-1", "project-1", "source-1", {
+      path: "/tmp/video.mp4", size: 1024, mimetype: "video/mp4", originalname: "video.mp4",
+    });
+    expect(storage.uploadFromFile).toHaveBeenCalledWith("/tmp/video.mp4", "sources/project-1/source-1/authorized-original.mp4", "video/mp4");
+    expect(sourceRepo.update).toHaveBeenCalledWith("source-1", expect.objectContaining({ mediaStatus: "available", storageKey: expect.stringContaining("authorized-original") }));
+    expect(result.mediaStatus).toBe("available");
+  });
+
+
   it("rejects malformed IDs before calling YouTube", async () => {
     const { service, youtube } = makeService();
     await expect(service.add("user-1", "project-1", "bad-id")).rejects.toThrow(BadRequestException);
