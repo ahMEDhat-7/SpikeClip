@@ -29,7 +29,7 @@ export function createHeatmapWorker(
   const worker = new Worker(
     QueueName.ANALYSIS,
     async (bullJob: BullMQJob<HeatmapJobData>) => {
-      const { jobId, url, userId } = bullJob.data;
+      const { jobId, userId } = bullJob.data;
       logger.log(`Processing heatmap for job ${jobId}`);
 
       try {
@@ -42,13 +42,11 @@ export function createHeatmapWorker(
 
         // Public YouTube APIs do not expose the Studio retention heatmap.
         // Never scrape undocumented endpoints or synthesize retention values.
-        const metadata = { heatmap: [] as Array<{ start_time: number; end_time: number; value: number }> };
+        const heatmap: Array<{ start_time: number; end_time: number; value: number }> = [];
 
         publishJobProgress(jobId, 50, "parsing_heatmap");
 
-        const heatmap = metadata.heatmap ?? [];
-
-        if (!heatmap.length) {
+                if (!heatmap.length) {
           await authService.decrementAnalyses(userId).catch(() => {});
 
           await prisma.job.update({
