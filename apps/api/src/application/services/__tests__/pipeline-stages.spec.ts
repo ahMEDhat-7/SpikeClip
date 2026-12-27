@@ -190,6 +190,42 @@ describe("executeAcquisition (stage 02)", () => {
     );
   });
 
+  it("resolves a missing duration before acquisition and persists the real duration", async () => {
+    const prisma = createPrismaMock();
+    prisma.projectSource.findFirst.mockResolvedValue({ ...SOURCE_ROW, duration: 0 });
+    const ytdlp = {
+      downloadSection: jest.fn().mockResolvedValue(undefined),
+      extractMetadata: jest.fn().mockResolvedValue({ duration: 900 }),
+    } as unknown as YtdlpService;
+    const storage = storageMock();
+
+    const result = await executeAcquisition(depsWith(prisma, { ytdlp, storage }), ctx);
+
+    expect(result).toMatchObject({ durationSec: 900 });
+    expect(ytdlp.downloadSection).toHaveBeenCalledWith(
+      SOURCE_ROW.youtubeUrl,
+      0,
+      900,
+      expect.any(String),
+    );
+    expect(prisma.projectSource.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ duration: 900, mediaStatus: "available" }),
+    }));
+  });
+
+  it("refuses to acquire when the provider cannot determine a safe duration", async () => {
+    const prisma = createPrismaMock();
+    prisma.projectSource.findFirst.mockResolvedValue({ ...SOURCE_ROW, duration: null });
+    const ytdlp = {
+      downloadSection: jest.fn(),
+      extractMetadata: jest.fn().mockResolvedValue({ duration: undefined }),
+    } as unknown as YtdlpService;
+
+    await expect(executeAcquisition(depsWith(prisma, { ytdlp, storage: storageMock() }), ctx))
+      .rejects.toBeInstanceOf(PermanentStageError);
+    expect(ytdlp.downloadSection).not.toHaveBeenCalled();
+  });
+
   it("downloads the whole source and records availability", async () => {
     const prisma = createPrismaMock();
     const ytdlp = ytdlpMock();
