@@ -1,5 +1,6 @@
-import { Injectable, Inject, NotFoundException, BadRequestException, UnauthorizedException, ForbiddenException } from "@nestjs/common";
+import { Injectable, Inject, NotFoundException, BadRequestException, UnauthorizedException, ForbiddenException, Logger } from "@nestjs/common";
 import { unlink } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import {
   MAX_SOURCE_DURATION_SECONDS,
   formatDurationHuman,
@@ -14,6 +15,8 @@ import { STORAGE_SERVICE, type StorageService } from "../../infrastructure/stora
 
 @Injectable()
 export class SourceService {
+  private readonly logger = new Logger(SourceService.name);
+
   constructor(
     @Inject(PROJECT_SOURCE_REPOSITORY) private readonly sourceRepo: ProjectSourceRepository,
     private readonly access: ProjectAccessService,
@@ -173,7 +176,7 @@ export class SourceService {
         throw new BadRequestException("Video file exceeds the 2 GiB upload limit.");
       }
 
-      const storageKey = `sources/${source.projectId}/${source.id}/authorized-original`;
+      const storageKey = `sources/${source.projectId}/${source.id}/original-${randomUUID()}`;
       try {
         await this.storage.uploadFromFile(file.path, storageKey, file.mimetype);
         const updated = await this.sourceRepo.update(sourceId, {
@@ -181,13 +184,22 @@ export class SourceService {
           storageKey,
           errorMessage: null,
         });
+        // Swap the database pointer only after the new object is durable, then
+        // best-effort remove the previous version without risking data loss.
+        if (source.storageKey && source.storageKey !== storageKey) {
+          await this.storage.delete(source.storageKey).catch((error: unknown) => {
+            this.logger.warn(`Previous source media cleanup failed for ${source.id}: ${error instanceof Error ? error.message : String(error)}`);
+          });
+        }
         return updated.toRaw();
       } catch {
         await this.storage.delete(storageKey).catch(() => undefined);
-        await this.sourceRepo.update(sourceId, {
-          mediaStatus: "error",
-          errorMessage: "The uploaded video could not be persisted. Please retry.",
-        }).catch(() => undefined);
+        if (source.mediaStatus !== "available" || !source.storageKey) {
+          await this.sourceRepo.update(sourceId, {
+            mediaStatus: "error",
+            errorMessage: "The uploaded video could not be persisted. Please retry.",
+          }).catch(() => undefined);
+        }
         throw new BadRequestException("The uploaded video could not be saved to storage. Please retry.");
       }
     } finally {
