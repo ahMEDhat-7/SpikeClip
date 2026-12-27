@@ -1,43 +1,35 @@
 import { YoutubeUrl } from "../youtube-url";
 
+const VIDEO_ID = "dQw4w9WgXcQ";
+
 describe("YoutubeUrl", () => {
-  it("accepts standard watch?v= URL", () => {
-    const url = YoutubeUrl.create("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
-    expect(url.toString()).toBe("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  it.each([
+    `https://www.youtube.com/watch?v=${VIDEO_ID}`,
+    `https://youtu.be/${VIDEO_ID}`,
+    `https://www.youtube.com/shorts/${VIDEO_ID}`,
+    `https://www.youtube.com/embed/${VIDEO_ID}`,
+    `https://m.youtube.com/watch?v=${VIDEO_ID}`,
+    `https://www.youtube.com/live/${VIDEO_ID}`,
+  ])("accepts supported YouTube URL %s", (input) => {
+    expect(YoutubeUrl.create(input).toString()).toBe(input);
+    expect(YoutubeUrl.isValid(input)).toBe(true);
   });
 
-  it("accepts youtu.be short URL", () => {
-    const url = YoutubeUrl.create("https://youtu.be/dQw4w9WgXcQ");
-    expect(url.toString()).toBe("https://youtu.be/dQw4w9WgXcQ");
-  });
-
-  it("accepts shorts URL", () => {
-    const url = YoutubeUrl.create("https://www.youtube.com/shorts/dQw4w9WgXcQ");
-    expect(url.toString()).toBe("https://www.youtube.com/shorts/dQw4w9WgXcQ");
-  });
-
-  it("accepts embed URL", () => {
-    const url = YoutubeUrl.create("https://www.youtube.com/embed/dQw4w9WgXcQ");
-    expect(url.toString()).toBe("https://www.youtube.com/embed/dQw4w9WgXcQ");
-  });
-
-  it("rejects non-YouTube URLs", () => {
-    expect(() => YoutubeUrl.create("https://vimeo.com/123456")).toThrow("Invalid YouTube URL");
-    expect(() => YoutubeUrl.create("https://google.com")).toThrow("Invalid YouTube URL");
-  });
-
-  it("rejects empty URLs", () => {
-    expect(() => YoutubeUrl.create("")).toThrow("Invalid YouTube URL");
-    expect(() => YoutubeUrl.create("   ")).toThrow("Invalid YouTube URL");
-  });
-
-  it("isValid returns true for valid URLs", () => {
-    expect(YoutubeUrl.isValid("https://youtube.com/watch?v=abc")).toBe(true);
-    expect(YoutubeUrl.isValid("https://youtu.be/abc")).toBe(true);
-  });
-
-  it("isValid returns false for invalid URLs", () => {
-    expect(YoutubeUrl.isValid("https://vimeo.com/123")).toBe(false);
-    expect(YoutubeUrl.isValid("not a url")).toBe(false);
+  it.each([
+    "https://vimeo.com/123456",
+    "https://google.com",
+    "https://youtube.com.evil.example/watch?v=" + VIDEO_ID,
+    "https://evil.example/youtube.com/watch?v=" + VIDEO_ID,
+    "https://youtube.com@evil.example/watch?v=" + VIDEO_ID,
+    "http://youtube.com/watch?v=" + VIDEO_ID,
+    "https://youtube.com:8443/watch?v=" + VIDEO_ID,
+    "https://youtube.com/watch?v=abc",
+    "https://youtu.be/" + VIDEO_ID + "/extra",
+    "not a url",
+    "",
+    "   ",
+  ])("rejects invalid URL %s", (input) => {
+    expect(YoutubeUrl.isValid(input)).toBe(false);
+    expect(() => YoutubeUrl.create(input)).toThrow("Invalid YouTube URL");
   });
 });
