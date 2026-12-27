@@ -45,7 +45,6 @@ export class SceneGenerationModule {}
  */
 export function createSceneGenerationServiceForWorker(
   prisma: PrismaService,
-  _legacyYtdlp?: unknown,
 ): SceneGenerationService {
   return new SceneGenerationService(
     new PrismaProjectSourceRepository(prisma),
