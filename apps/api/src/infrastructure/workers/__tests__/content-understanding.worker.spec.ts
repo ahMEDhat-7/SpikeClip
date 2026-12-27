@@ -6,7 +6,6 @@ import {
 } from "../content-understanding.worker";
 import type { PrismaService } from "../../database/prisma.service";
 import type { FfmpegService } from "../../external/ffmpeg.service";
-import type { YtdlpService } from "../../external/ytdlp.service";
 import type { StorageService } from "../../storage/storage.interface";
 import {
   TranscriptionError,
@@ -23,6 +22,7 @@ const SOURCE_ROW = {
   youtubeUrl: "https://www.youtube.com/watch?v=abc12345678",
   duration: 600,
   mediaStatus: "available",
+  rightsConfirmed: true,
   storageKey: "sources/project-1/source-1/full.mp4",
 };
 
@@ -195,28 +195,7 @@ describe("processTranscriptionJob", () => {
     expect((prisma.projectSource as unknown as { update?: jest.Mock }).update).toBeUndefined();
   });
 
-  it("falls back to yt-dlp when the storage object is unreadable", async () => {
-    const prisma = createPrismaMock();
-    const storage = {
-      createReadStream: jest.fn().mockRejectedValue(new Error("NoSuchKey")),
-    } as unknown as StorageService;
-    const ytdlp = {
-      downloadSection: jest.fn().mockResolvedValue(undefined),
-    } as unknown as YtdlpService;
-    const deps = createDeps({ prisma, storage, ytdlp });
-
-    await processTranscriptionJob(deps, { projectId: PROJECT_ID, sourceId: SOURCE_ID });
-
-    expect(ytdlp.downloadSection).toHaveBeenCalledWith(
-      SOURCE_ROW.youtubeUrl,
-      0,
-      SOURCE_ROW.duration,
-      expect.stringContaining(SOURCE_ID),
-    );
-    expect(prisma.contentMap.create).toHaveBeenCalledTimes(1);
-  });
-
-  it("fails permanently when the storage object is unreadable and yt-dlp is absent", async () => {
+  it("fails permanently when the authorized storage object is unreadable", async () => {
     const storage = {
       createReadStream: jest.fn().mockRejectedValue(new Error("NoSuchKey")),
     } as unknown as StorageService;
@@ -226,24 +205,31 @@ describe("processTranscriptionJob", () => {
       processTranscriptionJob(deps, { projectId: PROJECT_ID, sourceId: SOURCE_ID }),
     ).rejects.toBeInstanceOf(UnrecoverableError);
     expect(deps.provider.transcribe).not.toHaveBeenCalled();
+    expect(deps.prisma.contentMap.create).not.toHaveBeenCalled();
   });
 
-  it("downloads via yt-dlp for scoped (not-yet-fetched) media", async () => {
+  it("rejects media that has not been explicitly rights-confirmed", async () => {
+    const prisma = createPrismaMock();
+    (prisma.projectSource.findUnique as jest.Mock).mockResolvedValue({ ...SOURCE_ROW, rightsConfirmed: false });
+    const deps = createDeps({ prisma });
+
+    await expect(
+      processTranscriptionJob(deps, { projectId: PROJECT_ID, sourceId: SOURCE_ID }),
+    ).rejects.toBeInstanceOf(UnrecoverableError);
+    expect(deps.storage?.createReadStream).not.toHaveBeenCalled();
+  });
+
+  it("rejects legacy synthetic scoped media keys", async () => {
     const prisma = createPrismaMock();
     (prisma.projectSource.findUnique as jest.Mock).mockResolvedValue({
       ...SOURCE_ROW,
       storageKey: `sources/scoped/${SOURCE_ID}`,
     });
-    const storage = { createReadStream: jest.fn() } as unknown as StorageService;
-    const ytdlp = {
-      downloadSection: jest.fn().mockResolvedValue(undefined),
-    } as unknown as YtdlpService;
-    const deps = createDeps({ prisma, storage, ytdlp });
+    const deps = createDeps({ prisma });
 
-    await processTranscriptionJob(deps, { projectId: PROJECT_ID, sourceId: SOURCE_ID });
-
-    expect(storage.createReadStream).not.toHaveBeenCalled();
-    expect(ytdlp.downloadSection).toHaveBeenCalledTimes(1);
-    expect(prisma.contentMap.create).toHaveBeenCalledTimes(1);
+    await expect(
+      processTranscriptionJob(deps, { projectId: PROJECT_ID, sourceId: SOURCE_ID }),
+    ).rejects.toBeInstanceOf(UnrecoverableError);
+    expect(deps.storage?.createReadStream).not.toHaveBeenCalled();
   });
 });
