@@ -6,7 +6,7 @@
  * target (B12, B29). "Quick scan" is the legacy heatmap-only analysis, named
  * honestly so it no longer competes with the automatic pipeline (C1).
  */
-import { ExternalLink, Loader2, Play, ShieldAlert, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
+import { ExternalLink, Loader2, Play, ShieldAlert, ShieldCheck, Sparkles, Trash2, Upload } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -33,8 +33,10 @@ interface SourceListProps {
   onRemove?: (sourceId: string) => void;
   onGenerateScenes?: (sourceId: string) => void;
   onConfirmRights?: (sourceId: string) => void;
+  onUploadMedia?: (sourceId: string, file: File) => void;
   generatingSourceId?: string | null;
   confirmingRightsSourceId?: string | null;
+  uploadingSourceId?: string | null;
   /** Kept for API compatibility; the list is always the compact layout now. */
   compact?: boolean;
 }
@@ -88,8 +90,10 @@ export function SourceList({
   onRemove,
   onGenerateScenes,
   onConfirmRights,
+  onUploadMedia,
   generatingSourceId,
   confirmingRightsSourceId,
+  uploadingSourceId,
 }: SourceListProps) {
   const t = useTranslations("workspace.sources");
   const locale = useLocale() as AppLocale;
@@ -115,7 +119,7 @@ export function SourceList({
   }
 
   return (
-    <ul className="space-y-2" aria-busy={generatingSourceId !== null || undefined}>
+    <ul className="space-y-2" aria-busy={Boolean(generatingSourceId || uploadingSourceId)}>
       {sources.map((source) => {
         const title = source.title ?? t("untitled");
         const analyzing = source.sourceStatus === "analyzing";
@@ -170,6 +174,35 @@ export function SourceList({
                 onConfirmRights={onConfirmRights}
                 confirmingRightsSourceId={confirmingRightsSourceId}
               />
+              {source.rightsConfirmed && source.mediaStatus !== "available" && onUploadMedia && (
+                <Button
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className="h-8"
+                  disabled={uploadingSourceId === source.id}
+                >
+                  <label className="cursor-pointer">
+                    {uploadingSourceId === source.id ? (
+                      <Loader2 className="me-1 h-3 w-3 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Upload className="me-1 h-3 w-3" aria-hidden="true" />
+                    )}
+                    {t("uploadOriginal")}
+                    <input
+                      type="file"
+                      className="sr-only"
+                      accept="video/mp4,video/quicktime,video/x-m4v,video/webm,video/x-matroska,.mp4,.mov,.m4v,.webm,.mkv"
+                      disabled={uploadingSourceId === source.id}
+                      onChange={(event) => {
+                        const file = event.currentTarget.files?.[0];
+                        if (file) onUploadMedia(source.id, file);
+                        event.currentTarget.value = "";
+                      }}
+                    />
+                  </label>
+                </Button>
+              )}
               {analyzing && <StatusPill status="analyzing" label={t("scanning")} />}
               {analyzed && <StatusPill status="completed" label={t("scanned")} />}
               {onGenerateScenes && !analyzing && !analyzed && (
