@@ -7,7 +7,6 @@
 - Node.js ≥ 22
 - pnpm 9.x
 - Docker + Docker Compose
-- yt-dlp (`pip install yt-dlp`)
 - FFmpeg (`apt install ffmpeg` / `brew install ffmpeg`)
 
 ### Setup
@@ -113,7 +112,7 @@ Set `STORAGE_DRIVER=minio` in `.env` to use MinIO. Music uploads require the sto
 
 | Job | Description |
 |-----|-------------|
-| **Build Base Image** | Shared base with ffmpeg, yt-dlp, Python |
+| **Build Base Image** | Shared base with FFmpeg |
 | **Build Docker Images** | API + Web production images (multi-stage) |
 | **Container Connectivity** | Full stack integration test (Postgres → Redis → MinIO → API → Web) |
 | **Push to Docker Hub** | On push to `main` (tags: `latest`, `sha`, `main`) or `develop` (tags: `sha`, `develop`) |
@@ -183,7 +182,7 @@ chmod +x deploy/setup.sh
 2. Creates 2GB swap
 3. Installs Docker + Docker Compose
 4. Installs Node.js 22, pnpm 9
-5. Installs yt-dlp
+5. Configures the authorized-media upload workflow (no YouTube downloader)
 6. Creates `spikeclips` system user
 7. Clones repo, installs deps, builds
 8. Installs systemd services
