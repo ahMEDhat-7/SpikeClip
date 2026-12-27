@@ -78,6 +78,7 @@ function ProjectDetailContent() {
     addSource,
     addSourceByUrl,
     confirmSourceRights,
+    uploadSourceMedia,
     removeSource,
     generateScenes,
     exportClips,
@@ -87,6 +88,7 @@ function ProjectDetailContent() {
   const [rightsAcknowledged, setRightsAcknowledged] = useState(false);
   const [generatingSourceId, setGeneratingSourceId] = useState<string | null>(null);
   const [confirmingRightsSourceId, setConfirmingRightsSourceId] = useState<string | null>(null);
+  const [uploadingSourceId, setUploadingSourceId] = useState<string | null>(null);
   const [selectedSceneIds, setSelectedSceneIds] = useState<Set<string>>(new Set());
   const [exporting, setExporting] = useState(false);
   const [platform, setPlatform] = useState<PlatformId>("youtube-shorts");
@@ -158,6 +160,18 @@ function ProjectDetailContent() {
       toastError(err instanceof Error ? err.message : t("toastConfirmRightsFailed"));
     } finally {
       setConfirmingRightsSourceId(null);
+    }
+  };
+
+  const handleUploadSourceMedia = async (sourceId: string, file: File) => {
+    setUploadingSourceId(sourceId);
+    try {
+      await uploadSourceMedia(sourceId, file);
+      toastSuccess(t("toastMediaUploaded"));
+    } catch (err) {
+      toastError(err instanceof Error ? err.message : t("toastMediaUploadFailed"));
+    } finally {
+      setUploadingSourceId(null);
     }
   };
 
@@ -313,8 +327,10 @@ function ProjectDetailContent() {
               }}
               onGenerateScenes={handleGenerateScenes}
               onConfirmRights={handleConfirmRights}
+              onUploadMedia={handleUploadSourceMedia}
               generatingSourceId={generatingSourceId}
               confirmingRightsSourceId={confirmingRightsSourceId}
+              uploadingSourceId={uploadingSourceId}
             />
           </Panel>
 
@@ -326,6 +342,7 @@ function ProjectDetailContent() {
                 title: source.title,
                 youtubeUrl: source.youtubeUrl,
                 rightsConfirmed: source.rightsConfirmed,
+                mediaStatus: source.mediaStatus,
               }))}
             />
           </Panel>
