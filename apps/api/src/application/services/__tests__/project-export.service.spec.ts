@@ -19,9 +19,11 @@ const source = (id: string) => ({
   youtubeUrl: `https://www.youtube.com/watch?v=${id}`,
 });
 
+type SourceFixture = Omit<ReturnType<typeof source>, "storageKey"> & { storageKey: string | null };
+
 function makeService(options: {
   scenes?: Array<ReturnType<typeof scene> | null>;
-  sources?: Array<ReturnType<typeof source> | null>;
+  sources?: Array<SourceFixture | null>;
   incrementClips?: jest.Mock;
   queue?: jest.Mock;
 } = {}) {
