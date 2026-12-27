@@ -62,7 +62,10 @@ function tryStartWorkers(
   ffmpeg?: FfmpegService
 ): boolean {
   try {
-    if ((isEnabled("sceneGeneration") || isEnabled("pipeline")) && !youtubeQuotaRedis) {\n      youtubeQuotaRedis = new RedisService(new ConfigService());\n    }\n    // B8: only the workers whose class is enabled start here. Classes are
+    if ((isEnabled("sceneGeneration") || isEnabled("pipeline")) && !youtubeQuotaRedis) {
+      youtubeQuotaRedis = new RedisService(new ConfigService());
+    }
+    // B8: only the workers whose class is enabled start here. Classes are
     // process-level placement (a render container never constructs ASR or
     // packaging workers), so a disabled class costs nothing at runtime.
     if (isEnabled("heatmap")) heatmapWorker = createHeatmapWorker(prisma, authService);
