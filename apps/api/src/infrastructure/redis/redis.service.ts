@@ -46,6 +46,31 @@ export class RedisService {
     }
   }
 
+  /**
+   * Atomically reserve a shared daily budget. Lua keeps the limit check and
+   * increment in one Redis operation, so concurrent API/worker replicas cannot
+   * overspend the same Google Cloud project quota.
+   */
+  async reserveCounter(key: string, amount: number, limit: number, ttlSeconds: number): Promise<{ allowed: boolean; used: number }> {
+    if (!this.client) throw new Error("Redis is required for shared quota accounting but is not configured");
+    const script = [
+      "local current = tonumber(redis.call('GET', KEYS[1]) or '0')",
+      "local amount = tonumber(ARGV[1])",
+      "local limit = tonumber(ARGV[2])",
+      "if current + amount > limit then return {0, current} end",
+      "local used = redis.call('INCRBY', KEYS[1], amount)",
+      "if used == amount then redis.call('EXPIRE', KEYS[1], tonumber(ARGV[3])) end",
+      "return {1, used}",
+    ].join("\\n");
+    const result = await this.client.eval(script, 1, key, String(amount), String(limit), String(ttlSeconds)) as [number, number];
+    return { allowed: Number(result[0]) === 1, used: Number(result[1]) };
+  }
+
+  async getCounter(key: string): Promise<number> {
+    if (!this.client) throw new Error("Redis is required for shared quota accounting but is not configured");
+    return Number(await this.client.get(key) ?? 0);
+  }
+
   async get(key: string): Promise<string | null> {
     if (!this.client) return null;
     try {
