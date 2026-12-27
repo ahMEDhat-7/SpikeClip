@@ -64,4 +64,25 @@ describe("YoutubeMediaService duration cap (C3)", () => {
     expect(ytdlp.downloadSection).not.toHaveBeenCalled();
     expect(sourceRepo.update).not.toHaveBeenCalled();
   });
+
+  it("does not mark a downloaded source available when storage upload fails", async () => {
+    const source = { ...OVER_LONG_SOURCE, duration: 600, mediaStatus: "pending" };
+    const { service, sourceRepo, ytdlp, storage } = makeService(source);
+    storage.uploadFromFile.mockRejectedValue(new Error("MinIO unavailable"));
+
+    await expect(service.downloadSource("source-1")).rejects.toThrow(
+      "could not be saved to storage",
+    );
+
+    expect(ytdlp.downloadSection).toHaveBeenCalled();
+    expect(storage.delete).toHaveBeenCalledWith("sources/project-1/source-1/full.mp4");
+    expect(sourceRepo.update).toHaveBeenCalledWith(
+      "source-1",
+      expect.objectContaining({ mediaStatus: "error" }),
+    );
+    expect(sourceRepo.update).not.toHaveBeenCalledWith(
+      "source-1",
+      expect.objectContaining({ mediaStatus: "available" }),
+    );
+  });
 });
