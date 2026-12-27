@@ -9,6 +9,7 @@ const DATA_API = "https://www.googleapis.com/youtube/v3";
 const ANALYTICS_API = "https://youtubeanalytics.googleapis.com/v2";
 const MAX_RESULTS = 50;
 const YOUTUBE_SCOPE = "https://www.googleapis.com/auth/youtube.readonly";
+const YOUTUBE_ANALYTICS_SCOPE = "https://www.googleapis.com/auth/yt-analytics.readonly";
 
 type DataResponse = {
   items?: Array<{
@@ -28,21 +29,29 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
 
   constructor(private readonly prisma: PrismaService, private readonly quota: YouTubeQuotaGuard) {}
 
-  private async getAccount(userId: string) {
+  private async getAccount(userId: string, requiredScope = YOUTUBE_SCOPE) {
     const account = await this.prisma.account.findFirst({
       where: { userId, providerId: "google" },
       orderBy: { updatedAt: "desc" },
     });
     if (!account) throw new UnauthorizedException("Connect your Google account with YouTube access to continue.");
     const scopes = (account.scope ?? "").split(/[ ,]+/).filter(Boolean);
-    if (!scopes.includes(YOUTUBE_SCOPE)) {
-      throw new ForbiddenException("YouTube permission is missing. Reconnect your Google account and approve YouTube read access.");
+    if (!scopes.includes(YOUTUBE_SCOPE) || !scopes.includes(requiredScope)) {
+      throw new ForbiddenException(
+        requiredScope === YOUTUBE_ANALYTICS_SCOPE
+          ? "YouTube Analytics permission is missing. Reconnect your Google account and approve YouTube Analytics read access."
+          : "YouTube permission is missing. Reconnect your Google account and approve YouTube read access.",
+      );
     }
     return account;
   }
 
-  private async getValidToken(userId: string, forceRefresh = false): Promise<string> {
-    const account = await this.getAccount(userId);
+  private async getValidToken(
+    userId: string,
+    forceRefresh = false,
+    requiredScope = YOUTUBE_SCOPE,
+  ): Promise<string> {
+    const account = await this.getAccount(userId, requiredScope);
     try {
       const result = forceRefresh
         ? await auth.api.refreshToken({ body: { accountId: account.id, userId } })
@@ -58,10 +67,11 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
 
   private async apiGet<T>(userId: string, url: string, method: string): Promise<T> {
     this.quota.rejectIfExhausted(method);
-    let token = await this.getValidToken(userId);
+    const requiredScope = method.startsWith("youtubeAnalytics.") ? YOUTUBE_ANALYTICS_SCOPE : YOUTUBE_SCOPE;
+    let token = await this.getValidToken(userId, false, requiredScope);
     let response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
     if (response.status === 401) {
-      token = await this.getValidToken(userId, true);
+      token = await this.getValidToken(userId, true, requiredScope);
       response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
     }
     if (!response.ok) {
