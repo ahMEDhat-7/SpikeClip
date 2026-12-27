@@ -53,6 +53,10 @@ pnpm dev:web          # Start Web only
 | MinIO | 9000/9001 | localhost | Object storage |
 | nginx | 80 | Public | Reverse proxy → web only |
 
+### YouTube API configuration
+
+Set `YOUTUBE_API_KEY` to a server-side key with YouTube Data API v3 enabled for public video metadata lookup. Creator channel uploads and Analytics retention reports additionally require the Google OAuth client ID/secret and the user's approved YouTube scopes. Keep API keys and OAuth secrets server-side; never expose them to the browser.
+
 ### Stripe Webhooks (local dev)
 
 Install the [Stripe CLI](https://docs.stripe.com/stripe-cli) and run:
