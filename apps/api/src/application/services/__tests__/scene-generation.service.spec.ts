@@ -246,7 +246,7 @@ describe("SceneGenerationService", () => {
     const ytdlp = createMockYtdlp([], 180);
     const moments = createMomentsService([
       rankedMoment("sem-a", 200, 240, 62),
-      rankedMoment("sem-b", 10, 40, 40), // overlaps the heatmap scene → dropped
+      rankedMoment("sem-b", 10, 40, 40), // overlaps the duration fallback → dropped
     ]);
 
     const service = new SceneGenerationService(
@@ -263,7 +263,7 @@ describe("SceneGenerationService", () => {
       (c: unknown[]) => c[0] as { analysisJson: Record<string, unknown>; score: number },
     );
     expect(result.sceneCount).toBe(created.length);
-    expect(created.some((c) => c.analysisJson.discovery === "heatmap")).toBe(true);
+    expect(created.some((c) => c.analysisJson.discovery === "fallback")).toBe(true);
     expect(created.some((c) => c.analysisJson.discovery === "semantic")).toBe(true);
 
     const semantic = created.find((c) => c.analysisJson.discovery === "semantic");
@@ -275,7 +275,7 @@ describe("SceneGenerationService", () => {
       duration: 40,
       rank: 2,
     });
-    // Ranking score is stored on the same 0…1 scale as heatmap scores.
+    // Ranking score is stored on the same 0…1 scale as fallback scores.
     expect(semantic?.score).toBeCloseTo(0.62, 5);
     expect(semantic?.analysisJson).toMatchObject({
       objective: "general",
