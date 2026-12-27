@@ -138,7 +138,7 @@ export async function startRun(
 
   const source = await prisma.projectSource.findFirst({
     where: { id: input.sourceId, projectId: input.projectId },
-    select: { id: true, rightsConfirmed: true },
+    select: { id: true, rightsConfirmed: true, mediaStatus: true, storageKey: true },
   });
   if (source === null) throw new NotFoundException("Source not found");
 
@@ -147,6 +147,19 @@ export async function startRun(
   if (!source.rightsConfirmed) {
     throw new ForbiddenException(
       "Confirm your rights to this source before starting a pipeline run.",
+    );
+  }
+
+  // A YouTube URL is metadata only. Reject before creating a run or queue job
+  // unless the rights-confirmed original media has been uploaded to storage.
+  if (
+    source.mediaStatus !== "available" ||
+    typeof source.storageKey !== "string" ||
+    source.storageKey.length === 0 ||
+    source.storageKey.startsWith("sources/scoped/")
+  ) {
+    throw new BadRequestException(
+      "Upload the authorized original video before starting the clip pipeline.",
     );
   }
 

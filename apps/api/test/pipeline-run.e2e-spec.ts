@@ -56,7 +56,15 @@ describe("Pipeline run API (e2e)", () => {
     // Owner source carries a recorded rights assertion (FR-004 precondition).
     await prisma.projectSource.update({
       where: { id: owner.sourceId },
-      data: { rightsConfirmed: true, rightsConfirmedBy: owner.userId, rightsConfirmedAt: new Date() },
+      data: {
+        rightsConfirmed: true,
+        rightsConfirmedBy: owner.userId,
+        rightsConfirmedAt: new Date(),
+        // Pipeline runs now require an uploaded original, not URL metadata.
+        // This integration fixture represents an object already committed to storage.
+        mediaStatus: "available",
+        storageKey: `uploads/e2e/${owner.sourceId}/original.mp4`,
+      },
     });
   });
 

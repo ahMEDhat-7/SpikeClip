@@ -88,7 +88,7 @@ beforeEach(() => {
 describe("startRun", () => {
   it("creates the run, seeds every auto stage and enqueues stage 02", async () => {
     prisma.project.findUnique.mockResolvedValue({ id: PROJECT_ID, settingsJson: null });
-    prisma.projectSource.findFirst.mockResolvedValue({ id: SOURCE_ID, rightsConfirmed: true });
+    prisma.projectSource.findFirst.mockResolvedValue({ id: SOURCE_ID, rightsConfirmed: true, mediaStatus: "available", storageKey: "sources/project-1/source-1/original.mp4" });
 
     const result = await startRun(depsWith(prisma, queue), {
       projectId: PROJECT_ID,
@@ -133,7 +133,7 @@ describe("startRun", () => {
 
   it("marks the newly-created run failed when the first stage cannot be enqueued", async () => {
     prisma.project.findUnique.mockResolvedValue({ id: PROJECT_ID, settingsJson: null });
-    prisma.projectSource.findFirst.mockResolvedValue({ id: SOURCE_ID, rightsConfirmed: true });
+    prisma.projectSource.findFirst.mockResolvedValue({ id: SOURCE_ID, rightsConfirmed: true, mediaStatus: "available", storageKey: "sources/project-1/source-1/original.mp4" });
     queue.add.mockRejectedValue(new Error("Redis connection refused"));
 
     await expect(startRun(depsWith(prisma, queue), {
@@ -154,7 +154,7 @@ describe("startRun", () => {
 
   it("returns the existing run for a repeated idempotencyKey (no duplicate)", async () => {
     prisma.project.findUnique.mockResolvedValue({ id: PROJECT_ID, settingsJson: null });
-    prisma.projectSource.findFirst.mockResolvedValue({ id: SOURCE_ID, rightsConfirmed: true });
+    prisma.projectSource.findFirst.mockResolvedValue({ id: SOURCE_ID, rightsConfirmed: true, mediaStatus: "available", storageKey: "sources/project-1/source-1/original.mp4" });
     prisma.pipelineRun.findUnique.mockResolvedValue({ id: "existing-run" });
 
     const result = await startRun(depsWith(prisma, queue), {
@@ -171,7 +171,7 @@ describe("startRun", () => {
 
   it("recovers from a concurrent duplicate-key race (P2002)", async () => {
     prisma.project.findUnique.mockResolvedValue({ id: PROJECT_ID, settingsJson: null });
-    prisma.projectSource.findFirst.mockResolvedValue({ id: SOURCE_ID, rightsConfirmed: true });
+    prisma.projectSource.findFirst.mockResolvedValue({ id: SOURCE_ID, rightsConfirmed: true, mediaStatus: "available", storageKey: "sources/project-1/source-1/original.mp4" });
     // First read (pre-check) finds nothing; the transaction loses the race.
     prisma.pipelineRun.findUnique
       .mockResolvedValueOnce(null)
@@ -203,6 +203,26 @@ describe("startRun", () => {
     expect(prisma.tx.pipelineRun.create).not.toHaveBeenCalled();
   });
 
+  it("rejects a rights-confirmed source until its original media is uploaded", async () => {
+    prisma.project.findUnique.mockResolvedValue({ id: PROJECT_ID, settingsJson: null });
+    prisma.projectSource.findFirst.mockResolvedValue({
+      id: SOURCE_ID,
+      rightsConfirmed: true,
+      mediaStatus: "pending",
+      storageKey: null,
+    });
+
+    await expect(
+      startRun(depsWith(prisma, queue), {
+        projectId: PROJECT_ID,
+        sourceId: SOURCE_ID,
+        userId: "user-1",
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.tx.pipelineRun.create).not.toHaveBeenCalled();
+    expect(queue.add).not.toHaveBeenCalled();
+  });
+
   it("404s for a source that belongs to another project", async () => {
     prisma.project.findUnique.mockResolvedValue({ id: PROJECT_ID, settingsJson: null });
     prisma.projectSource.findFirst.mockResolvedValue(null);
@@ -218,7 +238,7 @@ describe("startRun", () => {
 
   it("rejects an invalid settings override with an actionable 400", async () => {
     prisma.project.findUnique.mockResolvedValue({ id: PROJECT_ID, settingsJson: null });
-    prisma.projectSource.findFirst.mockResolvedValue({ id: SOURCE_ID, rightsConfirmed: true });
+    prisma.projectSource.findFirst.mockResolvedValue({ id: SOURCE_ID, rightsConfirmed: true, mediaStatus: "available", storageKey: "sources/project-1/source-1/original.mp4" });
 
     await expect(
       startRun(depsWith(prisma, queue), {
@@ -236,7 +256,7 @@ describe("startRun", () => {
       id: PROJECT_ID,
       settingsJson: { durationProfile: "60-90", clipCount: 3, mode: "automatic" },
     });
-    prisma.projectSource.findFirst.mockResolvedValue({ id: SOURCE_ID, rightsConfirmed: true });
+    prisma.projectSource.findFirst.mockResolvedValue({ id: SOURCE_ID, rightsConfirmed: true, mediaStatus: "available", storageKey: "sources/project-1/source-1/original.mp4" });
 
     const result = await startRun(depsWith(prisma, queue), {
       projectId: PROJECT_ID,
