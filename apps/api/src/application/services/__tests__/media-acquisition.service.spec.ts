@@ -23,7 +23,9 @@ const OVER_LONG_SOURCE: {
   duration: 14_400, // 4h — over the 3h cap
 };
 
-function makeService(source: Partial<typeof OVER_LONG_SOURCE> | null) {
+type SourceFixture = Omit<typeof OVER_LONG_SOURCE, "duration"> & { duration: number | null };
+
+function makeService(source: Partial<SourceFixture> | null) {
   const sourceRepo = {
     findById: jest.fn().mockResolvedValue(source),
     update: jest.fn().mockResolvedValue(undefined),
