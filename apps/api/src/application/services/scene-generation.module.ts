@@ -1,9 +1,11 @@
 import { Module } from "@nestjs/common";
 import { SceneGenerationService } from "./scene-generation.service";
 import { SemanticMomentsService } from "./semantic-moments.service";
-import { ExternalModule } from "../../infrastructure/external/external.module";
+import { YoutubeModule } from "../../infrastructure/youtube/youtube.module";
+import { YoutubeDirectApiService } from "../../infrastructure/youtube/youtube-direct-api.service";
+import { YouTubeQuotaGuard } from "../../infrastructure/youtube/youtube-quota-guard.service";
+import { YOUTUBE_STUDIO_PROVIDER } from "../../domain/ports/youtube-studio.provider";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
-import { YtdlpService } from "../../infrastructure/external/ytdlp.service";
 import { PrismaProjectSourceRepository } from "../../infrastructure/database/repositories/prisma-project-source.repository";
 import { PrismaProjectSceneRepository } from "../../infrastructure/database/repositories/prisma-project-scene.repository";
 import { PrismaContentMapRepository } from "../../infrastructure/database/repositories/prisma-content-map.repository";
@@ -12,7 +14,7 @@ import { PROJECT_SCENE_REPOSITORY } from "../../domain/repositories/project-scen
 import { CONTENT_MAP_REPOSITORY } from "../../domain/repositories/content-map.repository";
 
 @Module({
-  imports: [ExternalModule],
+  imports: [YoutubeModule],
   providers: [
     SceneGenerationService,
     SemanticMomentsService,
@@ -38,18 +40,17 @@ export class SceneGenerationModule {}
  *
  * The BullMQ scene-generation worker (and the pipeline's scene-generation
  * stage) run OUTSIDE the Nest DI container, so they build the exact same
- * service graph the HTTP path uses: one discovery implementation (heatmap +
- * duration fallback + transcript-driven semantic candidates), never a
- * duplicated copy that can drift.
+ * service graph using the official YouTube Data API for metadata and the
+ * duration/transcript discovery fallback. Public metadata is not retention data.
  */
 export function createSceneGenerationServiceForWorker(
   prisma: PrismaService,
-  ytdlp?: YtdlpService,
+  _legacyYtdlp?: unknown,
 ): SceneGenerationService {
   return new SceneGenerationService(
     new PrismaProjectSourceRepository(prisma),
     new PrismaProjectSceneRepository(prisma),
-    ytdlp ?? new YtdlpService(),
+    new YoutubeDirectApiService(prisma, new YouTubeQuotaGuard()),
     new SemanticMomentsService(new PrismaContentMapRepository(prisma)),
   );
 }
