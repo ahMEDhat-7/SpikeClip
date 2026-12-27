@@ -64,7 +64,7 @@ Controllers (19): `health`, `me` (auth), `clips`, `exports`, `jobs`, `music`,
 `v1-files`), `youtube`.
 
 Application services (`src/application/services/`): `access`, `audit`,
-`export-package`, `media-acquisition` (YouTube via `YtdlpService`),
+`export-package`, authorized source-media upload and storage hand-off,
 `organization`, `pattern-preset`, `project-access` (single authorization
 decision point, FR-002), `project-export`, `scene-generation`,
 `semantic-moments` (B3), `usage` (B6). Plus `presentation/v1/v1.service.ts`
@@ -75,7 +75,7 @@ Infrastructure:
 - `infrastructure/auth/` — Better Auth boundary (`better-auth.config.ts`,
   guard, `me.controller`)
 - `infrastructure/external/` — `queue.service`, `ffmpeg.service` +
-  `FilterGraphBuilder`, `ytdlp.service`, `transcription/`
+  `FilterGraphBuilder`, official YouTube API integration, `transcription/`
   (OpenAI-compatible adapter), `mimo-llm.provider`
 - `infrastructure/storage/` — MinIO service + interface (port)
 - `infrastructure/database/` — Prisma service + repositories + edit-document
@@ -143,8 +143,7 @@ requireCapability` — personal project = creator only; org project = membership
 
 **Real, tested, and preserved** (per baseline §3):
 
-- `domain/services/video-extractor.ts` — `metadata.heatmap: HeatmapSpike[]`
-  consumed only "when legitimately available"; falls back to duration-based
+- `YoutubeStudioProvider` — official Data API metadata and creator-authorized Analytics retention; falls back to semantic/duration discovery when retention is unavailable
   discovery otherwise (FR-008: discovery works without heatmaps — covered by
   B3 `semantic-moments.service.ts`).
 - `application/services/scene-generation.service.ts` — merges heatmap top
@@ -199,8 +198,7 @@ editing gradually (deprecation already marked).
   never string-concatenated user/LLM input. Arabic captions route through
   libass/SRT with `drawtext` fallback (evidence in `docs/VIDEO-ENGINE.md` §4);
   bundled O10 fonts, no fontconfig (D-009).
-- **Acquisition:** `ytdlp.service.downloadSection()` behind
-  `YoutubeMediaService` (execFile, no shell interpolation).
+- **Acquisition:** rights-gated original-media upload to private storage; no YouTube watch-URL downloading or undocumented scraping.
 - **WebCodecs/WebGPU browser rendering: NOT IMPLEMENTED.** Verified: zero
   matches for `WebCodecs|VideoEncoder|WebGPU|OffscreenCanvas` in `apps/web/src`
   or `packages/`. The README claim of "browser-side WebCodecs/WebGPU rendering"
@@ -309,7 +307,7 @@ secrets from env (`.env` gitignored, never committed); append-only audit trail
 | Edit-document model + `EditRevision` (B7) | **Preserve**       | immutable, versioned, zod-validated                    |
 | Native editor UI                          | **Extend**         | timeline, undo/redo, autosave are documented gaps (P1) |
 | FFmpeg render path + `FilterGraphBuilder` | **Preserve**       | primary renderer; browser path deferred                |
-| Acquisition via `YtdlpService`            | **Extend**         | add duration/size caps + policy errors (C3)            |
+| Acquisition via authorized original upload | **Preserve**      | rights gate, size/type validation, private storage hand-off |
 | Better Auth                               | **Extend**         | add email transport (C2); keep Google conditional      |
 | `ProjectAccessService`                    | **Preserve**       | single authorization decision point                    |
 | MinIO storage + HMAC signers              | **Preserve**       | verify prod TTL/secrets (C5/C6)                        |
