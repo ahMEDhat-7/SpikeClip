@@ -134,10 +134,19 @@ export class SourceService {
     if (!file?.path || !Number.isFinite(file.size) || file.size <= 0) {
       throw new BadRequestException("A non-empty video file is required.");
     }
-    const extension = file.originalname.split(".").pop()?.toLowerCase();
-    const allowed = new Set(["mp4", "mov", "m4v", "webm", "mkv"]);
-    const mimeTypes = new Set(["video/mp4", "video/quicktime", "video/webm", "video/x-matroska", "application/octet-stream"]);
-    if (!extension || !allowed.has(extension) || !mimeTypes.has(file.mimetype)) {
+    // Never derive a filesystem or object-storage path segment from the
+    // client filename. Select a fixed extension from the accepted media type.
+    const extension = (() => {
+      switch (file.mimetype) {
+        case "video/mp4": return "mp4";
+        case "video/quicktime": return "mov";
+        case "video/x-m4v": return "m4v";
+        case "video/webm": return "webm";
+        case "video/x-matroska": return "mkv";
+        default: return null;
+      }
+    })();
+    if (extension === null) {
       throw new BadRequestException("Unsupported video format. Upload MP4, MOV, M4V, WebM, or MKV media.");
     }
     if (file.size > 2 * 1024 * 1024 * 1024) {
