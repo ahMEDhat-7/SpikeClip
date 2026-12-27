@@ -65,7 +65,7 @@ function tryStartWorkers(
     // process-level placement (a render container never constructs ASR or
     // packaging workers), so a disabled class costs nothing at runtime.
     if (isEnabled("heatmap")) heatmapWorker = createHeatmapWorker(prisma, authService);
-    if (isEnabled("clip")) clipWorker = createClipWorker(prisma, storage, ffmpeg, ytdlp);
+    if (isEnabled("clip")) clipWorker = createClipWorker(prisma, storage, ffmpeg);
     if (isEnabled("source")) sourceWorker = createSourceWorker(prisma, ytdlp, storage);
     if (isEnabled("sceneGeneration")) {
       sceneGenerationWorker = createSceneGenerationWorker(prisma);
