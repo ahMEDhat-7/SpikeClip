@@ -14,13 +14,13 @@ export class YoutubeUrl {
     "www.youtu.be",
   ]);
 
-  private constructor(private readonly value: string) {}
+  private constructor(private readonly value: string, readonly videoId: string) {}
 
   static create(input: string): YoutubeUrl {
     const value = typeof input === "string" ? input.trim() : "";
     const videoId = YoutubeUrl.extractVideoId(value);
     if (!videoId) throw new InvalidUrlException(value);
-    return new YoutubeUrl(value);
+    return new YoutubeUrl(value, videoId);
   }
 
   static isValid(input: string): boolean {
