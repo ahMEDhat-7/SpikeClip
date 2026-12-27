@@ -93,7 +93,6 @@ function tryStartWorkers(
         prisma,
         storage,
         ffmpeg: ffmpeg ?? new FfmpegService(),
-        ytdlp,
         transcription: new OpenAiCompatibleTranscriptionProvider(),
         sceneGeneration: createSceneGenerationServiceForWorker(prisma, ytdlp),
       });
