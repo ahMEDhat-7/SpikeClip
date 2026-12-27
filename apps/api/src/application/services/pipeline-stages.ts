@@ -14,7 +14,6 @@ import {
   type ProjectSettings,
 } from "@spikeclip/shared";
 import type { PrismaService } from "../../infrastructure/database/prisma.service";
-import type { YtdlpService } from "../../infrastructure/external/ytdlp.service";
 import type { FfmpegService } from "../../infrastructure/external/ffmpeg.service";
 import type { StorageService } from "../../infrastructure/storage/storage.interface";
 import type { TranscriptionProvider } from "../../infrastructure/external/transcription/transcription-provider.interface";
@@ -51,7 +50,6 @@ export class PermanentStageError extends Error {
 
 export interface PipelineStageDeps {
   readonly prisma: PrismaService;
-  readonly ytdlp?: YtdlpService;
   readonly storage?: StorageService;
   readonly ffmpeg: FfmpegService;
   readonly transcription: TranscriptionProvider;
@@ -93,10 +91,10 @@ async function loadSource(prisma: PrismaService, ctx: StageContext) {
 // ─── Stage 02 — authorized media acquisition ─────────────────────────────────
 
 /**
- * Download the full source into private storage exactly once and record it on
- * the `ProjectSource`. The full object (not a scoped section) is required
- * downstream: Stage 11 render reads `MediaAsset.storageKey` from storage
- * (render-processor.ts), so a section marker would fail every render.
+ * Validate and adopt media already uploaded through the rights-gated source
+ * endpoint. YouTube Data API supplies metadata and creator analytics only;
+ * it does not provide downloadable video streams. This stage must never
+ * scrape or download a YouTube watch URL.
  */
 export async function executeAcquisition(
   deps: PipelineStageDeps,
@@ -104,7 +102,6 @@ export async function executeAcquisition(
 ): Promise<StageArtifact> {
   const source = await loadSource(deps.prisma, ctx);
 
-  // FR-004: never acquire without a recorded rights assertion.
   if (!source.rightsConfirmed) {
     throw new PermanentStageError("Rights are not confirmed for this source");
   }
@@ -115,56 +112,23 @@ export async function executeAcquisition(
     );
   }
 
-  const storageKey = FULL_SOURCE_KEY(ctx.projectId, ctx.sourceId);
-  if (source.mediaStatus === "available" && source.storageKey === storageKey) {
-    return { reused: true, storageKey, durationSec: source.duration };
-  }
-
-  if (deps.ytdlp === undefined) {
-    throw new PermanentStageError("yt-dlp is not configured for media acquisition");
-  }
-
-  // Unknown duration is not permission to download a 24-hour section. Resolve
-  // it from provider metadata first, enforce the same 3-hour cap, and persist
-  // the real duration so downstream validation and the UI agree.
-  let durationSeconds = source.duration;
-  if (durationSeconds === null || !Number.isFinite(durationSeconds) || durationSeconds <= 0) {
-    const metadata = await deps.ytdlp.extractMetadata(source.youtubeUrl);
-    durationSeconds = metadata.duration ?? null;
-  }
-  if (durationSeconds === null || !Number.isFinite(durationSeconds) || durationSeconds <= 0) {
+  if (
+    source.mediaStatus !== "available" ||
+    typeof source.storageKey !== "string" ||
+    source.storageKey.length === 0 ||
+    source.storageKey.startsWith(SCOPED_KEY_PREFIX)
+  ) {
     throw new PermanentStageError(
-      "The source duration could not be determined. Check that the video is available and try another source.",
-    );
-  }
-  if (durationSeconds > MAX_SOURCE_DURATION_SECONDS) {
-    throw new PermanentStageError(
-      `Source is ${formatDurationHuman(durationSeconds)} long; the maximum supported source duration is ` +
-        `${formatDurationHuman(MAX_SOURCE_DURATION_SECONDS)}.`,
+      "Authorized source media is missing. Confirm processing rights and upload the original video file before starting the clip pipeline.",
     );
   }
 
-  const storage = requireStorage(deps);
-
-  await mkdir(TMP_DIR, { recursive: true });
-  const tmpPath = join(TMP_DIR, `acq-${ctx.sourceId}.mp4`);
-  try {
-    const endSeconds = Math.ceil(durationSeconds);
-    await deps.ytdlp.downloadSection(source.youtubeUrl, 0, endSeconds, tmpPath);
-    await storage.uploadFromFile(tmpPath, storageKey, "video/mp4");
-    await deps.prisma.projectSource.update({
-      where: { id: ctx.sourceId },
-      data: {
-        mediaStatus: "available",
-        storageKey,
-        errorMessage: null,
-        ...(source.duration === null || source.duration <= 0 ? { duration: durationSeconds } : {}),
-      },
-    });
-    return { reused: false, storageKey, durationSec: durationSeconds };
-  } finally {
-    await unlink(tmpPath).catch(() => undefined);
-  }
+  return {
+    reused: true,
+    storageKey: source.storageKey,
+    durationSec: source.duration,
+    acquisition: "authorized-upload",
+  };
 }
 
 // ─── Stage 03 — media preparation (probe + derivatives, FR-006) ──────────────
