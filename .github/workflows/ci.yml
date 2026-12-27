@@ -281,11 +281,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @spikeclip/shared build
-      - name: Generate ephemeral test secrets
-        run: |
-          echo "CLIP_SIGNING_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
-          echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
-          echo "TOKEN_ENCRYPTION_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+
       # Match the API e2e boot contract: the API requires ephemeral
       # signing/JWT/token-encryption secrets even when browser tests do not
       # exercise external OAuth providers.
