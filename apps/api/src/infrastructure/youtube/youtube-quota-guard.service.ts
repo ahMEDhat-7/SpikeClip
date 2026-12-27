@@ -1,7 +1,7 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger, ServiceUnavailableException } from "@nestjs/common";
+import { RedisService } from "../redis/redis.service";
 
-const DAILY_QUOTA_LIMIT = 10_000;
-
+const DEFAULT_DAILY_QUOTA_LIMIT = 10_000;
 const QUOTA_COSTS: Record<string, number> = {
   "youtube.channels.list": 1,
   "youtube.search.list": 100,
@@ -10,78 +10,56 @@ const QUOTA_COSTS: Record<string, number> = {
   "youtubeAnalytics.reports.query": 1,
 };
 
-interface QuotaUsage {
-  date: string;
-  used: number;
-  requests: number;
+function pacificQuotaDate(now = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(now);
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
 }
 
 @Injectable()
 export class YouTubeQuotaGuard {
   private readonly logger = new Logger(YouTubeQuotaGuard.name);
-  private usage: QuotaUsage;
   private readonly dailyLimit: number;
 
-  constructor() {
-    this.dailyLimit = parseInt(process.env.YOUTUBE_DAILY_QUOTA_LIMIT || String(DAILY_QUOTA_LIMIT), 10);
-    this.usage = this.resetUsage();
+  constructor(private readonly redis: RedisService) {
+    const configured = Number.parseInt(process.env.YOUTUBE_DAILY_QUOTA_LIMIT || String(DEFAULT_DAILY_QUOTA_LIMIT), 10);
+    this.dailyLimit = Number.isSafeInteger(configured) && configured > 0 ? configured : DEFAULT_DAILY_QUOTA_LIMIT;
   }
 
-  private resetUsage(): QuotaUsage {
-    return {
-      date: new Date().toISOString().slice(0, 10),
-      used: 0,
-      requests: 0,
-    };
+  private key(): string {
+    // YouTube's daily quota resets at midnight US Pacific time, not UTC.
+    return `spikeclip:youtube:quota:${pacificQuotaDate()}`;
   }
 
-  private ensureFreshDay(): void {
-    const today = new Date().toISOString().slice(0, 10);
-    if (this.usage.date !== today) {
-      this.logger.log(`Quota day rollover: ${this.usage.date} -> ${today} (used ${this.usage.used}/${this.dailyLimit})`);
-      this.usage = this.resetUsage();
-    }
-  }
-
-  canMakeCall(apiMethod: string): boolean {
-    this.ensureFreshDay();
+  async reserveCall(apiMethod: string): Promise<void> {
     const cost = QUOTA_COSTS[apiMethod] ?? 1;
-    return this.usage.used + cost <= this.dailyLimit;
-  }
-
-  getRemainingQuota(): number {
-    this.ensureFreshDay();
-    return Math.max(0, this.dailyLimit - this.usage.used);
-  }
-
-  getUsage(): { used: number; limit: number; remaining: number; date: string } {
-    this.ensureFreshDay();
-    return {
-      used: this.usage.used,
-      limit: this.dailyLimit,
-      remaining: this.getRemainingQuota(),
-      date: this.usage.date,
-    };
-  }
-
-  recordCall(apiMethod: string): void {
-    this.ensureFreshDay();
-    const cost = QUOTA_COSTS[apiMethod] ?? 1;
-    this.usage.used += cost;
-    this.usage.requests += 1;
-
-    if (this.usage.used >= this.dailyLimit * 0.9) {
-      this.logger.warn(`YouTube quota at ${Math.round((this.usage.used / this.dailyLimit) * 100)}% (${this.usage.used}/${this.dailyLimit})`);
+    let reservation: { allowed: boolean; used: number };
+    try {
+      // 48h TTL safely spans DST changes and makes stale date buckets self-cleaning.
+      reservation = await this.redis.reserveCounter(this.key(), cost, this.dailyLimit, 48 * 60 * 60);
+    } catch (error) {
+      this.logger.error(`Shared YouTube quota store unavailable: ${error instanceof Error ? error.message : String(error)}`);
+      throw new ServiceUnavailableException("YouTube requests are temporarily unavailable because shared quota protection is offline. Please retry shortly.");
     }
-  }
-
-  rejectIfExhausted(apiMethod: string): void {
-    if (!this.canMakeCall(apiMethod)) {
-      const remaining = this.getRemainingQuota();
-      throw new Error(
-        `YouTube API quota exhausted. ${remaining} units remaining out of ${this.dailyLimit}. ` +
-        `Call "${apiMethod}" costs ${QUOTA_COSTS[apiMethod] ?? 1} units. Try again tomorrow or request a quota increase.`
+    if (!reservation.allowed) {
+      throw new ServiceUnavailableException(
+        `YouTube API daily quota is exhausted (${reservation.used}/${this.dailyLimit} units). Please retry after midnight US Pacific time.`,
       );
+    }
+    if (reservation.used >= this.dailyLimit * 0.9) {
+      this.logger.warn(`YouTube quota at ${Math.round((reservation.used / this.dailyLimit) * 100)}% (${reservation.used}/${this.dailyLimit})`);
+    }
+  }
+
+  async getUsage(): Promise<{ used: number; limit: number; remaining: number; date: string }> {
+    try {
+      const used = await this.redis.getCounter(this.key());
+      return { used, limit: this.dailyLimit, remaining: Math.max(0, this.dailyLimit - used), date: pacificQuotaDate() };
+    } catch (error) {
+      this.logger.error(`Could not read shared YouTube quota: ${error instanceof Error ? error.message : String(error)}`);
+      throw new ServiceUnavailableException("YouTube quota status is temporarily unavailable.");
     }
   }
 }
