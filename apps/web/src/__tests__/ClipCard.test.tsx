@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { renderWithIntl } from "./test-utils";
+import { screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { ClipCard } from "../presentation/components/clips/ClipCard";
 
@@ -18,32 +19,32 @@ const mockClip = {
 
 describe("ClipCard", () => {
   it("renders scene number", () => {
-    render(<ClipCard clip={mockClip} />);
+    renderWithIntl(<ClipCard clip={mockClip} />);
     expect(screen.getByText("Scene 1")).toBeInTheDocument();
   });
 
   it("renders time range", () => {
-    render(<ClipCard clip={mockClip} />);
+    renderWithIntl(<ClipCard clip={mockClip} />);
     expect(screen.getByText("1:40 – 2:00")).toBeInTheDocument();
   });
 
   it("renders status badge", () => {
-    render(<ClipCard clip={mockClip} />);
-    expect(screen.getByText("completed")).toBeInTheDocument();
+    renderWithIntl(<ClipCard clip={mockClip} />);
+    expect(screen.getByText("Done")).toBeInTheDocument();
   });
 
   it("renders file size", () => {
-    render(<ClipCard clip={mockClip} />);
+    renderWithIntl(<ClipCard clip={mockClip} />);
     expect(screen.getByText("1.0 MB")).toBeInTheDocument();
   });
 
   it("renders download button when completed", () => {
-    render(<ClipCard clip={mockClip} />);
+    renderWithIntl(<ClipCard clip={mockClip} />);
     expect(screen.getByText("Download")).toBeInTheDocument();
   });
 
   it("shows processing indicator", () => {
-    render(<ClipCard clip={{ ...mockClip, status: "processing" }} />);
-    expect(screen.getByText("processing")).toBeInTheDocument();
+    renderWithIntl(<ClipCard clip={{ ...mockClip, status: "processing" }} />);
+    expect(screen.getByText("Processing")).toBeInTheDocument();
   });
 });

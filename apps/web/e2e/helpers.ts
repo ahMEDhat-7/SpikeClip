@@ -26,8 +26,9 @@ export async function showSignUpForm(page: Page): Promise<void> {
   await page.getByLabel("Email").waitFor({ state: "visible" });
   const nameField = page.getByLabel("Name");
   if (!(await nameField.isVisible().catch(() => false))) {
-    // Mode switch button (redesigned login): "Create account".
-    await page.getByRole("button", { name: "Create account", exact: true }).first().click();
+    // Mode switch is a SegmentedControl (radio semantics); select the
+    // "Create account" segment rather than the in-form submit button.
+    await page.getByRole("radio", { name: "Create account", exact: true }).first().click();
   }
   await nameField.waitFor({ state: "visible" });
 }

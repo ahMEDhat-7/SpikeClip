@@ -57,14 +57,6 @@ const nextConfig: NextConfig = {
         headers: securityHeaders,
       },
       {
-        source: "/studio",
-        headers: securityHeaders,
-      },
-      {
-        source: "/studio/:path*",
-        headers: securityHeaders,
-      },
-      {
         source: "/dashboard",
         headers: securityHeaders,
       },

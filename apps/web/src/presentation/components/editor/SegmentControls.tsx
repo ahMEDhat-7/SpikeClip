@@ -9,6 +9,7 @@
  * 4-dp millisecond grid the shared schema validates.
  */
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import type { VideoSegment } from "@spikeclip/shared";
 import { Input } from "@/components/ui/input";
 
@@ -27,6 +28,7 @@ export function SegmentControls({
   onChange,
   disabled = false,
 }: SegmentControlsProps) {
+  const t = useTranslations("workspace.editor");
   const [start, setStart] = useState(() => toSeconds(segment.sourceStartMs));
   const [end, setEnd] = useState(() => toSeconds(segment.sourceEndMs));
   const [error, setError] = useState<string | null>(null);
@@ -42,19 +44,19 @@ export function SegmentControls({
     const startMs = Math.round(Number(nextStart) * 1000);
     const endMs = Math.round(Number(nextEnd) * 1000);
     if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) {
-      setError("Start and end must be numbers.");
+      setError(t("segmentErrorNumber"));
       return;
     }
     if (startMs < 0) {
-      setError("Start cannot be negative.");
+      setError(t("segmentErrorNegative"));
       return;
     }
     if (endMs <= startMs) {
-      setError("End must be after start.");
+      setError(t("segmentErrorOrder"));
       return;
     }
     if (endMs > sourceDurationMs) {
-      setError(`End cannot exceed the source duration (${toSeconds(sourceDurationMs)} s).`);
+      setError(t("segmentErrorMax", { duration: toSeconds(sourceDurationMs) }));
       return;
     }
     setError(null);
@@ -68,7 +70,7 @@ export function SegmentControls({
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <div className="space-y-1">
           <label className="text-xs font-medium text-muted-foreground" htmlFor="segment-start">
-            Start (s)
+            {t("segmentStart")}
           </label>
           <Input
             id="segment-start"
@@ -86,7 +88,7 @@ export function SegmentControls({
         </div>
         <div className="space-y-1">
           <label className="text-xs font-medium text-muted-foreground" htmlFor="segment-end">
-            End (s)
+            {t("segmentEnd")}
           </label>
           <Input
             id="segment-end"
@@ -103,7 +105,7 @@ export function SegmentControls({
           />
         </div>
         <div className="space-y-1 col-span-2 sm:col-span-1">
-          <span className="text-xs font-medium text-muted-foreground">Duration (s)</span>
+          <span className="text-xs font-medium text-muted-foreground">{t("segmentDuration")}</span>
           <p className="flex h-9 items-center rounded-md border border-hairline bg-surface/50 px-3 font-mono text-sm tabular-nums">
             {durationSeconds.toFixed(3)}
           </p>

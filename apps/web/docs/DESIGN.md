@@ -12,15 +12,18 @@ This document is the source of truth for the web design system implemented in
 `src/presentation/components/layout/`. Tests in `src/__tests__/` enforce the
 token vocabulary and RTL rules in CI.
 
-> **Status.** Phase 1 (system foundation) and Phase 2 (public/marketing
-> refresh) are implemented: tokens, typography utilities, logical-property
-> migration, `next-intl` routing, shared chrome translation, the `Skeleton`,
-> `EmptyState`, `SegmentedControl` and `Tabs` primitives, the full-bleed
-> heat-curve hero with `data-hero="dark"`, bilingual public pages (home,
-> features, pricing, about, login, privacy, terms) and `plans.ts` as the single
-> source for plan limits and prices. Workspace screens and profile language
-> preference land in Phase 3; the retired OpenReel studio is frozen for removal
-> in Phase 4 and does not receive new design work.
+> **Status.** Phases 1–4 are implemented: tokens, typography utilities,
+> logical-property migration, `next-intl` routing, shared chrome translation,
+> the `Skeleton`, `EmptyState`, `SegmentedControl` and `Tabs` primitives, the
+> full-bleed heat-curve hero with `data-hero="dark"`, bilingual public pages
+> (home, features, pricing, about, login, privacy, terms), `plans.ts` as the
+> single source for plan limits and prices, the bilingual workspace (projects,
+> project detail, editor, organizations, invite, profile, error and not-found
+> pages) with profile language preference persisted on `User` and a shared
+> `workspace` message namespace, and the legacy OpenReel studio/dev-preview
+> trees removed. The `global-error` fallback and every nested route error
+> boundary follow the active locale, and UI ARIA labels/placeholders/titles are
+> translated through the catalogue (no hardcoded literals).
 
 ## 1. Principles
 
@@ -287,8 +290,10 @@ CSS class were removed.
   rendering `<html lang={locale} dir={rtl|ltr}>`, localized metadata with
   `hreflang` alternates (`en`, `ar`, `x-default`), JSON-LD and
   `NextIntlClientProvider`.
-- **Locale detection order:** URL prefix → `NEXT_LOCALE` cookie → (profile
-  language, Phase 3) → `Accept-Language` → `en`.
+- **Locale detection order:** URL prefix → `NEXT_LOCALE` cookie → profile
+  language (`User.preferredLocale`, seeded into `NEXT_LOCALE` by `useAuth`
+  only when no cookie exists) → `Accept-Language` → `en`. The profile screen
+  saves the preference via `PATCH /api/v1/me` and switches locale immediately.
 - **Proxy (`src/proxy.ts`, Next 16 replacement for `middleware.ts`):**
   1. `next-intl` middleware negotiates/rewrites locale and its redirects are
      returned untouched.
@@ -302,21 +307,30 @@ CSS class were removed.
   `usePathname` and `useRouter` from `@/i18n/navigation`; never `next/link` or
   `next/navigation` for locale-aware chrome. `usePathname()` returns the path
   without the locale prefix so `SiteChrome` and active-link checks are shared.
-- **Message catalogues:** `common`, `nav`, `footer`, `meta`. `en.json` and
-  `ar.json` must have identical keys and ICU placeholders (enforced by
-  `i18n-key-parity.test.ts`).
-- **Scoped no-literal rule:** migrated chrome components use `useTranslations`
-  and contain no hardcoded `aria-label="…"` strings
-  (`i18n-chrome.test.ts`). A repository-wide no-literal lint is deferred until
-  page bodies are migrated in Phases 2–4; the project has no ESLint setup, so
-  the design/i18n rules are enforced as Jest tests in CI.
+- **Message catalogues:** `common`, `nav`, `footer`, `meta`, public page
+  namespaces (`home`, `faq`, `featuresPage`, `aboutPage`, `pricingPage`,
+  `login`, `legal`) and `workspace` (shell, projects, sources, moments,
+  pipeline, settings, usage, packages, editor, organizations, invite, profile,
+  audit, statuses, phases, errors, 404). `en.json` and `ar.json` must have
+  identical keys and ICU placeholders (enforced by `i18n-key-parity.test.ts`).
+- **No-literal audit:** chrome, workspace, public pages, error boundaries and
+  UI primitives use `useTranslations` (or accept localized labels such as
+  `Sheet.closeLabel`) and contain no hardcoded `aria-label`, `placeholder` or
+  `title` strings (`i18n-chrome.test.ts`, `phase3-workspace.test.tsx`,
+  `phase4-cleanup.test.ts`). The project has no ESLint setup, so the design/i18n
+  rules are enforced as Jest tests in CI.
 - **Formatting:** `formatNumber`, `formatDate`, `formatRelativeTime` in
   `src/i18n/format.ts` always use Latin digits, with Arabic month/relative
   wording for `ar`.
 - **Translation scope:** shared chrome (Header, Footer, LocaleSwitcher, skip
-  link, metadata) and the public surface (home, features, pricing, about,
-  login, privacy, terms) are bilingual in `en` and `ar`. Workspace page bodies
-  are translated in Phase 3; the `/ar` layout sets `lang="ar"` `dir="rtl"`.
+  link, metadata), the public surface (home, features, pricing, about, login,
+  privacy, terms) and the workspace surface (projects, project detail, editor,
+  organizations, invite, profile, error/not-found and all workspace components)
+  are bilingual in `en` and `ar`. Status pills, phase/stage labels, clip names
+  and role/plan labels localize through `workspace.status`,
+  `workspace.phases`, `useWorkspaceLabels()` and `statusTranslationKey()`,
+  keeping English `lib` helpers as fallbacks for non-UI callers and tests. The
+  `/ar` layout sets `lang="ar"` `dir="rtl"`.
 - **Public page plan data:** `src/lib/plans.ts` re-exports `PLAN_LIMITS` from
   `@spikeclip/shared` and holds `PLAN_PRICES`/`PLAN_ORDER`. Pricing, landing
   FAQ and CTA copy interpolate limits from this module rather than hard-coding
@@ -362,7 +376,9 @@ direction utilities and are documented in the design lint.
 | Locale layout | `src/app/[locale]/layout.tsx` (+ all routes under `src/app/[locale]/`) |
 | Shared chrome | `src/presentation/components/layout/{Header,Footer,LocaleSwitcher,SiteChrome}.tsx` |
 | Primitives | `src/components/ui/{button,skeleton,empty-state,segmented-control,tabs,badge,sheet}.tsx` |
-| Design/i18n enforcement | `src/__tests__/{design-system,i18n-key-parity,i18n-format,i18n-chrome,locale-path,proxy,ui-primitives}.test.*` |
+| Workspace screens | `src/app/[locale]/{projects,organizations,profile,invite}/**`, `src/presentation/components/{app,projects,moments,clips,editor,organizations,youtube}/**` |
+| Error/404 states | `src/app/[locale]/{error,not-found}.tsx`, nested `**/error.tsx`, `src/app/global-error.tsx`, `src/presentation/components/ui/error-page.tsx` |
+| Design/i18n enforcement | `src/__tests__/{design-system,i18n-key-parity,i18n-format,i18n-chrome,locale-path,proxy,ui-primitives,phase3-workspace,phase4-cleanup}.test.*` |
 
 Verification commands (run from repository root):
 
@@ -393,9 +409,21 @@ Rules enforced by tests instead of a separate linter:
   `generateMetadata`, `PricingView` driven by `plans.ts`, GitHub links
   corrected to `ahmedhat-7/SpikeClip` (M5), and legacy animated hero
   components removed.
-- **Phase 3:** workspace screens and profile language preference.
-- **Phase 4:** removal of the legacy studio (retired), full Arabic page copy
-  audit, and remaining screen-level responsive work.
+- **Phase 3 (implemented):** workspace screens migrated to Replay Heat v2 and
+  bilingual copy, page-level `Skeleton`/`EmptyState` states, profile language
+  preference (`User.preferredLocale` + `PATCH /api/v1/me` + `NEXT_LOCALE`
+  cookie), workspace links through `@/i18n/navigation`, organizations `[id]`
+  route parameter fix, localized status/phase/clip/role/plan labels, and
+  error/not-found localization.
+- **Phase 4 (implemented):** removed the retired `/projects/[projectId]/studio`
+  route, `studio/*`, `dev-preview` page/`DevPreviewShell`,
+  `lib/dev-preview-fixtures.ts`, legacy `scenes/*`, `video/*`, `heatmap/*`
+  and job `UrlInput` components plus their tests; removed stale `/studio`
+  robots/header config; localized every nested route error boundary and the
+  bilingual `global-error` fallback; passed localized `Sheet.closeLabel`;
+  verified EN/AR at 320, 375, 768, 1280 and 1440 px widths with browser MCP
+  (no horizontal overflow, RTL direction, keyboard/landmark checks) and kept
+  the Arabic/no-literal audit as an automated Jest suite.
 - **Root `loading.tsx`:** the Phase 1 locator move removed `app/[locale]/
   loading.tsx` because a root Suspense loading boundary turns `notFound()`
   responses into HTTP 200 soft 404s. Page-level skeletons (Phase 3) replace the

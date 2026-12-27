@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { ErrorPage } from "@/presentation/components/ui/error-page";
 
 export default function LoginError({
@@ -9,12 +10,6 @@ export default function LoginError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  return (
-    <ErrorPage
-      title="Login Error"
-      message="Something went wrong during login. Please try again."
-      error={error}
-      reset={reset}
-    />
-  );
+  const t = useTranslations("workspace.errors");
+  return <ErrorPage title={t("loginTitle")} message={t("loginMessage")} error={error} reset={reset} />;
 }

@@ -10,6 +10,7 @@
  * output aspect, because the source may not be square-pixel 1:1.
  */
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import type { NormCropRect } from "@spikeclip/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -63,6 +64,7 @@ export function CropControls({
   onChange,
   disabled = false,
 }: CropControlsProps) {
+  const t = useTranslations("workspace.editor");
   const [locked, setLocked] = useState(true);
 
   const applyWidth = (rawWidth: number): void => {
@@ -114,7 +116,7 @@ export function CropControls({
     <div className="space-y-3" data-testid="crop-controls">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">
-          Normalized crop on a 0–1 grid (4 decimal places).
+          {t("cropHint")}
         </p>
         <Button
           type="button"
@@ -124,17 +126,17 @@ export function CropControls({
           disabled={disabled}
           aria-pressed={locked}
         >
-          {locked ? "9:16 locked" : "Free crop"}
+          {locked ? t("cropLocked") : t("cropFree")}
         </Button>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {field("x", "X", (value) => applyOffset("x", value))}
-        {field("y", "Y", (value) => applyOffset("y", value))}
-        {field("width", "Width", applyWidth)}
-        {field("height", "Height", applyHeight)}
+        {field("x", t("cropX"), (value) => applyOffset("x", value))}
+        {field("y", t("cropY"), (value) => applyOffset("y", value))}
+        {field("width", t("cropWidth"), applyWidth)}
+        {field("height", t("cropHeight"), applyHeight)}
       </div>
       <p className="text-xs text-muted-foreground font-mono tabular-nums">
-        Output: 1080×1920 (9:16) · Source: {sourceWidth}×{sourceHeight}
+        {t("cropOutput", { width: sourceWidth, height: sourceHeight })}
       </p>
     </div>
   );

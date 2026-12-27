@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { ErrorPage } from "@/presentation/components/ui/error-page";
 
 export default function ProjectsError({
@@ -9,12 +10,6 @@ export default function ProjectsError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  return (
-    <ErrorPage
-      title="Projects error"
-      message="Failed to load your projects. Please try again."
-      error={error}
-      reset={reset}
-    />
-  );
+  const t = useTranslations("workspace.errors");
+  return <ErrorPage title={t("projectsTitle")} message={t("projectsMessage")} error={error} reset={reset} />;
 }

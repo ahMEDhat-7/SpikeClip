@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { ErrorPage } from "@/presentation/components/ui/error-page";
 
 export default function PricingError({
@@ -9,12 +10,6 @@ export default function PricingError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  return (
-    <ErrorPage
-      title="Something went wrong"
-      message="Could not load pricing information. Please try again."
-      error={error}
-      reset={reset}
-    />
-  );
+  const t = useTranslations("workspace.errors");
+  return <ErrorPage title={t("title")} message={t("pricingMessage")} error={error} reset={reset} />;
 }
