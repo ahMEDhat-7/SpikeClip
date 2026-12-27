@@ -3,7 +3,6 @@ import { Job as BullMQJob, Worker } from "bullmq";
 import { PrismaService } from "../database/prisma.service";
 import { StorageService } from "../storage/storage.interface";
 import { FfmpegService } from "../external/ffmpeg.service";
-import { YtdlpService } from "../external/ytdlp.service";
 import { CaptionOverlay, MusicMixConfig } from "../../domain/services/video-processor";
 import { randomUUID } from "crypto";
 import { execFile } from "child_process";
@@ -21,7 +20,6 @@ import {
   type FormatValue,
   FfmpegCodec,
   VERTICAL_CROP_FILTER,
-  YTDLP_FORMAT,
   MUSIC_SIGNED_URL_TTL,
   CLIPS_STORAGE_PREFIX,
   MimeTypes,
@@ -36,7 +34,6 @@ interface ClipExportJobData {
   jobId: string;
   clipId: string;
   sceneIndex: number;
-  videoUrl: string;
   startTime: number;
   endTime: number;
   vertical?: boolean;
@@ -69,8 +66,7 @@ async function fileExists(path: string): Promise<boolean> {
 export function createClipWorker(
   prisma: PrismaService,
   storage: StorageService,
-  ffmpeg?: FfmpegService,
-  ytdlp?: YtdlpService
+  ffmpeg?: FfmpegService
 ): Worker {
   const logger = new Logger("ClipWorker");
 
@@ -78,7 +74,7 @@ export function createClipWorker(
     QueueName.EXPORT,
     async (bullJob: BullMQJob<ClipExportJobData>) => {
       const {
-        jobId, clipId, sceneIndex, videoUrl, startTime, endTime,
+        jobId, clipId, sceneIndex, startTime, endTime,
         vertical, captions, music, templateConfig, actions,
       } = bullJob.data;
       logger.log(`Processing clip ${clipId} (scene ${sceneIndex}) for job ${jobId}`);
@@ -133,22 +129,9 @@ export function createClipWorker(
           ]);
           logger.log(`Reused shared source for clip ${clipId} (offset ${offset}s)`);
         } else {
-          if (sourceKey) {
-            logger.warn(`Shared source not ready for clip ${clipId}, downloading section directly`);
-          }
-          // Use cached YtdlpService or fall back to direct execFile
-          if (ytdlp) {
-            await ytdlp.downloadSection(videoUrl, startTime, endTime, tmpInput);
-          } else {
-            await execFileAsync("yt-dlp", [
-              "--js-runtimes", "node",
-              "-f", YTDLP_FORMAT,
-              "--download-sections", `*${startTime}-${endTime}`,
-              "--force-keyframes-at-cuts",
-              "-o", tmpInput,
-              videoUrl,
-            ]);
-          }
+          throw new Error(
+            "Authorized shared source media is unavailable. Upload the original video through the project source flow before exporting clips.",
+          );
         }
 
         publishClipProgress(jobId, clipId, 25, "cropping_vertical");
