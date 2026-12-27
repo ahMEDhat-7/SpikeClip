@@ -64,14 +64,14 @@ function tryStartWorkers(
     // B8: only the workers whose class is enabled start here. Classes are
     // process-level placement (a render container never constructs ASR or
     // packaging workers), so a disabled class costs nothing at runtime.
-    if (isEnabled("heatmap")) heatmapWorker = createHeatmapWorker(prisma, authService, ytdlp);
+    if (isEnabled("heatmap")) heatmapWorker = createHeatmapWorker(prisma, authService);
     if (isEnabled("clip")) clipWorker = createClipWorker(prisma, storage, ffmpeg, ytdlp);
     if (isEnabled("source")) sourceWorker = createSourceWorker(prisma, ytdlp, storage);
     if (isEnabled("sceneGeneration")) {
       sceneGenerationWorker = createSceneGenerationWorker(prisma);
     }
     if (isEnabled("projectExport")) {
-      projectExportWorker = createProjectExportWorker(prisma, storage, ytdlp);
+      projectExportWorker = createProjectExportWorker(prisma, storage);
     }
     // Stage 04 content understanding: same provider class the HTTP module
     // injects (env-configured), constructed here because workers are started
