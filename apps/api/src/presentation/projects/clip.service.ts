@@ -1,5 +1,9 @@
 import { Injectable, Inject, Logger, NotFoundException, BadRequestException, ForbiddenException } from "@nestjs/common";
 import { readFile, unlink, mkdtemp, rm } from "fs/promises";
+import { createWriteStream } from "fs";
+import { execFile } from "child_process";
+import { promisify } from "util";
+import { pipeline } from "stream/promises";
 import { join } from "path";
 import { tmpdir } from "os";
 import { randomUUID } from "crypto";
@@ -9,8 +13,9 @@ import { PROJECT_SOURCE_REPOSITORY, type ProjectSourceRepository } from "../../d
 import { USER_REPOSITORY, type UserRepository } from "../../domain/repositories/user.repository";
 import { ProjectAccessService } from "../../application/services/project-access.service";
 import { STORAGE_SERVICE, type StorageService } from "../../infrastructure/storage/storage.interface";
-import { YtdlpService } from "../../infrastructure/external/ytdlp.service";
 import { MimeTypes } from "@spikeclip/shared";
+
+const execFileAsync = promisify(execFile);
 
 interface MulterFile {
   fieldname: string;
@@ -32,7 +37,6 @@ export class ClipService {
     @Inject(USER_REPOSITORY) private readonly userRepo: UserRepository,
     private readonly access: ProjectAccessService,
     @Inject(STORAGE_SERVICE) private readonly storage: StorageService,
-    private readonly ytdlpService: YtdlpService,
   ) {}
 
   async list(userId: string, projectId: string) {
@@ -77,7 +81,10 @@ export class ClipService {
     if (!source || source.projectId !== projectId) throw new NotFoundException("Source not found");
 
     if (!source.rightsConfirmed) {
-      throw new ForbiddenException("Processing rights must be confirmed for this source before downloading media");
+      throw new ForbiddenException("Processing rights must be confirmed for this source before processing media");
+    }
+    if (source.mediaStatus !== "available" || !source.storageKey) {
+      throw new BadRequestException("Upload the authorized original video before preparing an editor source.");
     }
 
     if (
@@ -94,8 +101,16 @@ export class ClipService {
     let tmpFile: string | null = null;
     try {
       tmpDir = await mkdtemp(join(tmpdir(), "editor-src-"));
+      const originalPath = join(tmpDir, "authorized-original.mp4");
       tmpFile = join(tmpDir, "section.mp4");
-      await this.ytdlpService.downloadSection(source.youtubeUrl, body.startTime, body.endTime, tmpFile);
+      const mediaStream = await this.storage.createReadStream(source.storageKey);
+      await pipeline(mediaStream, createWriteStream(originalPath));
+      await execFileAsync("ffmpeg", [
+        "-y", "-ss", String(body.startTime), "-i", originalPath,
+        "-t", String(body.endTime - body.startTime),
+        "-c:v", "libx264", "-c:a", "aac", tmpFile,
+      ]);
+      await unlink(originalPath).catch(() => undefined);
       const fileBuffer = await readFile(tmpFile);
       const storageKey = `editor-sources/${projectId}/${body.sourceId}-${body.startTime}-${body.endTime}.mp4`;
       await this.storage.upload(fileBuffer, storageKey, MimeTypes.VIDEO_MP4);
