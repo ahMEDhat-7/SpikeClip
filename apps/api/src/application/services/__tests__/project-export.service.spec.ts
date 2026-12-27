@@ -14,6 +14,8 @@ const source = (id: string) => ({
   id,
   projectId: "project-1",
   rightsConfirmed: true,
+  mediaStatus: "available",
+  storageKey: `uploads/test/${id}/original.mp4`,
   youtubeUrl: `https://www.youtube.com/watch?v=${id}`,
 });
 
@@ -81,6 +83,24 @@ describe("ProjectExportService", () => {
       "confirmed processing rights",
     );
     expect(userRepo.incrementClips).not.toHaveBeenCalled();
+  });
+
+  it("rejects exports when the authorized original media has not been uploaded", async () => {
+    const metadataOnly = {
+      ...source("source-scene-1"),
+      mediaStatus: "pending",
+      storageKey: null,
+    };
+    const { service, userRepo, clipRepo, queueService } = makeService({
+      sources: [metadataOnly],
+    });
+
+    await expect(service.exportClips("user-1", "project-1", ["scene-1"])).rejects.toThrow(
+      "Upload the authorized original video before exporting clips",
+    );
+    expect(userRepo.incrementClips).not.toHaveBeenCalled();
+    expect(clipRepo.create).not.toHaveBeenCalled();
+    expect(queueService.addProjectExportJob).not.toHaveBeenCalled();
   });
 
   it("rejects invalid scene ranges before reserving quota", async () => {
