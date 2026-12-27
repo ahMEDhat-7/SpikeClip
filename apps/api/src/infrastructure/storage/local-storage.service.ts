@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleInit, ForbiddenException } from "@nestjs/common";
-import { open, readFile, lstat, mkdir, realpath, unlink, access } from "fs/promises";
+import { open, readFile, lstat, mkdir, realpath, unlink, access, stat } from "fs/promises";
 import { constants as fsConstants, createReadStream, open as openFile } from "fs";
+import { pipeline } from "stream/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "path";
 import { Readable } from "stream";
 import { StorageService } from "./storage.interface";
@@ -85,9 +86,23 @@ export class LocalStorageService implements StorageService, OnModuleInit {
   }
 
   async uploadFromFile(filePath: string, key: string, _contentType: string): Promise<string> {
-    const fileBuffer = await readFile(filePath);
-    const resolvedDest = await writeStorageFile(key, fileBuffer);
-    this.logger.log(`Stored file from ${filePath}: ${resolvedDest} (${fileBuffer.length} bytes)`);
+    const fileStats = await stat(filePath);
+    let target = await resolveStoragePath(key);
+    await mkdir(dirname(target), { recursive: true });
+    // Keep large original uploads streaming; never allocate a multi-gigabyte
+    // Buffer. O_NOFOLLOW and the canonical-root checks mirror upload(Buffer).
+    target = await resolveStoragePath(key);
+    const handle = await open(
+      target,
+      fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_TRUNC | fsConstants.O_NOFOLLOW,
+      0o600,
+    );
+    try {
+      await pipeline(createReadStream(filePath), handle.createWriteStream({ autoClose: false }));
+    } finally {
+      await handle.close();
+    }
+    this.logger.log(`Stored file from ${filePath}: ${target} (${fileStats.size} bytes)`);
     return key;
   }
 
