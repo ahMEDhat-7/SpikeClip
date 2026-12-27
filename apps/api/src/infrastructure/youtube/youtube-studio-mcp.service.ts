@@ -1,4 +1,4 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger, ServiceUnavailableException } from "@nestjs/common";
 import { McpClient } from "./mcp-client";
 import type {
   YoutubeChannel,
@@ -6,6 +6,7 @@ import type {
   YoutubeChannelAnalytics,
   YoutubeVideoAnalytics,
   ListVideosOptions,
+  YoutubeVideoRetentionPoint,
 } from "./types";
 import type { YoutubeStudioProvider } from "../../domain/ports/youtube-studio.provider";
 
@@ -197,4 +198,22 @@ export class YoutubeStudioMcpService implements YoutubeStudioProvider {
       throw error;
     }
   }
+
+  /** Public metadata is available through the configured YouTube MCP video lookup. */
+  async getPublicVideo(videoId: string): Promise<YoutubeVideo> {
+    return this.getVideo("", videoId);
+  }
+
+  /** This MCP adapter does not expose the Analytics retention report. Never fabricate a heatmap. */
+  async getVideoRetention(
+    _userId: string,
+    _videoId: string,
+    _startDate: string,
+    _endDate: string,
+  ): Promise<YoutubeVideoRetentionPoint[]> {
+    throw new ServiceUnavailableException(
+      "Audience-retention reports are unavailable through the configured YouTube MCP provider. Use the direct YouTube Analytics integration for creator-authorized retention data.",
+    );
+  }
+
 }
