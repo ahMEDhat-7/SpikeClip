@@ -1,4 +1,4 @@
-import { Injectable, Inject, NotFoundException, BadRequestException } from "@nestjs/common";
+import { Injectable, Inject, NotFoundException, BadRequestException, UnauthorizedException, ForbiddenException } from "@nestjs/common";
 import { unlink } from "node:fs/promises";
 import {
   MAX_SOURCE_DURATION_SECONDS,
@@ -28,6 +28,17 @@ export class SourceService {
     return sources.map((s) => s.toRaw());
   }
 
+  private async getVideoMetadata(userId: string, videoId: string) {
+    try {
+      // Prefer the user's OAuth token so private/unlisted creator-owned videos
+      // can be added; public metadata remains available without a connection.
+      return await this.youtube.getVideo(userId, videoId);
+    } catch (error) {
+      if (!(error instanceof UnauthorizedException) && !(error instanceof ForbiddenException)) throw error;
+      return this.youtube.getPublicVideo(videoId);
+    }
+  }
+
   async add(userId: string, projectId: string, videoId: string) {
     await this.access.requireEdit(projectId, userId);
     try {
@@ -39,7 +50,7 @@ export class SourceService {
     if (existing) return existing.toRaw();
 
     const canonicalUrl = `https://www.youtube.com/watch?v=${videoId}`;
-    const metadata = await this.youtube.getPublicVideo(videoId);
+    const metadata = await this.getVideoMetadata(userId, videoId);
     const durationSeconds = parseSourceDuration(metadata.duration);
     if (durationSeconds === null || durationSeconds <= 0) throw new BadRequestException("YouTube did not provide a valid video duration.");
     this.assertSourceDurationWithinLimit(durationSeconds);
