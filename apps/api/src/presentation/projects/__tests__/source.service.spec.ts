@@ -8,7 +8,6 @@ import { SourceService } from "../source.service";
  */
 
 function makeService(overrides: {
-  getVideo?: jest.Mock;
   extractMetadata?: jest.Mock;
   create?: jest.Mock;
   findByProjectIdAndVideoId?: jest.Mock;
@@ -17,9 +16,6 @@ function makeService(overrides: {
     findByProjectIdAndVideoId: overrides.findByProjectIdAndVideoId ?? jest.fn().mockResolvedValue(null),
     create: overrides.create ?? jest.fn().mockImplementation((data: Record<string, unknown>) => Promise.resolve({ toRaw: () => data })),
   };
-  const youtubeProvider = {
-    getVideo: overrides.getVideo ?? jest.fn(),
-  };
   const ytdlpService = {
     extractMetadata: overrides.extractMetadata ?? jest.fn(),
   };
@@ -27,12 +23,11 @@ function makeService(overrides: {
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
   const service = new SourceService(
     sourceRepo as never,
-    youtubeProvider as never,
     access as never,
     ytdlpService as never,
     audit as never,
   );
-  return { service, sourceRepo, youtubeProvider, ytdlpService };
+  return { service, sourceRepo, ytdlpService };
 }
 
 const VIDEO_BASE = {
@@ -60,18 +55,18 @@ async function captureError(promise: Promise<unknown>): Promise<Error> {
 }
 
 describe("SourceService duration cap (C3, PRD §16)", () => {
-  describe("add (YouTube metadata path, ISO 8601 duration)", () => {
+  describe("add (yt-dlp metadata path, seconds duration)", () => {
     it("rejects malformed video IDs before calling the YouTube provider", async () => {
-      const { service, youtubeProvider } = makeService();
+      const { service, ytdlpService } = makeService();
 
       await expect(service.add("user-1", "project-1", "not-an-id"))
         .rejects.toThrow(BadRequestException);
-      expect(youtubeProvider.getVideo).not.toHaveBeenCalled();
+      expect(ytdlpService.extractMetadata).not.toHaveBeenCalled();
     });
 
     it("rejects a source longer than 3 hours with an actionable message", async () => {
       const { service, sourceRepo } = makeService({
-        getVideo: jest.fn().mockResolvedValue({ ...VIDEO_BASE, duration: "PT4H20M" }),
+        extractMetadata: jest.fn().mockResolvedValue({ id: "abcdefghijk", title: "Long video", thumbnail: "", duration: 15_600 }),
       });
 
       await expect(service.add("user-1", "project-1", "abcdefghijk")).rejects.toThrow(BadRequestException);
@@ -83,7 +78,7 @@ describe("SourceService duration cap (C3, PRD §16)", () => {
 
     it("accepts exactly 3 hours and stores real seconds (not parseFloat's NaN→0)", async () => {
       const { service, sourceRepo } = makeService({
-        getVideo: jest.fn().mockResolvedValue({ ...VIDEO_BASE, duration: "PT3H" }),
+        extractMetadata: jest.fn().mockResolvedValue({ id: "abcdefghijk", title: "Test video", thumbnail: "", duration: 10_800 }),
       });
 
       await service.add("user-1", "project-1", "abcdefghijk");
@@ -95,7 +90,7 @@ describe("SourceService duration cap (C3, PRD §16)", () => {
 
     it("parses a minutes-bearing ISO duration correctly", async () => {
       const { service, sourceRepo } = makeService({
-        getVideo: jest.fn().mockResolvedValue({ ...VIDEO_BASE, duration: "PT1H2M" }),
+        extractMetadata: jest.fn().mockResolvedValue({ id: "abcdefghijk", title: "Test video", thumbnail: "", duration: 3_720 }),
       });
 
       await service.add("user-1", "project-1", "abcdefghijk");
@@ -107,7 +102,7 @@ describe("SourceService duration cap (C3, PRD §16)", () => {
 
     it("stores 0 when the provider reports an unparseable duration (cannot validate)", async () => {
       const { service, sourceRepo } = makeService({
-        getVideo: jest.fn().mockResolvedValue({ ...VIDEO_BASE, duration: "garbage" }),
+        extractMetadata: jest.fn().mockResolvedValue({ id: "abcdefghijk", title: "Test video", thumbnail: "", duration: null }),
       });
 
       await service.add("user-1", "project-1", "abcdefghijk");
