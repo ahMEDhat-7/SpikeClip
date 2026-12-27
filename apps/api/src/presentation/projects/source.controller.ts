@@ -50,7 +50,7 @@ export class SourceController {
   }
 
   @Post("by-url")
-  @ApiOperation({ summary: "Add a YouTube video by URL (uses yt-dlp, no MCP needed)" })
+  @ApiOperation({ summary: "Add a YouTube video by URL using official YouTube metadata APIs" })
   async addByUrl(
     @Req() req: Request & { user: { userId: string } },
     @Param("projectId") projectId: string,
