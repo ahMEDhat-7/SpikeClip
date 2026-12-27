@@ -1,4 +1,4 @@
-import { Injectable, Logger, Inject, BadRequestException } from "@nestjs/common";
+import { Injectable, Logger, Inject, BadRequestException, ServiceUnavailableException } from "@nestjs/common";
 import { Job } from "../../domain/entities/job.entity";
 import { YoutubeUrl } from "../../domain/value-objects/youtube-url";
 import { JobRepository, JOB_REPOSITORY } from "../../domain/repositories/job.repository";
@@ -83,7 +83,21 @@ export class CreateJobUseCase {
       await this.queueService.addAnalysisJob(saved.id, { url: youtubeUrl.toString(), userId });
       this.logger.log(`Enqueued analysis job for ${saved.id}`);
     } catch (err) {
-      this.logger.warn(`Failed to enqueue analysis job: ${err}`);
+      // Do not return a successful "pending" job when no worker can ever
+      // receive it. Persist a terminal state so polling clients can explain
+      // the failure instead of displaying an endless spinner.
+      saved.markFailed("The processing queue is temporarily unavailable. Please retry.");
+      await this.jobRepository.update(saved.id, {
+        status: saved.status,
+        errorMessage: saved.errorMessage,
+        completedAt: saved.completedAt,
+      }).catch((persistError) => {
+        this.logger.error(`Could not persist queue failure for job ${saved.id}: ${persistError}`);
+      });
+      this.logger.error(`Failed to enqueue analysis job ${saved.id}: ${err}`);
+      throw new ServiceUnavailableException(
+        "The processing queue is temporarily unavailable. Please retry in a moment.",
+      );
     }
 
     return JobResponseDto.fromEntity(saved);
