@@ -1,7 +1,7 @@
 import { Injectable, Inject, NotFoundException, BadRequestException, UnauthorizedException, ForbiddenException, Logger } from "@nestjs/common";
 import { unlink, lstat, realpath } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
-import { resolve, relative, sep } from "node:path";
+import { resolve, relative, sep, isAbsolute } from "node:path";
 import {
   MAX_SOURCE_DURATION_SECONDS,
   formatDurationHuman,
@@ -21,9 +21,16 @@ export class SourceService {
   private async resolveSafeUploadTempPath(candidatePath: string): Promise<string | null> {
     try {
       const resolvedRoot = resolve(SourceService.UPLOAD_TEMP_ROOT);
-      const canonicalRoot = await realpath(resolvedRoot);
+
+      if (!isAbsolute(candidatePath)) return null;
 
       const resolvedCandidate = resolve(candidatePath);
+      const relToResolvedRoot = relative(resolvedRoot, resolvedCandidate);
+      if (relToResolvedRoot === "" || relToResolvedRoot.startsWith("..") || relToResolvedRoot.includes(`..${sep}`)) {
+        return null;
+      }
+
+      const canonicalRoot = await realpath(resolvedRoot);
       const canonicalCandidate = await realpath(resolvedCandidate);
 
       const rel = relative(canonicalRoot, canonicalCandidate);
