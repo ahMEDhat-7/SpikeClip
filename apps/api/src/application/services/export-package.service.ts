@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import { partitionRenderCandidates } from "@spikeclip/shared";
 import {
   EXPORT_PACKAGE_REPOSITORY,
@@ -55,7 +55,24 @@ export class ExportPackageService {
       projectId: project.id,
       clipCount: packagable.length,
     });
-    await this.queueService.addExportPackageJob({ exportId: record.id });
+    try {
+      await this.queueService.addExportPackageJob({ exportId: record.id });
+    } catch (error) {
+      // The record exists, but no worker can claim it if enqueueing failed.
+      // Mark it terminal so the next user request can create a fresh package
+      // rather than receiving this permanently queued record forever.
+      await this.exportRepo.update(record.id, {
+        status: "failed",
+        errorMessage: "The export queue is temporarily unavailable. Please retry.",
+        completedAt: new Date(),
+      }).catch((persistError) => {
+        this.logger.error(`Could not persist enqueue failure for export ${record.id}: ${persistError}`);
+      });
+      this.logger.error(`Could not enqueue export package ${record.id}: ${error}`);
+      throw new ServiceUnavailableException(
+        "Export packaging is temporarily unavailable. Please retry in a moment.",
+      );
+    }
     this.logger.log(
       `Queued export package ${record.id} for project ${project.id} (${packagable.length} validated clip(s))`,
     );

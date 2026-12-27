@@ -102,11 +102,24 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
   }
 
   async listVideos(options?: ListVideosOptions): Promise<{ items: YoutubeVideo[]; nextPageToken?: string }> {
-    const maxResults = Math.min(options?.maxResults ?? 10, MAX_RESULTS_PER_PAGE);
-    const pageToken = options?.pageToken ? `&pageToken=${options.pageToken}` : "";
+    const requestedMax = options?.maxResults ?? 10;
+    const maxResults =
+      Number.isFinite(requestedMax) && requestedMax > 0
+        ? Math.min(Math.floor(requestedMax), MAX_RESULTS_PER_PAGE)
+        : 10;
+    const params = new URLSearchParams({
+      part: "snippet",
+      type: "video",
+      order: "date",
+      forMine: "true",
+      maxResults: String(maxResults),
+    });
+    if (options?.pageToken) params.set("pageToken", options.pageToken);
 
+    // search.list without forMine returns arbitrary public YouTube videos,
+    // not the authenticated creator's channel uploads.
     const data = await this.apiGet<YouTubeDataResponse>(
-      `${YOUTUBE_DATA_API}/search?part=snippet&type=video&order=date&maxResults=${maxResults}${pageToken}`,
+      `${YOUTUBE_DATA_API}/search?${params.toString()}`,
       "youtube.search.list",
     );
 
@@ -124,7 +137,7 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
     if (!videoIds) return { items: [], nextPageToken: data.nextPageToken };
 
     const detailsData = await this.apiGet<YouTubeDataResponse>(
-      `${YOUTUBE_DATA_API}/videos?part=snippet,statistics,contentDetails,status&id=${videoIds}`,
+      `${YOUTUBE_DATA_API}/videos?part=snippet,statistics,contentDetails,status&id=${encodeURIComponent(videoIds)}`,
       "youtube.videos.list",
     );
 
@@ -149,7 +162,7 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
 
   async getVideo(videoId: string): Promise<YoutubeVideo> {
     const data = await this.apiGet<YouTubeDataResponse>(
-      `${YOUTUBE_DATA_API}/videos?part=snippet,statistics,contentDetails,status&id=${videoId}`,
+      `${YOUTUBE_DATA_API}/videos?part=snippet,statistics,contentDetails,status&id=${encodeURIComponent(videoId)}`,
       "youtube.videos.list",
     );
 

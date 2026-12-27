@@ -132,10 +132,19 @@ export function createProjectExportWorker(
           .slice(0, 200);
         logger.error(`Project export clip ${clipId} failed: ${message}`);
 
+        const finalAttempt = bullJob.attemptsMade + 1 >= (bullJob.opts.attempts ?? 1);
         await prisma.generatedClip.update({
           where: { id: clipId },
-          data: { status: ClipStatus.FAILED, errorMessage: message },
+          data: {
+            status: finalAttempt ? ClipStatus.FAILED : ClipStatus.PROCESSING,
+            errorMessage: finalAttempt ? message : "Temporary processing failure. Retrying automatically.",
+            ...(finalAttempt ? { completedAt: new Date() } : {}),
+          },
         }).catch(() => {});
+
+        // The queue is configured for bounded retries. Propagate failures so
+        // transient YouTube/FFmpeg/storage errors actually use that budget.
+        throw error;
       }
     },
     {

@@ -38,8 +38,6 @@ import { processTranscriptionJob } from "../../infrastructure/workers/content-un
 
 const execFileAsync = promisify(execFile);
 const TMP_DIR = "/tmp/spikeclips-pipeline";
-/** Fallback section end when the source duration is unknown (24 h ceiling). */
-const MAX_SECTION_SECONDS = 86_400;
 const FULL_SOURCE_KEY = (projectId: string, sourceId: string): string =>
   `sources/${projectId}/${sourceId}/full.mp4`;
 const SCOPED_KEY_PREFIX = "sources/scoped/";
@@ -125,22 +123,45 @@ export async function executeAcquisition(
   if (deps.ytdlp === undefined) {
     throw new PermanentStageError("yt-dlp is not configured for media acquisition");
   }
+
+  // Unknown duration is not permission to download a 24-hour section. Resolve
+  // it from provider metadata first, enforce the same 3-hour cap, and persist
+  // the real duration so downstream validation and the UI agree.
+  let durationSeconds = source.duration;
+  if (durationSeconds === null || !Number.isFinite(durationSeconds) || durationSeconds <= 0) {
+    const metadata = await deps.ytdlp.extractMetadata(source.youtubeUrl);
+    durationSeconds = metadata.duration ?? null;
+  }
+  if (durationSeconds === null || !Number.isFinite(durationSeconds) || durationSeconds <= 0) {
+    throw new PermanentStageError(
+      "The source duration could not be determined. Check that the video is available and try another source.",
+    );
+  }
+  if (durationSeconds > MAX_SOURCE_DURATION_SECONDS) {
+    throw new PermanentStageError(
+      `Source is ${formatDurationHuman(durationSeconds)} long; the maximum supported source duration is ` +
+        `${formatDurationHuman(MAX_SOURCE_DURATION_SECONDS)}.`,
+    );
+  }
+
   const storage = requireStorage(deps);
 
   await mkdir(TMP_DIR, { recursive: true });
   const tmpPath = join(TMP_DIR, `acq-${ctx.sourceId}.mp4`);
   try {
-    const endSeconds =
-      typeof source.duration === "number" && source.duration > 0
-        ? Math.ceil(source.duration)
-        : MAX_SECTION_SECONDS;
+    const endSeconds = Math.ceil(durationSeconds);
     await deps.ytdlp.downloadSection(source.youtubeUrl, 0, endSeconds, tmpPath);
     await storage.uploadFromFile(tmpPath, storageKey, "video/mp4");
     await deps.prisma.projectSource.update({
       where: { id: ctx.sourceId },
-      data: { mediaStatus: "available", storageKey, errorMessage: null },
+      data: {
+        mediaStatus: "available",
+        storageKey,
+        errorMessage: null,
+        ...(source.duration === null || source.duration <= 0 ? { duration: durationSeconds } : {}),
+      },
     });
-    return { reused: false, storageKey, durationSec: source.duration };
+    return { reused: false, storageKey, durationSec: durationSeconds };
   } finally {
     await unlink(tmpPath).catch(() => undefined);
   }

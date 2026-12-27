@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from "@nestjs/common";
 import {
   AUTO_STAGES,
@@ -226,7 +227,16 @@ export async function startRun(
     throw error;
   }
 
-  await enqueueStage(deps, runId, firstStage);
+  try {
+    await enqueueStage(deps, runId, firstStage);
+  } catch (error) {
+    // The database row already exists. Leaving it pending would make the UI
+    // show an endless spinner until a worker restart/recovery pass.
+    await failRunStage(deps, runId, firstStage, error);
+    throw new ServiceUnavailableException(
+      "The processing queue is temporarily unavailable. This run was marked as failed; please retry.",
+    );
+  }
   logger.log(
     `Pipeline run ${runId} started for source ${input.sourceId} (mode=${mode}, key=${input.idempotencyKey ?? "none"})`,
   );
@@ -264,7 +274,17 @@ export async function advanceRun(
     data: { status: PipelineRunStatus.RUNNING, currentStage: next },
   });
   if (advanced.count === 0) return; // run was cancelled/failed concurrently
-  await enqueueStage(deps, runId, next);
+  try {
+    await enqueueStage(deps, runId, next);
+  } catch (error) {
+    // The previous stage is already complete, so its BullMQ retry cannot
+    // safely enqueue this stage again. Fail the pending stage explicitly
+    // rather than leaving the run stranded in "running".
+    await failRunStage(deps, runId, next, error);
+    throw new ServiceUnavailableException(
+      "The next processing stage could not be queued. This run was marked as failed; please retry.",
+    );
+  }
 }
 
 /** Terminal-fail a stage (retry budget exhausted) and its run. */

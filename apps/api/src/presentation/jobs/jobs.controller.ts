@@ -12,7 +12,9 @@ import {
   HttpStatus,
   NotFoundException,
   ForbiddenException,
+  Logger,
   ParseUUIDPipe,
+  ServiceUnavailableException,
 } from "@nestjs/common";
 import {
   ApiTags,
@@ -36,7 +38,6 @@ import { AuthService } from "../../infrastructure/auth/auth.service";
 import { toClipResponse } from "../../application/mappers/clip.mapper";
 import { ClipResponseDto } from "../clips/dto/clip-response.dto";
 import { RedisService } from "../../infrastructure/redis/redis.service";
-import { ServiceUnavailableException } from "@nestjs/common";
 import { QueueService, QUEUE_SERVICE } from "../../domain/services/queue";
 import { subscribeToJobProgress } from "../../infrastructure/redis/progress-subscriber";
 import { JobStatus, PlanTier, MAX_SCENES_PER_EXPORT, FREE_PLAN_MAX_SCENES } from "@spikeclip/shared";
@@ -44,6 +45,7 @@ import { JobStatus, PlanTier, MAX_SCENES_PER_EXPORT, FREE_PLAN_MAX_SCENES } from
 @ApiTags("Jobs")
 @Controller("jobs")
 export class JobsController {
+  private readonly logger = new Logger(JobsController.name);
   constructor(
     private readonly createJobUseCase: CreateJobUseCase,
     private readonly exportClipsUseCase: ExportClipsUseCase,
@@ -73,14 +75,26 @@ export class JobsController {
     } catch {
       throw new ServiceUnavailableException("Service temporarily unavailable. Please try again in a moment.");
     }
-    const job = await this.createJobUseCase.execute(dto.url, req.user.userId);
-    const incremented = await this.authService.incrementAnalyses(req.user.userId);
-    if (!incremented) {
-      await this.jobRepository.findById(job.id);
-      await this.jobRepository.softDelete(job.id).catch(() => {});
+
+    // Reserve quota atomically BEFORE creating/enqueueing work. The previous
+    // order could enqueue two concurrent jobs, then soft-delete one when its
+    // post-enqueue quota increment lost the race; the worker could still run
+    // that deleted, unbilled job.
+    const reserved = await this.authService.incrementAnalyses(req.user.userId);
+    if (!reserved) {
       throw new ForbiddenException("Analysis quota exceeded. Upgrade your plan for unlimited analyses.");
     }
-    return job;
+
+    try {
+      return await this.createJobUseCase.execute(dto.url, req.user.userId);
+    } catch (error) {
+      await this.authService.decrementAnalyses(req.user.userId).catch((refundError) => {
+        // Do not hide the original failure; billing reconciliation can alert
+        // on the failed refund from the API logs.
+        this.logger.error("Failed to release analysis quota reservation", refundError);
+      });
+      throw error;
+    }
   }
 
   @Get(":id")
@@ -194,42 +208,50 @@ export class JobsController {
     @Param("id", ParseUUIDPipe) id: string,
     @Req() req: Request & { user: { userId: string } }
   ): Observable<{ data: any }> {
-    const job$ = new Observable<{ data: any }>((observer) => {
-      // Validate ownership before subscribing
-      this.jobRepository.findById(id).then((job) => {
+    return new Observable<{ data: any }>((observer) => {
+      let unsubscribe: () => void = () => {};
+      let cancelled = false;
+
+      // Authorization MUST finish before opening the Redis subscription. The
+      // old ordering subscribed immediately and could deliver another user's
+      // progress events during the ownership-check race.
+      void this.jobRepository.findById(id).then((job) => {
         if (!job || job.userId !== req.user.userId) {
           observer.error(new ForbiddenException("Job not found or unauthorized"));
           return;
         }
 
-        // If job is already terminal, send final event immediately
         if (job.status === JobStatus.COMPLETED || job.status === JobStatus.FAILED) {
-          observer.next({ data: { jobId: id, progress: job.status === JobStatus.COMPLETED ? 100 : 0, step: job.status } });
+          observer.next({
+            data: {
+              jobId: id,
+              progress: job.status === JobStatus.COMPLETED ? 100 : 0,
+              step: job.status,
+            },
+          });
           observer.complete();
           return;
         }
 
-        // Send initial state
+        if (cancelled) return;
         observer.next({ data: { jobId: id, progress: (job as any).progress ?? 0, step: "subscribed" } });
-      }).catch(() => {
-        observer.error(new NotFoundException("Job not found"));
-      });
-
-      const { unsubscribe } = subscribeToJobProgress(id, (event) => {
-        observer.next({ data: event });
-        if (event.step === "completed" || event.step === "failed") {
-          observer.complete();
-        }
-      }, (err) => {
-        observer.error(err);
-      });
+        const subscription = subscribeToJobProgress(
+          id,
+          (event) => {
+            observer.next({ data: event });
+            if (event.step === "completed" || event.step === "failed") observer.complete();
+          },
+          (err) => observer.error(err),
+        );
+        unsubscribe = subscription.unsubscribe;
+        if (cancelled) unsubscribe();
+      }).catch(() => observer.error(new NotFoundException("Job not found")));
 
       return () => {
+        cancelled = true;
         unsubscribe();
       };
     });
-
-    return job$;
   }
 
   @Post(":id/export")

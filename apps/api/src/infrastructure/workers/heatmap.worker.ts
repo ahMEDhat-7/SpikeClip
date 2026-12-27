@@ -91,12 +91,25 @@ export function createHeatmapWorker(
           .slice(0, 200);
         logger.error(`Heatmap job ${jobId} failed: ${message}`);
 
+        const finalAttempt = bullJob.attemptsMade + 1 >= (bullJob.opts.attempts ?? 1);
         await prisma.job.update({
           where: { id: jobId },
-          data: { status: JobStatus.FAILED, errorMessage: message },
+          data: {
+            status: finalAttempt ? JobStatus.FAILED : JobStatus.PROCESSING,
+            errorMessage: finalAttempt ? message : "Temporary analysis failure. Retrying automatically.",
+            ...(finalAttempt ? { completedAt: new Date() } : {}),
+          },
         });
 
-        publishJobProgress(jobId, 0, "failed");
+        if (finalAttempt) {
+          // Failed analyses are not billable; only refund after the retry
+          // budget is exhausted so a retry cannot double-credit the account.
+          await authService.decrementAnalyses(userId).catch(() => {});
+          publishJobProgress(jobId, 0, "failed");
+        }
+        // The queue is configured with bounded attempts/backoff. Swallowing
+        // here would mark a failed analysis as successfully processed.
+        throw error;
       }
     },
     {

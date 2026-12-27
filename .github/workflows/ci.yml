@@ -286,6 +286,14 @@ jobs:
           echo "CLIP_SIGNING_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
           echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
           echo "TOKEN_ENCRYPTION_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      # Match the API e2e boot contract: the API requires ephemeral
+      # signing/JWT/token-encryption secrets even when browser tests do not
+      # exercise external OAuth providers.
+      - name: Generate ephemeral test secrets
+        run: |
+          echo "CLIP_SIGNING_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "TOKEN_ENCRYPTION_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
       - name: Install FFmpeg
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg
       # Playwright's webServer starts the API (`nest start --watch`) and the

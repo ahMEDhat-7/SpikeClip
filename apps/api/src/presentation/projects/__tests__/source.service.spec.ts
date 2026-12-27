@@ -61,6 +61,14 @@ async function captureError(promise: Promise<unknown>): Promise<Error> {
 
 describe("SourceService duration cap (C3, PRD §16)", () => {
   describe("add (YouTube metadata path, ISO 8601 duration)", () => {
+    it("rejects malformed video IDs before calling the YouTube provider", async () => {
+      const { service, youtubeProvider } = makeService();
+
+      await expect(service.add("user-1", "project-1", "not-an-id"))
+        .rejects.toThrow(BadRequestException);
+      expect(youtubeProvider.getVideo).not.toHaveBeenCalled();
+    });
+
     it("rejects a source longer than 3 hours with an actionable message", async () => {
       const { service, sourceRepo } = makeService({
         getVideo: jest.fn().mockResolvedValue({ ...VIDEO_BASE, duration: "PT4H20M" }),
@@ -111,6 +119,22 @@ describe("SourceService duration cap (C3, PRD §16)", () => {
   });
 
   describe("addByUrl (yt-dlp path, seconds)", () => {
+    it("rejects lookalike hosts and extra path segments", async () => {
+      const { service, ytdlpService } = makeService();
+
+      await expect(service.addByUrl(
+        "user-1",
+        "project-1",
+        "https://youtube.com.evil.example/watch?v=abcdefghijk",
+      )).rejects.toThrow(BadRequestException);
+      await expect(service.addByUrl(
+        "user-1",
+        "project-1",
+        "https://youtu.be/abcdefghijk/extra",
+      )).rejects.toThrow(BadRequestException);
+      expect(ytdlpService.extractMetadata).not.toHaveBeenCalled();
+    });
+
     it("rejects a source longer than 3 hours before creating the row", async () => {
       const { service, sourceRepo } = makeService({
         extractMetadata: jest.fn().mockResolvedValue({
