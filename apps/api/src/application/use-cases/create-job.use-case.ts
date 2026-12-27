@@ -1,4 +1,4 @@
-import { Injectable, Logger, Inject, BadRequestException, ServiceUnavailableException } from "@nestjs/common";
+import { Injectable, Logger, Inject, BadRequestException, ServiceUnavailableException, ForbiddenException, UnauthorizedException } from "@nestjs/common";
 import { Job } from "../../domain/entities/job.entity";
 import { YoutubeUrl } from "../../domain/value-objects/youtube-url";
 import { JobRepository, JOB_REPOSITORY } from "../../domain/repositories/job.repository";
@@ -31,11 +31,15 @@ export class CreateJobUseCase {
     // Google account owns the requested video and has Analytics permission.
     const startDate = metadata.publishedAt.slice(0, 10);
     const endDate = new Date().toISOString().slice(0, 10);
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(startDate)) {
+      throw new BadRequestException("YouTube did not return a valid publication date for this video.");
+    }
     let retention;
     try {
       retention = await this.youtube.getVideoRetention(userId, videoId, startDate, endDate);
     } catch (error) {
       if (error instanceof BadRequestException) throw error;
+      if (!(error instanceof ForbiddenException) && !(error instanceof UnauthorizedException)) throw error;
       throw new BadRequestException(
         "Creator retention data is available only for videos on your connected YouTube channel. Connect the owning channel or use the project workflow with an authorized original-media upload.",
       );
