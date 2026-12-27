@@ -34,12 +34,12 @@ describe("SourceService official YouTube metadata ingestion", () => {
   it("stores a rights-confirmed upload as the real source media asset", async () => {
     const { service, sourceRepo, storage } = makeService();
     sourceRepo.findById.mockResolvedValue({ id: "source-1", projectId: "project-1", rightsConfirmed: true });
-    sourceRepo.update.mockResolvedValue({ toRaw: () => ({ mediaStatus: "available", storageKey: "sources/project-1/source-1/authorized-original" }) });
+    sourceRepo.update.mockResolvedValue({ toRaw: () => ({ mediaStatus: "available", storageKey: "sources/project-1/source-1/original-test-id" }) });
     const result = await service.uploadAuthorizedMedia("user-1", "project-1", "source-1", {
       path: "/tmp/video.mp4", size: 1024, mimetype: "video/mp4", originalname: "../../untrusted-name.mp4",
     });
-    expect(storage.uploadFromFile).toHaveBeenCalledWith("/tmp/video.mp4", "sources/project-1/source-1/authorized-original", "video/mp4");
-    expect(sourceRepo.update).toHaveBeenCalledWith("source-1", expect.objectContaining({ mediaStatus: "available", storageKey: expect.stringContaining("authorized-original") }));
+    expect(storage.uploadFromFile).toHaveBeenCalledWith("/tmp/video.mp4", expect.stringMatching(/^sources\\/project-1\\/source-1\\/original-[a-f0-9-]+$/), "video/mp4");
+    expect(sourceRepo.update).toHaveBeenCalledWith("source-1", expect.objectContaining({ mediaStatus: "available", storageKey: expect.stringContaining("original-") }));
     expect(result.mediaStatus).toBe("available");
   });
 
