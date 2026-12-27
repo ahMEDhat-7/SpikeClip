@@ -193,7 +193,5 @@ and exports uploaded without CORS, and so `postMessage` origin checks pass.
 
 - The OpenReel source edits above are applied in your local submodule build; they are not
   pushed by SpikeClip (the submodule has its own upstream).
-- `POST /api/studio/:jobId/source` downloads via `yt-dlp` on demand; it is best-effort and
-  may be slow/flaky (same caveat as live analysis). If it fails, the editor still loads and
-  the user can import media manually.
+- `POST /api/studio/:jobId/source` must read a rights-confirmed original from private storage; URL-based media acquisition is disabled. If no uploaded original exists, the editor returns an actionable upload requirement and the user can import media manually.
 - The exported clip upload has a 500MB limit (configurable in `studio.controller.ts`).
