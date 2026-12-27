@@ -68,7 +68,8 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
   private async apiGet<T>(userId: string, url: string, method: string): Promise<T> {
     const requiredScope = method.startsWith("youtubeAnalytics.") ? YOUTUBE_ANALYTICS_SCOPE : YOUTUBE_SCOPE;
     let token = await this.getValidToken(userId, false, requiredScope);
-    await this.quota.reserveCall(method);\n    let response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15_000) });
+    await this.quota.reserveCall(method);
+    let response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15_000) });
     if (response.status === 401) {
       token = await this.getValidToken(userId, true, requiredScope);
       response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15_000) });
@@ -137,7 +138,6 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
       if (response.status === 403) throw new ServiceUnavailableException("YouTube denied public metadata access. Check the API key and YouTube Data API v3 configuration.");
       throw new ServiceUnavailableException(`YouTube metadata request failed (${response.status}). Please retry shortly.`);
     }
-    this.quota.recordCall("youtube.videos.list");
     const data = await response.json() as DataResponse; const item = data.items?.[0];
     if (!item) throw new NotFoundException("YouTube video not found or unavailable.");
     return this.toVideo(item, videoId);
