@@ -1,4 +1,4 @@
-import type { YoutubeChannel, YoutubeVideo, YoutubeChannelAnalytics, YoutubeVideoAnalytics, ListVideosOptions } from "../../infrastructure/youtube/types";
+import type { YoutubeChannel, YoutubeVideo, YoutubeChannelAnalytics, YoutubeVideoAnalytics, YoutubeVideoRetentionPoint, ListVideosOptions } from "../../infrastructure/youtube/types";
 
 export const YOUTUBE_STUDIO_PROVIDER = "YOUTUBE_STUDIO_PROVIDER";
 
@@ -8,4 +8,5 @@ export interface YoutubeStudioProvider {
   getVideo(userId: string, videoId: string): Promise<YoutubeVideo>;
   getChannelAnalytics(userId: string, startDate: string, endDate: string): Promise<YoutubeChannelAnalytics>;
   getVideoAnalytics(userId: string, videoId: string, startDate: string, endDate: string): Promise<YoutubeVideoAnalytics[]>;
+  getVideoRetention(userId: string, videoId: string, startDate: string, endDate: string): Promise<YoutubeVideoRetentionPoint[]>;
 }

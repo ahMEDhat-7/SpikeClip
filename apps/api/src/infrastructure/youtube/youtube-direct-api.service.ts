@@ -2,7 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundEx
 import { PrismaService } from "../database/prisma.service";
 import { YouTubeQuotaGuard } from "./youtube-quota-guard.service";
 import { auth } from "../auth/better-auth.config";
-import type { YoutubeChannel, YoutubeVideo, YoutubeChannelAnalytics, YoutubeVideoAnalytics, ListVideosOptions } from "./types";
+import type { YoutubeChannel, YoutubeVideo, YoutubeChannelAnalytics, YoutubeVideoAnalytics, YoutubeVideoRetentionPoint, ListVideosOptions } from "./types";
 import type { YoutubeStudioProvider } from "../../domain/ports/youtube-studio.provider";
 
 const DATA_API = "https://www.googleapis.com/youtube/v3";
@@ -13,7 +13,7 @@ const YOUTUBE_SCOPE = "https://www.googleapis.com/auth/youtube.readonly";
 type DataResponse = {
   items?: Array<{
     id?: string | { videoId?: string };
-    snippet?: { title?: string; description?: string; thumbnails?: { default?: { url?: string }; medium?: { url?: string } }; publishedAt?: string; tags?: string[]; categoryId?: string; defaultLanguage?: string; resourceId?: { videoId?: string } };
+    snippet?: { title?: string; description?: string; thumbnails?: { default?: { url?: string }; medium?: { url?: string } }; publishedAt?: string; channelTitle?: string; tags?: string[]; categoryId?: string; defaultLanguage?: string; resourceId?: { videoId?: string } };
     statistics?: { viewCount?: string; likeCount?: string; commentCount?: string; subscriberCount?: string; videoCount?: string };
     contentDetails?: { duration?: string; relatedPlaylists?: { uploads?: string }; resourceId?: { videoId?: string } };
     status?: { privacyStatus?: string };
@@ -154,6 +154,26 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
     }));
   }
 
+  /** Returns official creator-authorized retention rows when available. Empty rows mean unavailable, not a zero-retention heatmap. */
+  async getVideoRetention(userId: string, videoId: string, startDate: string, endDate: string): Promise<YoutubeVideoRetentionPoint[]> {
+    this.validateDates(startDate, endDate);
+    if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) throw new BadRequestException("Invalid YouTube video ID.");
+    const params = new URLSearchParams({
+      ids: "channel==MINE", startDate, endDate,
+      dimensions: "elapsedVideoTimeRatio",
+      metrics: "audienceWatchRatio,relativeRetentionPerformance",
+      filters: `video==${videoId}`,
+    });
+    const data = await this.apiGet<AnalyticsResponse>(userId, `${ANALYTICS_API}/reports?${params}`, "youtubeAnalytics.reports.query");
+    return (data.rows ?? []).map(row => ({
+      elapsedVideoTimeRatio: Number(row[0] ?? 0),
+      audienceWatchRatio: Number(row[1] ?? 0),
+      relativeRetentionPerformance: Number(row[2] ?? 0),
+    })).filter(point => Number.isFinite(point.elapsedVideoTimeRatio)
+      && Number.isFinite(point.audienceWatchRatio)
+      && Number.isFinite(point.relativeRetentionPerformance));
+  }
+
   private validateDates(start: string, end: string): void {
     const valid = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
     if (!valid(start) || !valid(end) || start > end) throw new BadRequestException("Analytics dates must be valid YYYY-MM-DD dates with startDate no later than endDate.");
@@ -164,7 +184,7 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
       id: typeof item.id === "string" ? item.id : item.id?.videoId ?? fallbackId,
       title: item.snippet?.title ?? "", description: item.snippet?.description ?? "",
       thumbnailUrl: item.snippet?.thumbnails?.medium?.url ?? item.snippet?.thumbnails?.default?.url ?? "",
-      duration: item.contentDetails?.duration ?? "", publishedAt: item.snippet?.publishedAt ?? "",
+      duration: item.contentDetails?.duration ?? "", publishedAt: item.snippet?.publishedAt ?? "", channelTitle: item.snippet?.channelTitle,
       viewCount: item.statistics?.viewCount ?? "0", likeCount: item.statistics?.likeCount ?? "0",
       commentCount: item.statistics?.commentCount ?? "0", privacyStatus: item.status?.privacyStatus ?? "unknown",
       tags: item.snippet?.tags, categoryId: item.snippet?.categoryId, defaultLanguage: item.snippet?.defaultLanguage,

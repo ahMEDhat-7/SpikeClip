@@ -75,4 +75,22 @@ describe("YoutubeDirectApiService", () => {
     expect(channel.id).toBe("UC123");
     expect(auth.api.refreshToken).toHaveBeenCalledWith({ body: { accountId: "local-account-id", userId: "user-1" } });
   });
+  it("queries creator-authorized audience retention as a time-ratio series", async () => {
+    mockFetch.mockResolvedValue({ ok: true, json: async () => ({ rows: [[0, 1.24, 0.82], [0.25, 0.91, 0.74]] }) });
+    const result = await service.getVideoRetention("user-1", "dQw4w9WgXcQ", "2026-01-01", "2026-12-01");
+    const requestedUrl = String(mockFetch.mock.calls[0][0]);
+    expect(requestedUrl).toContain("dimensions=elapsedVideoTimeRatio");
+    expect(requestedUrl).toContain("metrics=audienceWatchRatio%2CrelativeRetentionPerformance");
+    expect(requestedUrl).toContain("filters=video%3D%3DdQw4w9WgXcQ");
+    expect(result).toEqual([
+      { elapsedVideoTimeRatio: 0, audienceWatchRatio: 1.24, relativeRetentionPerformance: 0.82 },
+      { elapsedVideoTimeRatio: 0.25, audienceWatchRatio: 0.91, relativeRetentionPerformance: 0.74 },
+    ]);
+  });
+
+  it("returns an empty retention series when YouTube has no report rows", async () => {
+    mockFetch.mockResolvedValue({ ok: true, json: async () => ({ rows: [] }) });
+    await expect(service.getVideoRetention("user-1", "dQw4w9WgXcQ", "2026-01-01", "2026-12-01")).resolves.toEqual([]);
+  });
+
 });
