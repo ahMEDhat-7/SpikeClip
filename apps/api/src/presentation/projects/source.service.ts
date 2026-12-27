@@ -35,7 +35,13 @@ export class SourceService {
       return await this.youtube.getVideo(userId, videoId);
     } catch (error) {
       if (!(error instanceof UnauthorizedException) && !(error instanceof ForbiddenException)) throw error;
-      return this.youtube.getPublicVideo(videoId);
+      try {
+        return await this.youtube.getPublicVideo(videoId);
+      } catch (publicLookupError) {
+        // Preserve the actionable OAuth/scope error for private creator media.
+        if (error instanceof ForbiddenException) throw error;
+        throw publicLookupError;
+      }
     }
   }
 
