@@ -4,7 +4,6 @@ import { PrismaService } from "../database/prisma.service";
 import { AuthService } from "../auth/auth.service";
 import { StorageService } from "../storage/storage.interface";
 import { FfmpegService } from "../external/ffmpeg.service";
-import { YtdlpService } from "../external/ytdlp.service";
 import { createHeatmapWorker } from "./heatmap.worker";
 import { createClipWorker } from "./clip.worker";
 import { createSourceWorker } from "./source.worker";
@@ -57,8 +56,7 @@ function tryStartWorkers(
   prisma: PrismaService,
   authService: AuthService,
   storage: StorageService,
-  ffmpeg?: FfmpegService,
-  ytdlp?: YtdlpService
+  ffmpeg?: FfmpegService
 ): boolean {
   try {
     // B8: only the workers whose class is enabled start here. Classes are
@@ -138,7 +136,6 @@ export function startWorkers(
   authService: AuthService,
   storage: StorageService,
   ffmpeg?: FfmpegService,
-  ytdlp?: YtdlpService,
   options?: { classes?: readonly WorkerClass[] }
 ): void {
   isShuttingDown = false;
@@ -154,9 +151,9 @@ export function startWorkers(
     return;
   }
 
-  if (!tryStartWorkers(prisma, authService, storage, ffmpeg, ytdlp)) {
+  if (!tryStartWorkers(prisma, authService, storage, ffmpeg)) {
     // Retry every 10 seconds until Redis is available
-    scheduleReconnect(prisma, authService, storage, ffmpeg, ytdlp);
+    scheduleReconnect(prisma, authService, storage, ffmpeg);
   }
   // Render worker is additive and non-fatal: start it regardless of the
   // legacy outcome, in its own isolation — but only when its class runs here.
