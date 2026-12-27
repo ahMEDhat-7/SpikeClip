@@ -63,14 +63,17 @@ export class YoutubeMediaService {
         );
       }
       await mkdir(TEMP_DIR, { recursive: true });
-      const resolvedSource = { ...source, duration };
       const durationMinutes = duration / 60;
 
       if (this.shouldDownloadFullSource(durationMinutes)) {
-        return await this.downloadFullSource(sourceId, resolvedSource);
+        return await this.downloadFullSource(sourceId, {
+          youtubeUrl: source.youtubeUrl,
+          projectId: source.projectId,
+          duration,
+        });
       } else {
         this.logger.log(`Source ${sourceId} is ${durationMinutes.toFixed(1)}min (>= ${FULL_SOURCE_THRESHOLD_MINUTES}min), using scoped acquisition`);
-        return await this.markReadyForScopedDownload(sourceId, resolvedSource);
+        return await this.markReadyForScopedDownload(sourceId, { duration });
       }
     } catch (error) {
       await this.sourceRepo.update(sourceId, {
