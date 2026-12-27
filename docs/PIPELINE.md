@@ -938,15 +938,13 @@ with dependencies.
 The Source Worker should:
 
 Receive source ID.
-Check whether source media already exists.
-If available, reuse it.
-Otherwise invoke YoutubeMediaService.
-Download the required media.
-Validate the media.
-Store it in MinIO/local storage.
-Update ProjectSource.mediaStatus.
-Return storage reference.
-Do not download the same source separately for every clip.
+Require a persisted rights confirmation.
+Require `mediaStatus = available` and a real private `storageKey`.
+Read the user-uploaded original from MinIO/local storage.
+Fail with an actionable upload requirement when media is absent.
+Never download a YouTube watch URL or synthesize a storage reference.
+Return the existing storage reference.
+Do not duplicate the same source separately for every clip.
 
 27. Clip Worker
 Retain the existing 10-step pipeline.
@@ -1777,8 +1775,7 @@ exportId
 
 Logs should identify:
 
-MCP call
-yt-dlp call
+YouTube Data/Analytics API call
 FFmpeg job
 BullMQ job
 storage operation
@@ -1818,7 +1815,7 @@ useAnalyzeVideo	Project/source hooks
 JobsController	Project + Source controllers
 YoutubeUrl VO	YoutubeVideoId / YoutubeSource
 YtdlpService.extractMetadata	YoutubeDirectApiService.getPublicVideo
-yt-dlp metadata	YouTube Data API metadata
+unofficial scraped metadata	YouTube Data API metadata
 Job	Project / Source / Scene / Clip
 ProcessHeatmapUseCase	SceneGenerationService
 mergeHeatmapSpikes	Keep
@@ -1897,12 +1894,13 @@ YouTube video browser
 → add to Project
 
 Step 5 — Media Acquisition
-Refactor yt-dlp:
+No downloader service is used.
 
-YtdlpService
-→ YoutubeMediaService
+Rights confirmation
+→ original-media upload
+→ private object storage
 
-Make acquisition project/source based.
+Keep acquisition project/source based and fail closed when the uploaded original is absent.
 
 Step 6 — Scene Generation
 Move:
