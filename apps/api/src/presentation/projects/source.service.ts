@@ -1,6 +1,7 @@
 import { Injectable, Inject, NotFoundException, BadRequestException, UnauthorizedException, ForbiddenException, Logger } from "@nestjs/common";
 import { unlink } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
+import { resolve, relative, sep } from "node:path";
 import {
   MAX_SOURCE_DURATION_SECONDS,
   formatDurationHuman,
@@ -15,6 +16,17 @@ import { STORAGE_SERVICE, type StorageService } from "../../infrastructure/stora
 
 @Injectable()
 export class SourceService {
+  private static readonly UPLOAD_TEMP_ROOT = "/tmp/spikeclip-source-uploads";
+
+  private resolveSafeUploadTempPath(candidatePath: string): string | null {
+    const root = resolve(SourceService.UPLOAD_TEMP_ROOT);
+    const resolvedCandidate = resolve(candidatePath);
+    const rel = relative(root, resolvedCandidate);
+    if (rel === "" || (!rel.startsWith("..") && !rel.includes(`..${sep}`))) {
+      return resolvedCandidate;
+    }
+    return null;
+  }
   private readonly logger = new Logger(SourceService.name);
 
   constructor(
@@ -203,7 +215,12 @@ export class SourceService {
         throw new BadRequestException("The uploaded video could not be saved to storage. Please retry.");
       }
     } finally {
-      await unlink(file.path).catch(() => undefined);
+      const safeTempPath = this.resolveSafeUploadTempPath(file.path);
+      if (safeTempPath) {
+        await unlink(safeTempPath).catch(() => undefined);
+      } else {
+        this.logger.warn(`Skipped unlink for unexpected upload temp path: ${file.path}`);
+      }
     }
   }
 
