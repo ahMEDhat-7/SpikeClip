@@ -236,7 +236,8 @@ describe("TEST-PERSIST-ADDITIVE: schema shape", () => {
     // Baseline counts after additive migrations (inverse relations add no
     // columns). ProjectSource went 21 -> 24 with the three intentional
     // rights-confirmation columns. User went 17 -> 19 with Better Auth's
-    // `emailVerified` and `image` columns (migration add_better_auth). Project
+    // `emailVerified` and `image` columns (migration add_better_auth), then
+    // 19 -> 20 with `preferredLocale` (migration add_preferred_locale). Project
     // went 8 -> 9 with `organizationId` (migration add_organizations, B5) and
     // 9 -> 10 with `settingsJson` (migration add_pipeline_orchestration, S-B);
     // no existing column was removed or changed.
@@ -249,7 +250,7 @@ describe("TEST-PERSIST-ADDITIVE: schema shape", () => {
       { t: "Project", n: 10 },
       { t: "ProjectScene", n: 15 },
       { t: "ProjectSource", n: 24 },
-      { t: "User", n: 19 },
+      { t: "User", n: 20 },
       { t: "YoutubeConnection", n: 10 },
     ]);
   });
