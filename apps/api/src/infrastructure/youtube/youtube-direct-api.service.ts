@@ -169,7 +169,7 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
 
   async getVideoAnalytics(userId: string, videoId: string, startDate: string, endDate: string): Promise<YoutubeVideoAnalytics[]> {
     this.validateDates(startDate, endDate);
-    if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) throw new ForbiddenException("Invalid YouTube video ID.");
+    if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) throw new BadRequestException("Invalid YouTube video ID.");
     const params = new URLSearchParams({
       ids: "channel==MINE", startDate, endDate, dimensions: "day",
       metrics: "views,estimatedMinutesWatched,averageViewDuration,likes,comments,shares,subscribersGained",
