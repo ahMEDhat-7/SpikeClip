@@ -3,7 +3,8 @@ import { SESSION_COOKIE_NAME } from "@/lib/session-cookie";
 
 const API_BASE = process.env.INTERNAL_API_URL || "http://localhost:3001";
 const PROXY_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes for long-running studio operations
-const MAX_REQUEST_SIZE_BYTES = 500 * 1024 * 1024; // 500 MB for clip uploads
+const MAX_REQUEST_SIZE_BYTES = 500 * 1024 * 1024; // 500 MB for editor/clip uploads
+const MAX_SOURCE_UPLOAD_REQUEST_SIZE_BYTES = 2 * 1024 * 1024 * 1024 + 1024 * 1024; // 2 GiB file plus multipart overhead
 
 const PUBLIC_API_PREFIXES = ["/api/auth/", "/api/health"];
 
@@ -41,7 +42,9 @@ async function proxyRequest(req: NextRequest) {
 
   if (req.method !== "GET" && req.method !== "HEAD") {
     const contentLength = req.headers.get("content-length");
-    if (contentLength && parseInt(contentLength, 10) > MAX_REQUEST_SIZE_BYTES) {
+    const isSourceMediaUpload = /^\\/api\\/projects\\/[^/]+\\/sources\\/[^/]+\\/media$/.test(pathname);
+    const requestLimit = isSourceMediaUpload ? MAX_SOURCE_UPLOAD_REQUEST_SIZE_BYTES : MAX_REQUEST_SIZE_BYTES;
+    if (contentLength && parseInt(contentLength, 10) > requestLimit) {
       return NextResponse.json({ error: "Request too large" }, { status: 413 });
     }
   }
