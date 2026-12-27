@@ -22,8 +22,8 @@ describe("YoutubeDirectApiService", () => {
   let service: YoutubeDirectApiService;
   beforeEach(() => {
     jest.clearAllMocks();
-    (auth.api.getAccessToken as jest.Mock).mockResolvedValue({ accessToken: "test-token" });
-    (auth.api.refreshToken as jest.Mock).mockResolvedValue({ accessToken: "fresh-token" });
+    (auth.api.getAccessToken as unknown as jest.Mock).mockResolvedValue({ accessToken: "test-token" });
+    (auth.api.refreshToken as unknown as jest.Mock).mockResolvedValue({ accessToken: "fresh-token" });
     mockPrisma.account.findFirst.mockResolvedValue({
       id: "local-account-id", userId: "user-1", providerId: "google",
       scope: "openid email https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/yt-analytics.readonly",
