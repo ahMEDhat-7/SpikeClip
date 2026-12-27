@@ -1,6 +1,6 @@
 # Algorithm
 
-The spike detection algorithm identifies the most-replayed moments in YouTube videos using actual viewer heatmap data.
+The spike detection algorithm ranks creator-authorized YouTube Analytics audience-retention samples when available. Those reports are available only for videos owned by the connected channel; public metadata is never represented as retention data.
 
 ## Overview
 
@@ -11,7 +11,7 @@ TypeScript port of `CreateYTShorts.py` (v2). Canonical defaults defined in `pack
 ## Pipeline
 
 ```
-Raw HeatmapSpike[] (from yt-dlp)
+Raw HeatmapSpike[] (from the official YouTube Analytics retention report)
     ↓
 normalizeHeatmapValues()     → Normalize intensities to 0–1
     ↓
