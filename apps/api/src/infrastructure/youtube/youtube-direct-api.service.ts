@@ -66,13 +66,12 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
   }
 
   private async apiGet<T>(userId: string, url: string, method: string): Promise<T> {
-    this.quota.rejectIfExhausted(method);
     const requiredScope = method.startsWith("youtubeAnalytics.") ? YOUTUBE_ANALYTICS_SCOPE : YOUTUBE_SCOPE;
     let token = await this.getValidToken(userId, false, requiredScope);
-    let response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    await this.quota.reserveCall(method);\n    let response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15_000) });
     if (response.status === 401) {
       token = await this.getValidToken(userId, true, requiredScope);
-      response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+      response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15_000) });
     }
     if (!response.ok) {
       const body = await response.text();
@@ -129,9 +128,9 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
     if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) throw new BadRequestException("Invalid YouTube video ID.");
     const apiKey = process.env.YOUTUBE_API_KEY;
     if (!apiKey) throw new ServiceUnavailableException("YouTube metadata lookup is not configured. Set YOUTUBE_API_KEY on the API service.");
-    this.quota.rejectIfExhausted("youtube.videos.list");
+    await this.quota.reserveCall("youtube.videos.list");
     const params = new URLSearchParams({ part: "snippet,statistics,contentDetails,status", id: videoId, key: apiKey });
-    const response = await fetch(`${DATA_API}/videos?${params}`);
+    const response = await fetch(`${DATA_API}/videos?${params}`, { signal: AbortSignal.timeout(15_000) });
     if (!response.ok) {
       const body = await response.text(); let reason = "";
       try { reason = JSON.parse(body)?.error?.errors?.[0]?.reason ?? ""; } catch { /* ignore provider body */ }
