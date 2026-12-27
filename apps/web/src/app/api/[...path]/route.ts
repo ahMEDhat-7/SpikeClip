@@ -42,7 +42,7 @@ async function proxyRequest(req: NextRequest) {
 
   if (req.method !== "GET" && req.method !== "HEAD") {
     const contentLength = req.headers.get("content-length");
-    const isSourceMediaUpload = /^\\/api\\/projects\\/[^/]+\\/sources\\/[^/]+\\/media$/.test(pathname);
+    const isSourceMediaUpload = /^\/api\/projects\/[^/]+\/sources\/[^/]+\/media$/.test(pathname);
     const requestLimit = isSourceMediaUpload ? MAX_SOURCE_UPLOAD_REQUEST_SIZE_BYTES : MAX_REQUEST_SIZE_BYTES;
     if (contentLength && parseInt(contentLength, 10) > requestLimit) {
       return NextResponse.json({ error: "Request too large" }, { status: 413 });
