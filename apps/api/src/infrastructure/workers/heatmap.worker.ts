@@ -40,9 +40,15 @@ export function createHeatmapWorker(
 
         publishJobProgress(jobId, 5, "fetching_metadata");
 
-        // Public YouTube APIs do not expose the Studio retention heatmap.
-        // Never scrape undocumented endpoints or synthesize retention values.
-        const heatmap: Array<{ start_time: number; end_time: number; value: number }> = [];
+        // Use the creator-authorized Analytics retention report persisted at
+        // job creation. Public metadata alone is never treated as retention data.
+        const savedJob = await prisma.job.findUnique({
+          where: { id: jobId },
+          select: { heatmapData: true },
+        });
+        const heatmap = Array.isArray(savedJob?.heatmapData)
+          ? savedJob.heatmapData as Array<{ start_time: number; end_time: number; value: number }>
+          : [];
 
         publishJobProgress(jobId, 50, "parsing_heatmap");
 
