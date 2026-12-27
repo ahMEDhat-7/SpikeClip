@@ -56,6 +56,39 @@ describe("YoutubeDirectApiService", () => {
     });
   });
 
+  describe("listVideos", () => {
+    it("lists videos from the authenticated channel rather than global YouTube search", async () => {
+      mockFetch
+        .mockResolvedValueOnce({
+          ok: true,
+          json: () => Promise.resolve({
+            items: [{ id: { videoId: "dQw4w9WgXcQ" } }],
+            nextPageToken: "next page/+token",
+          }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: () => Promise.resolve({
+            items: [{
+              id: "dQw4w9WgXcQ",
+              snippet: { title: "My upload" },
+              contentDetails: { duration: "PT1M" },
+              status: { privacyStatus: "public" },
+            }],
+          }),
+        });
+
+      const result = await service.listVideos({ maxResults: 100, pageToken: "next page/+token" });
+
+      expect(mockFetch.mock.calls[0][0]).toContain("forMine=true");
+      expect(mockFetch.mock.calls[0][0]).toContain("maxResults=50");
+      expect(mockFetch.mock.calls[0][0]).toContain("pageToken=next+page%2F%2Btoken");
+      expect(result.items).toHaveLength(1);
+      expect(result.items[0].title).toBe("My upload");
+      expect(result.nextPageToken).toBe("next page/+token");
+    });
+  });
+
   describe("getVideo", () => {
     it("should return video data", async () => {
       mockFetch.mockResolvedValue({
