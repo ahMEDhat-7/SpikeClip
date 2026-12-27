@@ -3,7 +3,6 @@ import { Job as BullMQJob, Worker } from "bullmq";
 import { extractTopScenes } from "@spikeclip/shared";
 import { PrismaService } from "../database/prisma.service";
 import { AuthService } from "../auth/auth.service";
-import { YtdlpService } from "../external/ytdlp.service";
 import { Prisma } from "@prisma/client";
 import { QueueName, JobStatus } from "@spikeclip/shared";
 import { publishJobProgress } from "../redis/progress-publisher";
@@ -24,14 +23,13 @@ const connectionOptions = {
 export function createHeatmapWorker(
   prisma: PrismaService,
   authService: AuthService,
-  ytdlp?: YtdlpService
 ): Worker {
   const logger = new Logger("HeatmapWorker");
 
   const worker = new Worker(
     QueueName.ANALYSIS,
     async (bullJob: BullMQJob<HeatmapJobData>) => {
-      const { jobId, url, userId } = bullJob.data;
+      const { jobId, userId } = bullJob.data;
       logger.log(`Processing heatmap for job ${jobId}`);
 
       try {
@@ -42,16 +40,19 @@ export function createHeatmapWorker(
 
         publishJobProgress(jobId, 5, "fetching_metadata");
 
-        // Use cached YtdlpService instead of inline execFileAsync
-        const metadata = ytdlp
-          ? await ytdlp.extractMetadata(url)
-          : await fallbackExtractMetadata(url);
+        // Use the creator-authorized Analytics retention report persisted at
+        // job creation. Public metadata alone is never treated as retention data.
+        const savedJob = await prisma.job.findUnique({
+          where: { id: jobId },
+          select: { heatmapData: true },
+        });
+        const heatmap = Array.isArray(savedJob?.heatmapData)
+          ? savedJob.heatmapData as Array<{ start_time: number; end_time: number; value: number }>
+          : [];
 
         publishJobProgress(jobId, 50, "parsing_heatmap");
 
-        const heatmap = metadata.heatmap ?? [];
-
-        if (!heatmap.length) {
+                if (!heatmap.length) {
           await authService.decrementAnalyses(userId).catch(() => {});
 
           await prisma.job.update({
@@ -129,23 +130,3 @@ export function createHeatmapWorker(
   return worker;
 }
 
-async function fallbackExtractMetadata(url: string) {
-  const { execFile } = await import("child_process");
-  const { promisify } = await import("util");
-  const execFileAsync = promisify(execFile);
-
-  const { stdout } = await execFileAsync("yt-dlp", [
-    "--js-runtimes", "node",
-    "-j",
-    "--no-download",
-    url,
-  ]);
-  const metadata = JSON.parse(stdout);
-  return {
-    heatmap: (metadata.heatmap ?? []) as Array<{
-      start_time: number;
-      end_time: number;
-      value: number;
-    }>,
-  };
-}

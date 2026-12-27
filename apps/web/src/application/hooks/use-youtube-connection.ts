@@ -42,16 +42,28 @@ export function useYoutubeConnection(): UseYoutubeConnectionReturn {
     loadStatus().finally(() => setLoading(false));
   }, [loadStatus]);
 
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const outcome = url.searchParams.get("youtube");
+    if (outcome === "error") {
+      setError(url.searchParams.get("reason") || "YouTube authorization was not completed.");
+    }
+    if (outcome) {
+      url.searchParams.delete("youtube");
+      url.searchParams.delete("reason");
+      window.history.replaceState({}, "", url.toString());
+    }
+  }, []);
+
   const connect = useCallback(async () => {
     setError(null);
     try {
       await youtubeApi.connect();
-      await loadStatus();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to connect YouTube");
       throw err;
     }
-  }, [youtubeApi, loadStatus]);
+  }, [youtubeApi]);
 
   const disconnect = useCallback(async (connectionId: string) => {
     setError(null);

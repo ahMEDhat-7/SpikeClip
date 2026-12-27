@@ -1,32 +1,82 @@
-import { Injectable, Inject, Logger, NotFoundException, BadRequestException } from "@nestjs/common";
+import { Injectable, Inject, NotFoundException, BadRequestException, UnauthorizedException, ForbiddenException, Logger } from "@nestjs/common";
+import { unlink, lstat, realpath } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { resolve, relative, sep, isAbsolute } from "node:path";
 import {
   MAX_SOURCE_DURATION_SECONDS,
   formatDurationHuman,
   parseSourceDuration,
 } from "@spikeclip/shared";
 import { PROJECT_SOURCE_REPOSITORY, type ProjectSourceRepository } from "../../domain/repositories/project-source.repository";
-import { YOUTUBE_STUDIO_PROVIDER, type YoutubeStudioProvider } from "../../domain/ports/youtube-studio.provider";
 import { ProjectAccessService } from "../../application/services/project-access.service";
 import { AuditService } from "../../application/services/audit.service";
-import { YtdlpService } from "../../infrastructure/external/ytdlp.service";
+import { YOUTUBE_STUDIO_PROVIDER, type YoutubeStudioProvider } from "../../domain/ports/youtube-studio.provider";
 import { YoutubeUrl } from "../../domain/value-objects/youtube-url";
+import { STORAGE_SERVICE, type StorageService } from "../../infrastructure/storage/storage.interface";
 
 @Injectable()
 export class SourceService {
+  private static readonly UPLOAD_TEMP_ROOT = "/tmp/spikeclip-source-uploads";
+
+  private async resolveSafeUploadTempPath(candidatePath: string): Promise<string | null> {
+    try {
+      const resolvedRoot = resolve(SourceService.UPLOAD_TEMP_ROOT);
+
+      if (!isAbsolute(candidatePath)) return null;
+
+      const resolvedCandidate = resolve(candidatePath);
+      const relToResolvedRoot = relative(resolvedRoot, resolvedCandidate);
+      if (relToResolvedRoot === "" || relToResolvedRoot.startsWith("..") || relToResolvedRoot.includes(`..${sep}`)) {
+        return null;
+      }
+
+      const canonicalRoot = await realpath(resolvedRoot);
+      const canonicalCandidate = await realpath(resolvedCandidate);
+
+      const rel = relative(canonicalRoot, canonicalCandidate);
+      if (rel === "" || rel.startsWith("..") || rel.includes(`..${sep}`)) {
+        return null;
+      }
+
+      const stat = await lstat(canonicalCandidate);
+      if (!stat.isFile()) return null;
+
+      return canonicalCandidate;
+    } catch {
+      return null;
+    }
+  }
   private readonly logger = new Logger(SourceService.name);
 
   constructor(
     @Inject(PROJECT_SOURCE_REPOSITORY) private readonly sourceRepo: ProjectSourceRepository,
-    @Inject(YOUTUBE_STUDIO_PROVIDER) private readonly youtubeProvider: YoutubeStudioProvider,
     private readonly access: ProjectAccessService,
-    private readonly ytdlpService: YtdlpService,
+    @Inject(YOUTUBE_STUDIO_PROVIDER) private readonly youtube: YoutubeStudioProvider,
     private readonly audit: AuditService,
+    @Inject(STORAGE_SERVICE) private readonly storage: StorageService,
   ) {}
 
   async list(userId: string, projectId: string) {
     await this.access.requireView(projectId, userId);
     const sources = await this.sourceRepo.findByProjectId(projectId);
     return sources.map((s) => s.toRaw());
+  }
+
+  private async getVideoMetadata(userId: string, videoId: string) {
+    try {
+      // Prefer the user's OAuth token so private/unlisted creator-owned videos
+      // can be added; public metadata remains available without a connection.
+      return await this.youtube.getVideo(userId, videoId);
+    } catch (error) {
+      if (!(error instanceof UnauthorizedException) && !(error instanceof ForbiddenException)) throw error;
+      try {
+        return await this.youtube.getPublicVideo(videoId);
+      } catch (publicLookupError) {
+        // Preserve the actionable OAuth/scope error for private creator media.
+        if (error instanceof ForbiddenException) throw error;
+        throw publicLookupError;
+      }
+    }
   }
 
   async add(userId: string, projectId: string, videoId: string) {
@@ -39,23 +89,21 @@ export class SourceService {
     const existing = await this.sourceRepo.findByProjectIdAndVideoId(projectId, videoId);
     if (existing) return existing.toRaw();
 
-    const video = await this.youtubeProvider.getVideo(videoId);
-    const durationSeconds = parseSourceDuration(video.duration) ?? 0;
+    const canonicalUrl = `https://www.youtube.com/watch?v=${videoId}`;
+    const metadata = await this.getVideoMetadata(userId, videoId);
+    const durationSeconds = parseSourceDuration(metadata.duration);
+    if (durationSeconds === null || durationSeconds <= 0) throw new BadRequestException("YouTube did not provide a valid video duration.");
     this.assertSourceDurationWithinLimit(durationSeconds);
     const source = await this.sourceRepo.create({
       projectId,
       youtubeVideoId: videoId,
-      youtubeUrl: `https://www.youtube.com/watch?v=${videoId}`,
-      title: video.title,
-      description: video.description,
-      thumbnailUrl: video.thumbnailUrl,
+      youtubeUrl: canonicalUrl,
+      title: metadata.title,
+      thumbnailUrl: metadata.thumbnailUrl,
       duration: durationSeconds,
-      publishedAt: video.publishedAt,
-      viewCount: parseInt(video.viewCount) || 0,
-      likeCount: parseInt(video.likeCount) || 0,
-      commentCount: parseInt(video.commentCount) || 0,
-      privacyStatus: video.privacyStatus,
-      metadataJson: { tags: video.tags, categoryId: video.categoryId, defaultLanguage: video.defaultLanguage },
+      publishedAt: metadata.publishedAt,
+      viewCount: Number(metadata.viewCount) || 0,
+      metadataJson: { channelName: metadata.channelTitle },
     });
     return source.toRaw();
   }
@@ -73,8 +121,9 @@ export class SourceService {
     if (existing) return existing.toRaw();
 
     const canonicalUrl = `https://www.youtube.com/watch?v=${videoId}`;
-    const metadata = await this.ytdlpService.extractMetadata(canonicalUrl);
-    const durationSeconds = parseSourceDuration(metadata.duration) ?? 0;
+    const metadata = await this.youtube.getPublicVideo(videoId);
+    const durationSeconds = parseSourceDuration(metadata.duration);
+    if (durationSeconds === null || durationSeconds <= 0) throw new BadRequestException("YouTube did not provide a valid video duration.");
     this.assertSourceDurationWithinLimit(durationSeconds);
 
     const source = await this.sourceRepo.create({
@@ -82,11 +131,11 @@ export class SourceService {
       youtubeVideoId: videoId,
       youtubeUrl: canonicalUrl,
       title: metadata.title,
-      thumbnailUrl: metadata.thumbnail,
+      thumbnailUrl: metadata.thumbnailUrl,
       duration: durationSeconds,
-      publishedAt: metadata.uploadDate,
-      viewCount: metadata.viewCount ?? 0,
-      metadataJson: { channelName: metadata.channelName },
+      publishedAt: metadata.publishedAt,
+      viewCount: Number(metadata.viewCount) || 0,
+      metadataJson: { channelName: metadata.channelTitle },
     });
     return source.toRaw();
   }
@@ -113,6 +162,85 @@ export class SourceService {
     const source = await this.sourceRepo.findById(sourceId);
     if (!source || source.projectId !== projectId) throw new NotFoundException("Source not found");
     return this.sourceRepo.update(sourceId, { mediaStatus: status, storageKey, errorMessage });
+  }
+
+
+  /**
+   * Persist a user-supplied, rights-authorized source file. YouTube's Data API
+   * exposes metadata, not downloadable media streams; this is the supported
+   * media hand-off for creator-owned and third-party sources.
+   */
+  async uploadAuthorizedMedia(
+    userId: string,
+    projectId: string,
+    sourceId: string,
+    file: { path: string; size: number; mimetype: string; originalname: string },
+  ) {
+    if (!file?.path) throw new BadRequestException("A non-empty video file is required.");
+
+    // Multer has already written the temporary file. Always remove it, even
+    // when authorization, validation, or persistence fails.
+    try {
+      await this.access.requireEdit(projectId, userId);
+      const source = await this.sourceRepo.findById(sourceId);
+      if (!source || source.projectId !== projectId) throw new NotFoundException("Source not found");
+      if (!source.rightsConfirmed) {
+        throw new BadRequestException("Confirm that you have the rights to process this video before uploading its media.");
+      }
+      if (!Number.isFinite(file.size) || file.size <= 0) {
+        throw new BadRequestException("A non-empty video file is required.");
+      }
+
+      // Validate the declared media type, but never use client-supplied
+      // filename or MIME data in a filesystem/object-storage path.
+      const supportedMimeTypes = new Set([
+        "video/mp4",
+        "video/quicktime",
+        "video/x-m4v",
+        "video/webm",
+        "video/x-matroska",
+      ]);
+      if (!supportedMimeTypes.has(file.mimetype)) {
+        throw new BadRequestException("Unsupported video format. Upload MP4, MOV, M4V, WebM, or MKV media.");
+      }
+      if (file.size > 2 * 1024 * 1024 * 1024) {
+        throw new BadRequestException("Video file exceeds the 2 GiB upload limit.");
+      }
+
+      const storageKey = `sources/${source.projectId}/${source.id}/original-${randomUUID()}`;
+      try {
+        await this.storage.uploadFromFile(file.path, storageKey, file.mimetype);
+        const updated = await this.sourceRepo.update(sourceId, {
+          mediaStatus: "available",
+          storageKey,
+          errorMessage: null,
+        });
+        // Swap the database pointer only after the new object is durable, then
+        // best-effort remove the previous version without risking data loss.
+        if (source.storageKey && source.storageKey !== storageKey) {
+          await this.storage.delete(source.storageKey).catch((error: unknown) => {
+            this.logger.warn(`Previous source media cleanup failed for ${source.id}: ${error instanceof Error ? error.message : String(error)}`);
+          });
+        }
+        return updated.toRaw();
+      } catch {
+        await this.storage.delete(storageKey).catch(() => undefined);
+        if (source.mediaStatus !== "available" || !source.storageKey) {
+          await this.sourceRepo.update(sourceId, {
+            mediaStatus: "error",
+            errorMessage: "The uploaded video could not be persisted. Please retry.",
+          }).catch(() => undefined);
+        }
+        throw new BadRequestException("The uploaded video could not be saved to storage. Please retry.");
+      }
+    } finally {
+      const safeTempPath = await this.resolveSafeUploadTempPath(file.path);
+      if (safeTempPath) {
+        await unlink(safeTempPath).catch(() => undefined);
+      } else {
+        this.logger.warn(`Skipped unlink for unexpected upload temp path: ${file.path}`);
+      }
+    }
   }
 
   async confirmRights(userId: string, projectId: string, sourceId: string) {

@@ -554,10 +554,7 @@ A release is not complete until:
 
 **Resolved by implementation** (verified against code, `docs/audit/REPOSITORY-AUDIT.md`):
 
-- *YouTube acquisition mechanism:* `YtdlpService` section-download behind the
-  media-acquisition service; rights confirmation recorded per source
-  (FR-004). Legal/policy sign-off is a launch-checklist item for the C7
-  go/no-go — tracked in `docs/GO-LIVE-CHECKLIST.md` §5.
+- *YouTube integration and media acquisition:* official YouTube Data API v3 for public metadata, YouTube Analytics API for creator-authorized retention reports, and explicit rights confirmation plus original-media upload for processing. YouTube APIs do not provide downloadable video streams. Legal/policy sign-off remains a launch-checklist item for the C7 go/no-go — tracked in `docs/GO-LIVE-CHECKLIST.md` §5.
 - *Direct upload:* **P0** — upload endpoints already ship
   (`studio.controller`, `clip.service`) with `UPLOAD_MAX_SIZE_BYTES`.
 - *Google OAuth:* optional — enabled automatically when credentials are

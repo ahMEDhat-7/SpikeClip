@@ -19,6 +19,7 @@ export interface YoutubeVideo {
   likeCount: string;
   commentCount: string;
   privacyStatus: string;
+  channelTitle?: string;
   tags?: string[];
   categoryId?: string;
   defaultLanguage?: string;
@@ -50,4 +51,11 @@ export interface YoutubeVideoAnalytics {
 export interface ListVideosOptions {
   maxResults?: number;
   pageToken?: string;
+}
+
+/** Creator-authorized retention signals; these are not the Studio UI heatmap. */
+export interface YoutubeVideoRetentionPoint {
+  elapsedVideoTimeRatio: number;
+  audienceWatchRatio: number;
+  relativeRetentionPerformance: number;
 }

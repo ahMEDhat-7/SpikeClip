@@ -34,6 +34,7 @@ function makeService(options: {
     findById: jest.fn().mockResolvedValue(options.source ?? {
       id: "source-1", projectId: "project-1", rightsConfirmed: true,
       youtubeUrl: "https://www.youtube.com/watch?v=abcdefghijk", duration: 60,
+      mediaStatus: "available", storageKey: "sources/project-1/source-1/authorized-original.mp4",
     }),
   };
   const userRepo = {
@@ -47,8 +48,8 @@ function makeService(options: {
     upload: jest.fn().mockResolvedValue("clips/project-1/clip.mp4"),
     delete: jest.fn().mockResolvedValue(undefined),
     getSignedUrl: jest.fn().mockResolvedValue("https://storage.test/signed"),
+    createReadStream: jest.fn(),
   };
-  const ytdlp = { downloadSection: jest.fn().mockResolvedValue(undefined) };
   const service = new ClipService(
     clipRepo as never,
     sceneRepo as never,
@@ -56,9 +57,8 @@ function makeService(options: {
     userRepo as never,
     access as never,
     storage as never,
-    ytdlp as never,
   );
-  return { service, clipRepo, sceneRepo, sourceRepo, userRepo, access, storage, ytdlp };
+  return { service, clipRepo, sceneRepo, sourceRepo, userRepo, access, storage };
 }
 
 describe("ClipService project isolation and editor exports", () => {

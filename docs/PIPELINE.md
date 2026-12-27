@@ -33,7 +33,7 @@
 
 | Job | Description |
 |-----|-------------|
-| **Build Base Image** | Shared base with ffmpeg, yt-dlp, Python |
+| **Build Base Image** | Shared base with FFmpeg |
 | **Build Docker Images** | API + Web production images (multi-stage) |
 | **Container Connectivity** | Full stack integration test (Postgres → Redis → MinIO → API → Web) |
 | **Push to Docker Hub** | On push to `main` (tags: `latest`, `sha`, `main`) or `develop` (tags: `sha`, `develop`) |
@@ -118,9 +118,10 @@ SpikeClip should no longer treat a pasted YouTube URL as the primary source of t
 
 The existing video-processing capabilities remain useful, especially:
 
-yt-dlp
+official YouTube Data/Analytics APIs
+rights-gated original-media uploads
 FFmpeg
-heatmap processing
+creator retention analysis
 scene selection
 captions
 vertical cropping
@@ -348,8 +349,7 @@ Extract usable YouTube source information into the SpikeClip project.
 The Extract phase replaces the current:
 
 URL Input
-→ POST /api/jobs
-→ yt-dlp metadata
+→ official YouTube Data API metadata
 
 flow.
 
@@ -494,33 +494,15 @@ When a source needs actual media:
 
 ProjectSource
     ↓
-Source Acquisition Job
+Rights confirmation
     ↓
-yt-dlp
+Original-media upload
     ↓
-Storage
+Private object storage
     ↓
 ProjectSource.mediaStatus = AVAILABLE
 
-Use the existing yt-dlp infrastructure where possible.
-
-The MCP does not need to download the media.
-
-The existing:
-
-YtdlpService
-
-can remain, but should become a media acquisition service rather than the primary YouTube integration.
-
-Recommended:
-
-YoutubeStudioMcpService
-        ↓
-metadata/account operations
-
-YoutubeMediaService
-        ↓
-yt-dlp/media operations
+YouTube Data API supplies metadata; YouTube Analytics API supplies retention reports only for creator-owned videos. Neither API provides downloadable video streams. Never scrape a watch URL or create synthetic media keys.
 
 11. Extract — Source Validation
 The old validation:
@@ -956,15 +938,13 @@ with dependencies.
 The Source Worker should:
 
 Receive source ID.
-Check whether source media already exists.
-If available, reuse it.
-Otherwise invoke YoutubeMediaService.
-Download the required media.
-Validate the media.
-Store it in MinIO/local storage.
-Update ProjectSource.mediaStatus.
-Return storage reference.
-Do not download the same source separately for every clip.
+Require a persisted rights confirmation.
+Require `mediaStatus = available` and a real private `storageKey`.
+Read the user-uploaded original from MinIO/local storage.
+Fail with an actionable upload requirement when media is absent.
+Never download a YouTube watch URL or synthesize a storage reference.
+Return the existing storage reference.
+Do not duplicate the same source separately for every clip.
 
 27. Clip Worker
 Retain the existing 10-step pipeline.
@@ -978,7 +958,7 @@ shared source
 
 over:
 
-new yt-dlp download
+any YouTube URL downloader
 
 for every clip.
 
@@ -1290,14 +1270,13 @@ analytics
 comments
 thumbnails
 
-YoutubeMediaService
+Authorized source upload service
 
 Responsibilities:
 
-yt-dlp
-media acquisition
-media validation
-storage
+rights confirmation
+media type/size validation
+private storage hand-off
 
 ProjectService
 
@@ -1796,8 +1775,7 @@ exportId
 
 Logs should identify:
 
-MCP call
-yt-dlp call
+YouTube Data/Analytics API call
 FFmpeg job
 BullMQ job
 storage operation
@@ -1836,8 +1814,8 @@ URL Input	YouTube Account / Video Browser
 useAnalyzeVideo	Project/source hooks
 JobsController	Project + Source controllers
 YoutubeUrl VO	YoutubeVideoId / YoutubeSource
-YtdlpService.extractMetadata	YoutubeStudioMcpService
-yt-dlp metadata	MCP metadata
+YtdlpService.extractMetadata	YoutubeDirectApiService.getPublicVideo
+unofficial scraped metadata	YouTube Data API metadata
 Job	Project / Source / Scene / Clip
 ProcessHeatmapUseCase	SceneGenerationService
 mergeHeatmapSpikes	Keep
@@ -1916,12 +1894,13 @@ YouTube video browser
 → add to Project
 
 Step 5 — Media Acquisition
-Refactor yt-dlp:
+No downloader service is used.
 
-YtdlpService
-→ YoutubeMediaService
+Rights confirmation
+→ original-media upload
+→ private object storage
 
-Make acquisition project/source based.
+Keep acquisition project/source based and fail closed when the uploaded original is absent.
 
 Step 6 — Scene Generation
 Move:

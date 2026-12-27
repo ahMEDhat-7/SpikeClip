@@ -202,6 +202,10 @@ export const auth = betterAuth({
         }),
       ),
   },
+  account: {
+    // YouTube creator tokens are used by background/API requests; never persist them in plaintext.
+    encryptOAuthTokens: true,
+  },
   socialProviders: {
     ...(googleClientId && googleClientSecret
       ? {
@@ -209,6 +213,13 @@ export const auth = betterAuth({
             clientId: googleClientId,
             clientSecret: googleClientSecret,
             redirectURI: googleCallbackURL,
+            scope: [
+              "openid",
+              "email",
+              "profile",
+              "https://www.googleapis.com/auth/youtube.readonly",
+              "https://www.googleapis.com/auth/yt-analytics.readonly",
+            ],
           },
         }
       : {}),

@@ -215,7 +215,7 @@ Delivered:
 
 Open gaps (must be closed before they affect users):
 1. **Pre-existing Google users have no `Account` rows**, so their Google identity no longer resolves to a user record. Decide: backfill `Account` rows from the legacy `oauthProvider`/`oauthProviderId` columns, or require those users to set a password / reauthenticate. Test duplicate email and account-linking behavior either way.
-2. **YouTube acquisition tokens**: the legacy token vault write path is gone with the passport flow, so YouTube OAuth must be reintroduced as its own Better Auth-connected flow (tracked as a production gap). Do not silently fall back to unauthenticated acquisition.
+2. **YouTube acquisition tokens — implemented in the current integration pass**: `POST /api/youtube/connect` uses Better Auth account linking to request YouTube Data API read and Analytics read scopes incrementally; the callback creates/refreshes the user's `YoutubeConnection`. Better Auth encrypts stored OAuth tokens (`account.encryptOAuthTokens: true`), and API calls select the local Better Auth account row by `userId` + `providerId`, then use Better Auth's `getAccessToken` / `refreshToken` APIs. Upload enumeration uses the channel's uploads playlist (`channels.list` → `playlistItems.list` → batched `videos.list`) rather than high-cost `search.list`. No public-data fallback is used for private channel operations; missing consent returns a reconnect/permission error.
 3. Email verification and password reset stay disabled until an email provider is chosen; when enabled, never assume password hashes are compatible — use a secure reset flow, never copy credentials.
 4. Invalidate any surviving legacy sessions once the backfill decision is made, and document the rollback plan.
 

@@ -34,7 +34,7 @@ export interface YoutubeConnection {
 
 export interface YoutubeApiPort {
   getStatus(): Promise<{ connected: boolean; connections: YoutubeConnection[] }>;
-  connect(): Promise<{ connectionId: string; channel: YoutubeChannel }>;
+  connect(): Promise<void>;
   getChannel(): Promise<YoutubeChannel>;
   listVideos(options?: { maxResults?: number; pageToken?: string }): Promise<{ items: YoutubeVideo[]; nextPageToken?: string }>;
   getVideo(videoId: string): Promise<YoutubeVideo>;

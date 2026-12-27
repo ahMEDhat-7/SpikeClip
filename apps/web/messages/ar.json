@@ -714,7 +714,9 @@
       "toastRemoveFailed": "تعذرت إزالة المصدر",
       "toastMakingClips": "جارٍ إنشاء {count, plural, one {مقطع واحد} other {# مقاطع}}",
       "toastMakeClipsFailed": "تعذر إنشاء المقاطع",
-      "toastAddSourceFailed": "تعذرت إضافة المصدر"
+      "toastAddSourceFailed": "تعذرت إضافة المصدر",
+      "toastMediaUploaded": "تم رفع الفيديو الأصلي. المصدر جاهز للمعالجة.",
+      "toastMediaUploadFailed": "تعذر رفع الفيديو الأصلي. حاول مرة أخرى."
     },
     "sources": {
       "rights": "الحقوق",
@@ -730,7 +732,8 @@
       "scanning": "جارٍ الفحص",
       "scanned": "تم الفحص",
       "quickScan": "فحص سريع",
-      "quickScanTitle": "فحص خريطة الحرارة فقط: يعثر على اللحظات دون إنتاج. الإنتاج الكامل يفعل ذلك وأكثر."
+      "quickScanTitle": "فحص خريطة الحرارة فقط: يعثر على اللحظات دون إنتاج. الإنتاج الكامل يفعل ذلك وأكثر.",
+      "uploadOriginal": "رفع الفيديو الأصلي"
     },
     "urlInput": {
       "invalidUrl": "أدخل رابط YouTube صالحًا للمشاهدة أو youtu.be أو التضمين.",
@@ -792,7 +795,7 @@
       "sectionSubtitle": "يعثر على اللحظات ويؤطرها رأسيًا ويضيف الترجمات وينتجها — تلقائيًا.",
       "refreshAria": "تحديث جولات الإنتاج",
       "sourceLabel": "المصدر",
-      "noEligibleSource": "لا يوجد مصدر بحقوق مؤكدة بعد",
+      "noEligibleSource": "أكد حقوق المعالجة وارفع الفيديو الأصلي لبدء المعالجة.",
       "selectSource": "اختر مصدرًا…",
       "startAria": "بدء جولة الإنتاج",
       "makeClips": "إنشاء المقاطع",

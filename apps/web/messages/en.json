@@ -714,7 +714,9 @@
       "toastRemoveFailed": "Failed to remove source",
       "toastMakingClips": "Making {count, plural, one {# clip} other {# clips}}",
       "toastMakeClipsFailed": "Failed to make clips",
-      "toastAddSourceFailed": "Failed to add source"
+      "toastAddSourceFailed": "Failed to add source",
+      "toastMediaUploaded": "Original video uploaded. Your source is ready for processing.",
+      "toastMediaUploadFailed": "Could not upload the original video. Please retry."
     },
     "sources": {
       "rights": "Rights",
@@ -730,7 +732,8 @@
       "scanning": "Scanning",
       "scanned": "Scanned",
       "quickScan": "Quick scan",
-      "quickScanTitle": "Heatmap-only scan: finds moments without rendering. Production does this and more."
+      "quickScanTitle": "Heatmap-only scan: finds moments without rendering. Production does this and more.",
+      "uploadOriginal": "Upload original"
     },
     "urlInput": {
       "invalidUrl": "Enter a valid YouTube watch, youtu.be, or embed URL.",
@@ -792,7 +795,7 @@
       "sectionSubtitle": "Finds moments, frames them vertically, captions and renders — automatically.",
       "refreshAria": "Refresh production runs",
       "sourceLabel": "Source",
-      "noEligibleSource": "No source with confirmed rights yet",
+      "noEligibleSource": "Confirm rights and upload an original video to enable processing.",
       "selectSource": "Select a source…",
       "startAria": "Start pipeline run",
       "makeClips": "Make clips",

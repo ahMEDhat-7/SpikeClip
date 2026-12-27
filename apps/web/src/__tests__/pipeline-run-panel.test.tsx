@@ -74,8 +74,8 @@ function makeRun(overrides: Partial<PipelineRunView> = {}): PipelineRunView {
 }
 
 const sources = [
-  { id: "source-1", title: "Owned video", youtubeUrl: "https://youtu.be/a", rightsConfirmed: true },
-  { id: "source-2", title: "Unconfirmed", youtubeUrl: "https://youtu.be/b", rightsConfirmed: false },
+  { id: "source-1", title: "Owned video", youtubeUrl: "https://youtu.be/a", rightsConfirmed: true, mediaStatus: "available" },
+  { id: "source-2", title: "Unconfirmed", youtubeUrl: "https://youtu.be/b", rightsConfirmed: false, mediaStatus: "pending" },
 ];
 
 function renderPanel(
@@ -104,7 +104,7 @@ describe("PipelineRunPanel (S-C C5)", () => {
     expect(screen.getByText(/No runs yet/)).toBeInTheDocument();
   });
 
-  it("only offers sources whose rights are confirmed", () => {
+  it("only offers sources with confirmed rights and uploaded media", () => {
     renderPanel();
     const select = screen.getByRole("combobox");
     const options = Array.from(select.querySelectorAll("option"));

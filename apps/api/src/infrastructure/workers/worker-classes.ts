@@ -45,7 +45,7 @@ export interface WorkerClassProfile {
 
 /**
  * Class assignment rationale:
- * - network: pulls remote data or calls external providers (yt-dlp, ASR).
+ * - network: pulls calls official metadata/analytics providers, processes authorized uploads and runs ASR.
  * - compute: CPU/disk media work that is not the render lane (legacy clip
  *   export via FFmpeg, scene generation).
  * - render: the dedicated RenderJob lane (OD-4, in-process concurrency 1).
@@ -56,7 +56,7 @@ export const WORKER_CLASS_PROFILES: Record<WorkerClass, WorkerClassProfile> = {
     name: "network",
     profile: "network and storage bound (acquisition / AI orchestration)",
     // `pipeline` is the S-B stage orchestrator: its stages pull remote media
-    // (yt-dlp) and call ASR — the same resource profile as `source`.
+    // (authorized media) and call ASR — the same resource profile as `source`.
     queues: [QueueName.SOURCE, QueueName.ANALYSIS, QueueName.CONTENT_UNDERSTANDING, QueueName.PIPELINE],
     workers: ["source", "heatmap", "contentUnderstanding", "pipeline"],
     concurrencyEnvVars: [

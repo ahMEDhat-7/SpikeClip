@@ -163,8 +163,6 @@ export const FfmpegCodec = {
 
 export const VERTICAL_CROP_FILTER = "crop=ih*9/16:ih,scale=1080:1920";
 
-// ── yt-dlp Format String ────────────────────────────────────────────────────
-export const YTDLP_FORMAT = "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]";
 
 // ── Limits ──────────────────────────────────────────────────────────────────
 export const MAX_SCENES_PER_EXPORT = 25;

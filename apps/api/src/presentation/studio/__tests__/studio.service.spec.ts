@@ -16,9 +16,7 @@ function makeService(jobRepo: { findById: jest.Mock; update?: jest.Mock }) {
   return new StudioService(
     {} as never,
     {} as never,
-    {} as never,
     jobRepo as never,
-    { get: jest.fn(), set: jest.fn() } as never,
     storageMock as never,
     prismaMock as never
   );

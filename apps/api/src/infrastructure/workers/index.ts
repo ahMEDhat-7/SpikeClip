@@ -4,7 +4,6 @@ import { PrismaService } from "../database/prisma.service";
 import { AuthService } from "../auth/auth.service";
 import { StorageService } from "../storage/storage.interface";
 import { FfmpegService } from "../external/ffmpeg.service";
-import { YtdlpService } from "../external/ytdlp.service";
 import { createHeatmapWorker } from "./heatmap.worker";
 import { createClipWorker } from "./clip.worker";
 import { createSourceWorker } from "./source.worker";
@@ -57,21 +56,20 @@ function tryStartWorkers(
   prisma: PrismaService,
   authService: AuthService,
   storage: StorageService,
-  ffmpeg?: FfmpegService,
-  ytdlp?: YtdlpService
+  ffmpeg?: FfmpegService
 ): boolean {
   try {
     // B8: only the workers whose class is enabled start here. Classes are
     // process-level placement (a render container never constructs ASR or
     // packaging workers), so a disabled class costs nothing at runtime.
-    if (isEnabled("heatmap")) heatmapWorker = createHeatmapWorker(prisma, authService, ytdlp);
-    if (isEnabled("clip")) clipWorker = createClipWorker(prisma, storage, ffmpeg, ytdlp);
-    if (isEnabled("source")) sourceWorker = createSourceWorker(prisma, ytdlp, storage);
+    if (isEnabled("heatmap")) heatmapWorker = createHeatmapWorker(prisma, authService);
+    if (isEnabled("clip")) clipWorker = createClipWorker(prisma, storage, ffmpeg);
+    if (isEnabled("source")) sourceWorker = createSourceWorker(prisma);
     if (isEnabled("sceneGeneration")) {
-      sceneGenerationWorker = createSceneGenerationWorker(prisma, ytdlp);
+      sceneGenerationWorker = createSceneGenerationWorker(prisma);
     }
     if (isEnabled("projectExport")) {
-      projectExportWorker = createProjectExportWorker(prisma, storage, ytdlp);
+      projectExportWorker = createProjectExportWorker(prisma, storage);
     }
     // Stage 04 content understanding: same provider class the HTTP module
     // injects (env-configured), constructed here because workers are started
@@ -81,7 +79,6 @@ function tryStartWorkers(
         prisma,
         provider: new OpenAiCompatibleTranscriptionProvider(),
         ffmpeg: ffmpeg ?? new FfmpegService(),
-        ytdlp,
         storage,
       });
     }
@@ -93,9 +90,8 @@ function tryStartWorkers(
         prisma,
         storage,
         ffmpeg: ffmpeg ?? new FfmpegService(),
-        ytdlp,
         transcription: new OpenAiCompatibleTranscriptionProvider(),
-        sceneGeneration: createSceneGenerationServiceForWorker(prisma, ytdlp),
+        sceneGeneration: createSceneGenerationServiceForWorker(prisma),
       });
       // AC-15 recovery: fire-and-forget so a Redis/DB blip during recovery
       // cannot block the other workers — a failure is logged and retried by
@@ -140,7 +136,6 @@ export function startWorkers(
   authService: AuthService,
   storage: StorageService,
   ffmpeg?: FfmpegService,
-  ytdlp?: YtdlpService,
   options?: { classes?: readonly WorkerClass[] }
 ): void {
   isShuttingDown = false;
@@ -156,9 +151,9 @@ export function startWorkers(
     return;
   }
 
-  if (!tryStartWorkers(prisma, authService, storage, ffmpeg, ytdlp)) {
+  if (!tryStartWorkers(prisma, authService, storage, ffmpeg)) {
     // Retry every 10 seconds until Redis is available
-    scheduleReconnect(prisma, authService, storage, ffmpeg, ytdlp);
+    scheduleReconnect(prisma, authService, storage, ffmpeg);
   }
   // Render worker is additive and non-fatal: start it regardless of the
   // legacy outcome, in its own isolation — but only when its class runs here.
@@ -173,19 +168,18 @@ function scheduleReconnect(
   prisma: PrismaService,
   authService: AuthService,
   storage: StorageService,
-  ffmpeg?: FfmpegService,
-  ytdlp?: YtdlpService
+  ffmpeg?: FfmpegService
 ): void {
   if (isShuttingDown) return;
 
   reconnectTimer = setTimeout(() => {
     if (isShuttingDown) return;
     logger.warn("Attempting worker reconnect...");
-    if (tryStartWorkers(prisma, authService, storage, ffmpeg, ytdlp)) {
+    if (tryStartWorkers(prisma, authService, storage, ffmpeg)) {
       logger.log("Workers reconnected successfully");
       if (enabledClasses.includes("render")) tryStartRenderWorker(prisma, storage);
     } else {
-      scheduleReconnect(prisma, authService, storage, ffmpeg, ytdlp);
+      scheduleReconnect(prisma, authService, storage, ffmpeg);
     }
   }, 10_000);
 }

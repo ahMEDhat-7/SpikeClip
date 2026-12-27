@@ -64,12 +64,8 @@ if ! command -v pnpm &> /dev/null; then
 fi
 echo "pnpm: $(pnpm -v)"
 
-# ── 8. Install yt-dlp ──
-echo "[8/13] Installing yt-dlp..."
-if ! command -v yt-dlp &> /dev/null; then
-    sudo apt-get install -y -qq python3-pip
-    sudo pip3 install --break-system-packages yt-dlp
-fi
+# ── 8. Media runtime ──
+echo "[8/13] FFmpeg is installed; original media is provided by authorized uploads."
 
 # ── 9. Create spikeclip user ──
 echo "[9/13] Setting up spikeclip user..."

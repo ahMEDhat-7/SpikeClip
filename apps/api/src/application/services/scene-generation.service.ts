@@ -1,20 +1,27 @@
 import { Injectable, Logger, Inject, Optional } from "@nestjs/common";
 import { PROJECT_SOURCE_REPOSITORY, type ProjectSourceRepository } from "../../domain/repositories/project-source.repository";
 import { PROJECT_SCENE_REPOSITORY, type ProjectSceneRepository } from "../../domain/repositories/project-scene.repository";
-import { YtdlpService } from "../../infrastructure/external/ytdlp.service";
-import { extractTopScenes, generateFallbackScenes, overlapRatio } from "@spikeclip/shared";
-import type { HeatmapSpike } from "@spikeclip/shared";
+import { YOUTUBE_STUDIO_PROVIDER, type YoutubeStudioProvider } from "../../domain/ports/youtube-studio.provider";
+import { generateFallbackScenes, overlapRatio } from "@spikeclip/shared";
 import { SemanticMomentsService } from "./semantic-moments.service";
 
 /**
  * Stage 05 discovery orchestration (docs/PIPELINE-SPECIFICATION.md §7).
  *
- * Retention (heatmap) data is used when legitimately available, duration-based
- * fallback covers the rest, and — when the source has been transcribed —
+ * Official YouTube Data API metadata is used for public video facts. The API
+ * does not expose the Studio heatmap, so duration-based fallback is explicit;
+ * when the source has been transcribed —
  * transcript-driven semantic candidates are appended so discovery is never
  * heatmap-only (FR-008). Semantic candidates that describe a moment already
  * persisted by a retention signal are dropped instead of duplicated.
  */
+
+function parseIsoDurationSeconds(value: string): number {
+  const match = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?$/.exec(value);
+  if (!match) return 0;
+  return Number(match[1] ?? 0) * 3600 + Number(match[2] ?? 0) * 60 + Number(match[3] ?? 0);
+}
+
 @Injectable()
 export class SceneGenerationService {
   private readonly logger = new Logger(SceneGenerationService.name);
@@ -22,7 +29,7 @@ export class SceneGenerationService {
   constructor(
     @Inject(PROJECT_SOURCE_REPOSITORY) private readonly sourceRepo: ProjectSourceRepository,
     @Inject(PROJECT_SCENE_REPOSITORY) private readonly sceneRepo: ProjectSceneRepository,
-    private readonly ytdlpService: YtdlpService,
+    @Inject(YOUTUBE_STUDIO_PROVIDER) private readonly youtube: YoutubeStudioProvider,
     // Optional so callers without a transcript path keep working; the worker
     // module always provides it.
     @Optional() private readonly momentsService?: SemanticMomentsService,
@@ -37,12 +44,14 @@ export class SceneGenerationService {
     await this.sourceRepo.update(sourceId, { sourceStatus: "analyzing" });
 
     try {
-      const metadata = await this.ytdlpService.extractMetadata(source.youtubeUrl);
-      const heatmap: HeatmapSpike[] = metadata.heatmap ?? [];
+      const metadata = await this.youtube.getPublicVideo(source.youtubeVideoId);
+      // Public YouTube Data API metadata does not expose the Studio heatmap or
+      // creator retention report. Use a clearly labelled duration fallback;
+      // semantic transcript candidates are ranked alongside it below.
       const analyticsJson = {
-        viewCount: metadata.viewCount,
-        uploadDate: metadata.uploadDate,
-        channelName: metadata.channelName,
+        viewCount: Number(metadata.viewCount) || 0,
+        uploadDate: metadata.publishedAt,
+        channelName: metadata.channelTitle,
       };
 
       const persist: Array<{
@@ -53,48 +62,23 @@ export class SceneGenerationService {
         analysisJson: Record<string, unknown>;
       }> = [];
 
-      if (heatmap.length > 0) {
-        const scenes = extractTopScenes(heatmap);
-        for (const scene of scenes) {
-          const peakPct = Math.round(scene.peak_intensity * 100);
-          const avgPct = Math.round(scene.avg_intensity * 100);
-          const inTarget = scene.duration >= 15 && scene.duration <= 60;
-          const rank = persist.length + 1;
-          const explanation = `High viewer replay activity (peak: ${peakPct}%, avg: ${avgPct}%). Duration ${inTarget ? "fits" : "outside"} target range. Ranked #${rank} of ${scenes.length} candidates.`;
-          persist.push({
-            startTime: scene.start_time,
-            endTime: scene.end_time,
-            duration: scene.duration,
-            score: scene.score,
-            analysisJson: {
-              discovery: "heatmap",
-              peakIntensity: scene.peak_intensity,
-              avgIntensity: scene.avg_intensity,
-              confidence: scene.confidence,
-              capped: scene.capped,
-              explanation,
-            },
-          });
-        }
-      } else {
-        this.logger.log(`No heatmap for source ${sourceId}, using fallback discovery`);
-        const fallbackScenes = generateFallbackScenes(metadata.duration ?? 0);
-        for (const scene of fallbackScenes) {
-          persist.push({
-            startTime: scene.start_time,
-            endTime: scene.end_time,
-            duration: scene.duration,
-            score: scene.score,
-            analysisJson: {
-              discovery: "fallback",
-              peakIntensity: scene.peak_intensity,
-              avgIntensity: scene.avg_intensity,
-              confidence: scene.confidence,
-              capped: scene.capped,
-              explanation: scene.explanation,
-            },
-          });
-        }
+      this.logger.log(`YouTube retention is not exposed by public metadata for source ${sourceId}; using duration fallback`);
+      const fallbackScenes = generateFallbackScenes(parseIsoDurationSeconds(metadata.duration));
+      for (const scene of fallbackScenes) {
+        persist.push({
+          startTime: scene.start_time,
+          endTime: scene.end_time,
+          duration: scene.duration,
+          score: scene.score,
+          analysisJson: {
+            discovery: "fallback",
+            peakIntensity: scene.peak_intensity,
+            avgIntensity: scene.avg_intensity,
+            confidence: scene.confidence,
+            capped: scene.capped,
+            explanation: scene.explanation,
+          },
+        });
       }
 
       // Transcript-driven candidates (FR-008): appended only when they do not
@@ -146,7 +130,7 @@ export class SceneGenerationService {
         await this.sourceRepo.update(sourceId, {
           sourceStatus: "error",
           errorMessage:
-            "No discovery strategy produced candidate scenes (heatmap, duration fallback and transcript)",
+            "No discovery strategy produced candidate scenes (duration fallback and transcript)",
         });
         return { sceneCount: 0, sourceStatus: "error" };
       }
@@ -179,7 +163,7 @@ export class SceneGenerationService {
       }
 
       this.logger.log(
-        `Generated ${persist.length} scenes for source ${sourceId} (${persist.length - semanticCreated} retention/fallback, ${semanticCreated} semantic)`,
+        `Generated ${persist.length} scenes for source ${sourceId} (${persist.length - semanticCreated} duration-fallback, ${semanticCreated} semantic)`,
       );
       return { sceneCount: persist.length, sourceStatus: "completed" };
     } catch (error) {

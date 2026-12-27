@@ -1,4 +1,4 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger, ServiceUnavailableException } from "@nestjs/common";
 import { McpClient } from "./mcp-client";
 import type {
   YoutubeChannel,
@@ -6,6 +6,7 @@ import type {
   YoutubeChannelAnalytics,
   YoutubeVideoAnalytics,
   ListVideosOptions,
+  YoutubeVideoRetentionPoint,
 } from "./types";
 import type { YoutubeStudioProvider } from "../../domain/ports/youtube-studio.provider";
 
@@ -67,7 +68,7 @@ export class YoutubeStudioMcpService implements YoutubeStudioProvider {
 
   constructor(private readonly mcpClient: McpClient) {}
 
-  async getChannel(): Promise<YoutubeChannel> {
+  async getChannel(_userId: string): Promise<YoutubeChannel> {
     try {
       const result = (await this.mcpClient.callTool("youtube_channel_overview")) as McpChannelResponse;
       const channel = result?.items?.[0];
@@ -88,7 +89,7 @@ export class YoutubeStudioMcpService implements YoutubeStudioProvider {
     }
   }
 
-  async listVideos(options?: ListVideosOptions): Promise<{ items: YoutubeVideo[]; nextPageToken?: string }> {
+  async listVideos(_userId: string, options?: ListVideosOptions): Promise<{ items: YoutubeVideo[]; nextPageToken?: string }> {
     try {
       const result = (await this.mcpClient.callTool("youtube_list_videos", {
         max_results: options?.maxResults ?? 10,
@@ -123,7 +124,7 @@ export class YoutubeStudioMcpService implements YoutubeStudioProvider {
     }
   }
 
-  async getVideo(videoId: string): Promise<YoutubeVideo> {
+  async getVideo(_userId: string, videoId: string): Promise<YoutubeVideo> {
     try {
       const result = (await this.mcpClient.callTool("youtube_get_video", { video_id: videoId })) as McpVideoResponse;
       if (!result?.id) throw new Error(`Video ${videoId} not found`);
@@ -149,7 +150,7 @@ export class YoutubeStudioMcpService implements YoutubeStudioProvider {
     }
   }
 
-  async getChannelAnalytics(startDate: string, endDate: string): Promise<YoutubeChannelAnalytics> {
+  async getChannelAnalytics(_userId: string, startDate: string, endDate: string): Promise<YoutubeChannelAnalytics> {
     try {
       const result = (await this.mcpClient.callTool("youtube_channel_analytics", {
         start_date: startDate,
@@ -174,7 +175,7 @@ export class YoutubeStudioMcpService implements YoutubeStudioProvider {
     }
   }
 
-  async getVideoAnalytics(videoId: string, startDate: string, endDate: string): Promise<YoutubeVideoAnalytics[]> {
+  async getVideoAnalytics(_userId: string, videoId: string, startDate: string, endDate: string): Promise<YoutubeVideoAnalytics[]> {
     try {
       const result = (await this.mcpClient.callTool("youtube_video_analytics", {
         video_id: videoId,
@@ -197,4 +198,22 @@ export class YoutubeStudioMcpService implements YoutubeStudioProvider {
       throw error;
     }
   }
+
+  /** Public metadata is available through the configured YouTube MCP video lookup. */
+  async getPublicVideo(videoId: string): Promise<YoutubeVideo> {
+    return this.getVideo("", videoId);
+  }
+
+  /** This MCP adapter does not expose the Analytics retention report. Never fabricate a heatmap. */
+  async getVideoRetention(
+    _userId: string,
+    _videoId: string,
+    _startDate: string,
+    _endDate: string,
+  ): Promise<YoutubeVideoRetentionPoint[]> {
+    throw new ServiceUnavailableException(
+      "Audience-retention reports are unavailable through the configured YouTube MCP provider. Use the direct YouTube Analytics integration for creator-authorized retention data.",
+    );
+  }
+
 }

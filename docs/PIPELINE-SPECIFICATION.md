@@ -192,8 +192,9 @@ are pending:
   `ContentMap` for the source short-circuits, and the
   `@@unique([projectSourceId, version])` constraint absorbs concurrent
   at-least-once deliveries (P2002 = already done).
-- Media is read from private storage when already acquired, otherwise a scoped
-  yt-dlp section download is used; temporary files are always cleaned up.
+- Media is read only from private storage after explicit rights confirmation
+  and original-media upload. Missing media fails closed; no watch-URL downloader
+  or synthetic storage key is used. Temporary files are always cleaned up.
 - `GET .../content-map` returns the latest version to the project owner only
   (404 for cross-tenant and unknown resources).
 - Provider: OpenAI-compatible `/audio/transcriptions` adapter

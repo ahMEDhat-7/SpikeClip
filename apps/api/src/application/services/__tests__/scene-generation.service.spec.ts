@@ -31,29 +31,34 @@ function createMockSceneRepo() {
 }
 
 function createMockYtdlp(
-  heatmap: Array<{ start_time: number; end_time: number; value: number }> = [],
-  duration?: number,
+  _legacyHeatmap: Array<{ start_time: number; end_time: number; value: number }> = [],
+  durationSeconds?: number,
 ) {
+  const duration = durationSeconds === undefined
+    ? ""
+    : `PT${Math.floor(durationSeconds / 60)}M${durationSeconds % 60}S`;
   return {
-    extractMetadata: jest.fn().mockResolvedValue({
-      heatmap,
+    getPublicVideo: jest.fn().mockResolvedValue({
+      id: "abc12345678",
+      title: "Test video",
+      description: "",
+      thumbnailUrl: "",
       duration,
-      viewCount: 100000,
-      uploadDate: "20260101",
-      channelName: "Test Channel",
+      publishedAt: "2026-01-01T00:00:00Z",
+      viewCount: "100000",
+      likeCount: "0",
+      commentCount: "0",
+      privacyStatus: "public",
+      channelTitle: "Test Channel",
     }),
-    downloadSection: jest.fn().mockResolvedValue(undefined),
   };
 }
 
 describe("SceneGenerationService", () => {
-  it("generates scenes from heatmap data", async () => {
+  it("generates scenes from official metadata duration", async () => {
     const sourceRepo = createMockSourceRepo();
     const sceneRepo = createMockSceneRepo();
-    const ytdlp = createMockYtdlp([
-      { start_time: 10, end_time: 20, value: 0.9 },
-      { start_time: 30, end_time: 40, value: 0.8 },
-    ]);
+    const ytdlp = createMockYtdlp([], 180);
 
     const service = new SceneGenerationService(
       sourceRepo as any,
@@ -73,7 +78,7 @@ describe("SceneGenerationService", () => {
   it("returns error status when no heatmap data and no duration for fallback", async () => {
     const sourceRepo = createMockSourceRepo();
     const sceneRepo = createMockSceneRepo();
-    const ytdlp = createMockYtdlp([]);
+    const ytdlp = createMockYtdlp([], 0);
 
     const service = new SceneGenerationService(
       sourceRepo as any,
@@ -156,11 +161,11 @@ describe("SceneGenerationService", () => {
     await expect(service.generateScenes("project-1", "source-1")).rejects.toThrow("Source not found");
   });
 
-  it("sets error status on ytdlp failure", async () => {
+  it("sets error status when official metadata lookup fails", async () => {
     const sourceRepo = createMockSourceRepo();
     const sceneRepo = createMockSceneRepo();
     const ytdlp = {
-      extractMetadata: jest.fn().mockRejectedValue(new Error("Network timeout")),
+      getPublicVideo: jest.fn().mockRejectedValue(new Error("Network timeout")),
     };
 
     const service = new SceneGenerationService(
@@ -238,10 +243,10 @@ describe("SceneGenerationService", () => {
   it("appends semantic candidates that no retention signal already covers", async () => {
     const sourceRepo = createMockSourceRepo();
     const sceneRepo = createMockSceneRepo();
-    const ytdlp = createMockYtdlp([{ start_time: 10, end_time: 40, value: 0.9 }]);
+    const ytdlp = createMockYtdlp([], 180);
     const moments = createMomentsService([
       rankedMoment("sem-a", 200, 240, 62),
-      rankedMoment("sem-b", 10, 40, 40), // overlaps the heatmap scene → dropped
+      rankedMoment("sem-b", 10, 40, 40), // overlaps the duration fallback → dropped
     ]);
 
     const service = new SceneGenerationService(
@@ -258,7 +263,7 @@ describe("SceneGenerationService", () => {
       (c: unknown[]) => c[0] as { analysisJson: Record<string, unknown>; score: number },
     );
     expect(result.sceneCount).toBe(created.length);
-    expect(created.some((c) => c.analysisJson.discovery === "heatmap")).toBe(true);
+    expect(created.some((c) => c.analysisJson.discovery === "fallback")).toBe(true);
     expect(created.some((c) => c.analysisJson.discovery === "semantic")).toBe(true);
 
     const semantic = created.find((c) => c.analysisJson.discovery === "semantic");
@@ -268,9 +273,9 @@ describe("SceneGenerationService", () => {
       startTime: 200,
       endTime: 240,
       duration: 40,
-      rank: 2,
+      rank: 4,
     });
-    // Ranking score is stored on the same 0…1 scale as heatmap scores.
+    // Semantic candidates share one global score order with duration fallbacks.
     expect(semantic?.score).toBeCloseTo(0.62, 5);
     expect(semantic?.analysisJson).toMatchObject({
       objective: "general",
@@ -285,10 +290,7 @@ describe("SceneGenerationService", () => {
   it("unified ranking (S-D D2): ranks are 1..n in non-increasing score order across strategies", async () => {
     const sourceRepo = createMockSourceRepo();
     const sceneRepo = createMockSceneRepo();
-    const ytdlp = createMockYtdlp([
-      { start_time: 10, end_time: 40, value: 0.9 },
-      { start_time: 60, end_time: 90, value: 0.4 },
-    ]);
+    const ytdlp = createMockYtdlp([], 180);
     const moments = createMomentsService([rankedMoment("sem-a", 200, 240, 62)]);
 
     const service = new SceneGenerationService(
@@ -310,10 +312,10 @@ describe("SceneGenerationService", () => {
     expect(created.every((c) => typeof c.score === "number")).toBe(true);
   });
 
-  it("keeps retention-only behaviour when discovery finds nothing", async () => {
+  it("keeps metadata fallback behaviour when transcript discovery finds nothing", async () => {
     const sourceRepo = createMockSourceRepo();
     const sceneRepo = createMockSceneRepo();
-    const ytdlp = createMockYtdlp([{ start_time: 10, end_time: 40, value: 0.9 }]);
+    const ytdlp = createMockYtdlp([], 180);
     const moments = createMomentsService([], "no_transcript");
 
     const service = new SceneGenerationService(
@@ -328,7 +330,7 @@ describe("SceneGenerationService", () => {
     expect(result.sourceStatus).toBe("completed");
     expect(result.sceneCount).toBe(sceneRepo.create.mock.calls.length);
     expect(sceneRepo.create).toHaveBeenCalledWith(
-      expect.objectContaining({ analysisJson: expect.objectContaining({ discovery: "heatmap" }) }),
+      expect.objectContaining({ analysisJson: expect.objectContaining({ discovery: "fallback" }) }),
     );
   });
 

@@ -91,6 +91,15 @@ export class ProjectApiClient implements ProjectApiPort {
     });
   }
 
+  async uploadSourceMedia(projectId: string, sourceId: string, file: File): Promise<ProjectSource> {
+    const form = new FormData();
+    form.append("file", file);
+    return fetchJson(`/api/projects/${projectId}/sources/${sourceId}/media`, {
+      method: "POST",
+      body: form,
+    });
+  }
+
   async listScenes(projectId: string): Promise<ProjectScene[]> {
     return fetchJson(`/api/projects/${projectId}/scenes`);
   }

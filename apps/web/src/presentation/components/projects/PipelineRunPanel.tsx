@@ -151,7 +151,7 @@ export function PipelineRunPanel({
   sources,
 }: {
   projectId: string;
-  sources: ReadonlyArray<{ id: string; title: string | null; youtubeUrl: string; rightsConfirmed: boolean }>;
+  sources: ReadonlyArray<{ id: string; title: string | null; youtubeUrl: string; rightsConfirmed: boolean; mediaStatus: string }>;
 }) {
   const t = useTranslations("workspace.pipeline");
   const locale = useLocale() as AppLocale;
@@ -159,7 +159,10 @@ export function PipelineRunPanel({
   const [selectedSourceId, setSelectedSourceId] = useState<string>("");
   const userPicked = useRef(false);
 
-  const startableSources = useMemo(() => sources.filter((source) => source.rightsConfirmed), [sources]);
+  const startableSources = useMemo(
+    () => sources.filter((source) => source.rightsConfirmed && source.mediaStatus === "available"),
+    [sources],
+  );
 
   // One eligible source → preselect it, so the primary action is one click.
   useEffect(() => {

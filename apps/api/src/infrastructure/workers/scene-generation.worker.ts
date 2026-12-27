@@ -1,7 +1,6 @@
 import { Logger } from "@nestjs/common";
 import { Job as BullMQJob, Worker } from "bullmq";
 import { PrismaService } from "../database/prisma.service";
-import { YtdlpService } from "../external/ytdlp.service";
 import { publishProgress } from "../redis/progress-publisher";
 import { createSceneGenerationServiceForWorker } from "../../application/services/scene-generation.module";
 
@@ -35,10 +34,9 @@ const connectionOptions = {
  */
 export function createSceneGenerationWorker(
   prisma: PrismaService,
-  ytdlp?: YtdlpService
 ): Worker {
   const logger = new Logger("SceneGenerationWorker");
-  const service = createSceneGenerationServiceForWorker(prisma, ytdlp);
+  const service = createSceneGenerationServiceForWorker(prisma);
 
   const worker = new Worker(
     "scene-generation",
