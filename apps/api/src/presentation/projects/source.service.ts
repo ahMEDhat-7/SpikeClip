@@ -125,50 +125,57 @@ export class SourceService {
     sourceId: string,
     file: { path: string; size: number; mimetype: string; originalname: string },
   ) {
-    await this.access.requireEdit(projectId, userId);
-    const source = await this.sourceRepo.findById(sourceId);
-    if (!source || source.projectId !== projectId) throw new NotFoundException("Source not found");
-    if (!source.rightsConfirmed) {
-      throw new BadRequestException("Confirm that you have the rights to process this video before uploading its media.");
-    }
-    if (!file?.path || !Number.isFinite(file.size) || file.size <= 0) {
-      throw new BadRequestException("A non-empty video file is required.");
-    }
-    // Never derive a filesystem or object-storage path segment from the
-    // client filename. Select a fixed extension from the accepted media type.
-    const extension = (() => {
-      switch (file.mimetype) {
-        case "video/mp4": return "mp4";
-        case "video/quicktime": return "mov";
-        case "video/x-m4v": return "m4v";
-        case "video/webm": return "webm";
-        case "video/x-matroska": return "mkv";
-        default: return null;
-      }
-    })();
-    if (extension === null) {
-      throw new BadRequestException("Unsupported video format. Upload MP4, MOV, M4V, WebM, or MKV media.");
-    }
-    if (file.size > 2 * 1024 * 1024 * 1024) {
-      throw new BadRequestException("Video file exceeds the 2 GiB upload limit.");
-    }
+    if (!file?.path) throw new BadRequestException("A non-empty video file is required.");
 
-    const storageKey = `sources/${projectId}/${sourceId}/authorized-original.${extension}`;
+    // Multer has already written the temporary file. Always remove it, even
+    // when authorization, validation, or persistence fails.
     try {
-      await this.storage.uploadFromFile(file.path, storageKey, file.mimetype);
-      const updated = await this.sourceRepo.update(sourceId, {
-        mediaStatus: "available",
-        storageKey,
-        errorMessage: null,
-      });
-      return updated.toRaw();
-    } catch {
-      await this.storage.delete(storageKey).catch(() => undefined);
-      await this.sourceRepo.update(sourceId, {
-        mediaStatus: "error",
-        errorMessage: "The uploaded video could not be persisted. Please retry.",
-      }).catch(() => undefined);
-      throw new BadRequestException("The uploaded video could not be saved to storage. Please retry.");
+      await this.access.requireEdit(projectId, userId);
+      const source = await this.sourceRepo.findById(sourceId);
+      if (!source || source.projectId !== projectId) throw new NotFoundException("Source not found");
+      if (!source.rightsConfirmed) {
+        throw new BadRequestException("Confirm that you have the rights to process this video before uploading its media.");
+      }
+      if (!Number.isFinite(file.size) || file.size <= 0) {
+        throw new BadRequestException("A non-empty video file is required.");
+      }
+
+      // Never derive a filesystem or object-storage path segment from the
+      // client filename. Select a fixed extension from the accepted media type.
+      const extension = (() => {
+        switch (file.mimetype) {
+          case "video/mp4": return "mp4";
+          case "video/quicktime": return "mov";
+          case "video/x-m4v": return "m4v";
+          case "video/webm": return "webm";
+          case "video/x-matroska": return "mkv";
+          default: return null;
+        }
+      })();
+      if (extension === null) {
+        throw new BadRequestException("Unsupported video format. Upload MP4, MOV, M4V, WebM, or MKV media.");
+      }
+      if (file.size > 2 * 1024 * 1024 * 1024) {
+        throw new BadRequestException("Video file exceeds the 2 GiB upload limit.");
+      }
+
+      const storageKey = `sources/${projectId}/${sourceId}/authorized-original.${extension}`;
+      try {
+        await this.storage.uploadFromFile(file.path, storageKey, file.mimetype);
+        const updated = await this.sourceRepo.update(sourceId, {
+          mediaStatus: "available",
+          storageKey,
+          errorMessage: null,
+        });
+        return updated.toRaw();
+      } catch {
+        await this.storage.delete(storageKey).catch(() => undefined);
+        await this.sourceRepo.update(sourceId, {
+          mediaStatus: "error",
+          errorMessage: "The uploaded video could not be persisted. Please retry.",
+        }).catch(() => undefined);
+        throw new BadRequestException("The uploaded video could not be saved to storage. Please retry.");
+      }
     } finally {
       await unlink(file.path).catch(() => undefined);
     }
