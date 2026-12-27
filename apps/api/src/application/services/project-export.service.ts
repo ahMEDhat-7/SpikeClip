@@ -82,9 +82,14 @@ export class ProjectExportService {
     if (!user) {
       throw new NotFoundException("User not found");
     }
-    if (user.clipsLimit !== UNLIMITED && user.clipsUsed + sceneIds.length > user.clipsLimit) {
+    await this.userRepo.checkAndResetMonthlyUsage(userId, user.analysesResetAt);
+    const refreshedUser = await this.userRepo.findById(userId);
+    if (!refreshedUser) {
+      throw new NotFoundException("User not found");
+    }
+    if (refreshedUser.clipsLimit !== UNLIMITED && refreshedUser.clipsUsed + sceneIds.length > refreshedUser.clipsLimit) {
       throw new BadRequestException(
-        `Clip export limit reached. You have ${user.clipsLimit - user.clipsUsed} clips remaining on your current plan.`,
+        `Clip export limit reached. You have ${refreshedUser.clipsLimit - refreshedUser.clipsUsed} clips remaining on your current plan.`,
       );
     }
     const reserved = await this.userRepo.incrementClips(userId, sceneIds.length);
