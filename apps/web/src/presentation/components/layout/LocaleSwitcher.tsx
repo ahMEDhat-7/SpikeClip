@@ -76,7 +76,10 @@ export function LocaleSwitcher({ overHero = false }: { overHero?: boolean }) {
               hrefLang={target}
               role="menuitemradio"
               aria-checked={target === locale}
-              onClick={() => setOpen(false)}
+              onClick={() => {
+                document.cookie = `NEXT_LOCALE=${target}; path=/; max-age=31536000; samesite=lax`;
+                setOpen(false);
+              }}
               className="flex min-h-11 items-center justify-between gap-3 rounded-sm px-3 text-sm text-foreground transition-colors hover:bg-surface-hover"
             >
               <span dir={target === "ar" ? "rtl" : "ltr"}>

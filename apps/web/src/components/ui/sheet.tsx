@@ -10,12 +10,14 @@ export function Sheet({
   title,
   description,
   onClose,
+  closeLabel = "Close",
   children,
 }: {
   readonly open: boolean;
   readonly title: string;
   readonly description?: string;
   readonly onClose: () => void;
+  readonly closeLabel?: string;
   readonly children: React.ReactNode;
 }) {
   const titleId = useId();
@@ -60,7 +62,7 @@ export function Sheet({
             type="button"
             onClick={onClose}
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-surface-hover hover:text-foreground"
-            aria-label="Close"
+            aria-label={closeLabel}
           >
             <X className="h-5 w-5" aria-hidden />
           </button>

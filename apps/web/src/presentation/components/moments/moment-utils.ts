@@ -19,9 +19,10 @@ export function momentInsight(scene: Pick<ProjectScene, "analysisJson">): Moment
   return { discovery, explanation, peak, tightened: optimized?.changed === true };
 }
 
-export const DISCOVERY_LABEL: Record<MomentInsight["discovery"], string> = {
-  heatmap: "Replay spike",
-  semantic: "Strong content",
-  fallback: "Evenly sampled",
-  unknown: "Moment",
+/** Message keys under `workspace.moments.discovery` for each discovery signal. */
+export const DISCOVERY_KEYS: Record<MomentInsight["discovery"], string> = {
+  heatmap: "heatmap",
+  semantic: "semantic",
+  fallback: "fallback",
+  unknown: "unknown",
 };

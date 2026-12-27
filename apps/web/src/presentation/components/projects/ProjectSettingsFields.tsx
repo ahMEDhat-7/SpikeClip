@@ -9,6 +9,7 @@
  * produce a 400 here too, never a silent default.
  */
 import type { ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import { AutomationMode, DurationProfile, ProjectLanguage, OutputProfile, OBJECTIVE_PROFILES } from "@spikeclip/shared";
 
 export interface ProjectSettingsValues {
@@ -93,11 +94,12 @@ export function ProjectSettingsFields({
   idPrefix: string;
   disabled?: boolean;
 }) {
+  const t = useTranslations("workspace.settings");
   const patch = (partial: Partial<ProjectSettingsValues>) => onChange({ ...values, ...partial });
 
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-      <Field label="Automation mode" htmlFor={`${idPrefix}-mode`}>
+      <Field label={t("automationMode")} htmlFor={`${idPrefix}-mode`}>
         <select
           id={`${idPrefix}-mode`}
           className={SELECT_CLASS}
@@ -105,12 +107,12 @@ export function ProjectSettingsFields({
           disabled={disabled}
           onChange={(event) => patch({ mode: event.target.value as ProjectSettingsValues["mode"] })}
         >
-          <option value={AutomationMode.ASSISTED}>Assisted (review before edit)</option>
-          <option value={AutomationMode.AUTOMATIC}>Automatic (minimal interaction)</option>
+          <option value={AutomationMode.ASSISTED}>{t("assisted")}</option>
+          <option value={AutomationMode.AUTOMATIC}>{t("automatic")}</option>
         </select>
       </Field>
 
-      <Field label="Language" htmlFor={`${idPrefix}-language`}>
+      <Field label={t("language")} htmlFor={`${idPrefix}-language`}>
         <select
           id={`${idPrefix}-language`}
           className={SELECT_CLASS}
@@ -118,13 +120,13 @@ export function ProjectSettingsFields({
           disabled={disabled}
           onChange={(event) => patch({ language: event.target.value as ProjectSettingsValues["language"] })}
         >
-          <option value={ProjectLanguage.AUTO}>Auto-detect</option>
-          <option value={ProjectLanguage.ARABIC}>Arabic</option>
-          <option value={ProjectLanguage.ENGLISH}>English</option>
+          <option value={ProjectLanguage.AUTO}>{t("autoDetect")}</option>
+          <option value={ProjectLanguage.ARABIC}>{t("arabic")}</option>
+          <option value={ProjectLanguage.ENGLISH}>{t("english")}</option>
         </select>
       </Field>
 
-      <Field label="Number of clips (1–20)" htmlFor={`${idPrefix}-clipCount`}>
+      <Field label={t("clipCount")} htmlFor={`${idPrefix}-clipCount`}>
         <input
           id={`${idPrefix}-clipCount`}
           type="number"
@@ -142,7 +144,7 @@ export function ProjectSettingsFields({
         />
       </Field>
 
-      <Field label="Duration profile" htmlFor={`${idPrefix}-durationProfile`}>
+      <Field label={t("durationProfile")} htmlFor={`${idPrefix}-durationProfile`}>
         <select
           id={`${idPrefix}-durationProfile`}
           className={SELECT_CLASS}
@@ -154,13 +156,13 @@ export function ProjectSettingsFields({
         >
           {Object.values(DurationProfile).map((profile) => (
             <option key={profile} value={profile}>
-              {profile === "flexible" ? "Flexible (15–60s)" : `${profile}s`}
+              {profile === "flexible" ? t("flexible") : t("seconds", { profile })}
             </option>
           ))}
         </select>
       </Field>
 
-      <Field label="Content objective" htmlFor={`${idPrefix}-objective`}>
+      <Field label={t("objective")} htmlFor={`${idPrefix}-objective`}>
         <select
           id={`${idPrefix}-objective`}
           className={SELECT_CLASS}
@@ -171,13 +173,13 @@ export function ProjectSettingsFields({
           {Object.values(OBJECTIVE_PROFILES).length > 0 &&
             Object.keys(OBJECTIVE_PROFILES).map((objective) => (
               <option key={objective} value={objective}>
-                {objective.charAt(0).toUpperCase() + objective.slice(1)}
+                {t(`objectives.${objective}`)}
               </option>
             ))}
         </select>
       </Field>
 
-      <Field label="Output profile" htmlFor={`${idPrefix}-outputProfile`}>
+      <Field label={t("outputProfile")} htmlFor={`${idPrefix}-outputProfile`}>
         <select
           id={`${idPrefix}-outputProfile`}
           className={SELECT_CLASS}
@@ -187,8 +189,8 @@ export function ProjectSettingsFields({
             patch({ outputProfile: event.target.value as ProjectSettingsValues["outputProfile"] })
           }
         >
-          <option value={OutputProfile.VERTICAL_916}>Vertical 9:16</option>
-          <option value={OutputProfile.SOURCE}>Source-compatible</option>
+          <option value={OutputProfile.VERTICAL_916}>{t("vertical916")}</option>
+          <option value={OutputProfile.SOURCE}>{t("sourceCompatible")}</option>
         </select>
       </Field>
     </div>

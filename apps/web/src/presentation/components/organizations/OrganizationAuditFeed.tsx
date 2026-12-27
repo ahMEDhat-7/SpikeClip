@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import {
   Card,
   CardContent,
@@ -9,6 +10,9 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatDate } from "@/i18n/format";
+import type { AppLocale } from "@/i18n/routing";
 import { History, RefreshCw } from "lucide-react";
 import {
   getOrganizationAudit,
@@ -29,6 +33,8 @@ type LoadState =
  * never appear in the data (the API excludes them by design).
  */
 export function OrganizationAuditFeed({ organizationId }: { organizationId: string }) {
+  const t = useTranslations("workspace.audit");
+  const locale = useLocale() as AppLocale;
   const [state, setState] = useState<LoadState>({ status: "loading" });
 
   const load = useCallback(async () => {
@@ -38,14 +44,22 @@ export function OrganizationAuditFeed({ organizationId }: { organizationId: stri
     } catch (err) {
       setState({
         status: "error",
-        message: err instanceof Error ? err.message : "Could not load activity",
+        message: err instanceof Error ? err.message : t("loadFailed"),
       });
     }
-  }, [organizationId]);
+  }, [organizationId, t]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  const actionLabel = (action: string): string => {
+    const key = `actions.${action.replace(/\./g, "_")}`;
+    if (t.has(key)) return t(key);
+    const tail = action.split(".").slice(1).join(" ").replace(/_/g, " ");
+    const label = tail.length > 0 ? tail : action;
+    return label.charAt(0).toUpperCase() + label.slice(1);
+  };
 
   return (
     <Card>
@@ -53,34 +67,30 @@ export function OrganizationAuditFeed({ organizationId }: { organizationId: stri
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <History className="h-5 w-5 text-primary" aria-hidden="true" />
-            <CardTitle className="text-base">Activity</CardTitle>
+            <CardTitle className="text-base">{t("title")}</CardTitle>
           </div>
-          <CardDescription>
-            Append-only record of sensitive organization actions.
-          </CardDescription>
+          <CardDescription>{t("description")}</CardDescription>
         </div>
-        <Button variant="ghost" size="sm" onClick={() => void load()} aria-label="Refresh activity">
+        <Button variant="ghost" size="sm" onClick={() => void load()} aria-label={t("refreshAria")}>
           <RefreshCw
             className={`h-3.5 w-3.5 ${state.status === "loading" ? "animate-spin" : ""}`}
           />
         </Button>
       </CardHeader>
       <CardContent>
-        {state.status === "loading" && (
-          <div className="h-24 bg-muted rounded-lg animate-pulse" aria-busy="true" />
-        )}
+        {state.status === "loading" && <Skeleton className="h-24 w-full rounded-lg" />}
 
         {state.status === "error" && (
           <div className="flex items-center justify-between gap-3 rounded-lg border border-destructive/20 bg-destructive/5 p-3">
             <p className="text-sm text-destructive">{state.message}</p>
             <Button variant="outline" size="sm" onClick={() => void load()}>
-              Retry
+              {t("retry")}
             </Button>
           </div>
         )}
 
         {state.status === "ready" && state.events.length === 0 && (
-          <p className="text-sm text-muted-foreground">No recorded activity yet.</p>
+          <p className="text-sm text-muted-foreground">{t("empty")}</p>
         )}
 
         {state.status === "ready" && state.events.length > 0 && (
@@ -92,7 +102,7 @@ export function OrganizationAuditFeed({ organizationId }: { organizationId: stri
               >
                 <div className="min-w-0 space-y-0.5">
                   <p className="text-sm">
-                    {humanizeAction(event.action)}
+                    {actionLabel(event.action)}
                     {event.metadata !== null && (
                       <span className="text-xs text-muted-foreground">
                         {" · "}
@@ -102,12 +112,12 @@ export function OrganizationAuditFeed({ organizationId }: { organizationId: stri
                   </p>
                   <p className="text-xs text-muted-foreground tabular-nums">
                     {event.actorUserId === null
-                      ? "system"
-                      : `actor ${event.actorUserId.slice(0, 8)}…`}{" "}
-                    · {new Date(event.createdAt).toLocaleString()}
+                      ? t("system")
+                      : t("actor", { id: event.actorUserId.slice(0, 8) })}{" "}
+                    · {formatDate(locale, new Date(event.createdAt), { dateStyle: "medium", timeStyle: "short" })}
                   </p>
                 </div>
-                <span className="shrink-0 text-xs font-mono text-muted-foreground">
+                <span className="shrink-0 font-mono text-xs text-muted-foreground">
                   {event.targetType}
                 </span>
               </li>
@@ -117,13 +127,6 @@ export function OrganizationAuditFeed({ organizationId }: { organizationId: stri
       </CardContent>
     </Card>
   );
-}
-
-/** `organization.member_role_changed` → `Member role changed`. */
-function humanizeAction(action: string): string {
-  const tail = action.split(".").slice(1).join(" ").replace(/_/g, " ");
-  const label = tail.length > 0 ? tail : action;
-  return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
 /** Compact, bounded metadata line — values are strings/numbers we wrote. */

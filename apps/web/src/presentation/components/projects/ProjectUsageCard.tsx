@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { formatFileSize } from "@/lib/format";
 import {
   getProjectUsage,
@@ -26,6 +28,7 @@ type LoadState =
  * for display (realistic storage sizes are far below 2^53).
  */
 export function ProjectUsageCard({ projectId }: { projectId: string }) {
+  const t = useTranslations("workspace.usage");
   const [state, setState] = useState<LoadState>({ status: "loading" });
 
   const load = useCallback(async () => {
@@ -39,10 +42,10 @@ export function ProjectUsageCard({ projectId }: { projectId: string }) {
           ? err.message
           : err instanceof Error
             ? err.message
-            : "Could not load usage";
+            : t("loadFailed");
       setState({ status: "error", message });
     }
-  }, [projectId]);
+  }, [projectId, t]);
 
   useEffect(() => {
     void load();
@@ -51,21 +54,21 @@ export function ProjectUsageCard({ projectId }: { projectId: string }) {
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between space-y-0">
-        <CardTitle className="text-base">Usage</CardTitle>
-        <Button variant="ghost" size="sm" onClick={() => void load()} aria-label="Refresh usage">
+        <CardTitle className="text-base">{t("title")}</CardTitle>
+        <Button variant="ghost" size="sm" onClick={() => void load()} aria-label={t("refreshAria")}>
           <RefreshCw className={`h-3.5 w-3.5 ${state.status === "loading" ? "animate-spin" : ""}`} />
         </Button>
       </CardHeader>
       <CardContent>
         {state.status === "loading" && (
-          <div className="h-24 bg-muted rounded-lg animate-pulse" aria-busy="true" />
+          <Skeleton className="h-24 w-full rounded-lg" />
         )}
 
         {state.status === "error" && (
           <div className="flex items-center justify-between gap-3 rounded-lg border border-destructive/20 bg-destructive/5 p-3">
             <p className="text-sm text-destructive">{state.message}</p>
             <Button variant="outline" size="sm" onClick={() => void load()}>
-              Retry
+              {t("retry")}
             </Button>
           </div>
         )}
@@ -77,34 +80,35 @@ export function ProjectUsageCard({ projectId }: { projectId: string }) {
 }
 
 function UsageBody({ report }: { report: ProjectUsageReport }) {
+  const t = useTranslations("workspace.usage");
   const costDollars = report.estimatedCost.totalMicros / 1_000_000;
   const storageBytes = Number(report.storage.totalBytes);
   const renderMinutes = Math.round((report.renders.processingMs / 60_000) * 100) / 100;
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-px overflow-hidden rounded-[8px] border border-hairline bg-hairline">
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-hairline bg-hairline sm:grid-cols-4">
         <Stat
           icon={<AudioLines className="h-3.5 w-3.5" aria-hidden="true" />}
-          label="Transcription"
-          value={`${report.transcription.count} run${report.transcription.count === 1 ? "" : "s"}`}
-          sub={`${report.transcription.minutes} min analyzed`}
+          label={t("transcription")}
+          value={t("runsCount", { count: report.transcription.count })}
+          sub={t("minutesAnalyzed", { minutes: report.transcription.minutes })}
         />
         <Stat
           icon={<Clapperboard className="h-3.5 w-3.5" aria-hidden="true" />}
-          label="Renders"
+          label={t("renders")}
           value={`${report.renders.count}`}
-          sub={`${report.renders.succeeded} ok · ${report.renders.failed} failed`}
+          sub={t("rendersBreakdown", { succeeded: report.renders.succeeded, failed: report.renders.failed })}
         />
         <Stat
           icon={<HardDrive className="h-3.5 w-3.5" aria-hidden="true" />}
-          label="Storage"
+          label={t("storage")}
           value={formatFileSize(storageBytes)}
-          sub={`${report.storage.byKind.length} kind${report.storage.byKind.length === 1 ? "" : "s"}`}
+          sub={t("kindsCount", { count: report.storage.byKind.length })}
         />
         <Stat
           icon={<Package className="h-3.5 w-3.5" aria-hidden="true" />}
-          label="Exports"
+          label={t("exports")}
           value={`${report.exports.completed}/${report.exports.count}`}
           sub={formatFileSize(report.exports.bytes)}
         />
@@ -113,33 +117,32 @@ function UsageBody({ report }: { report: ProjectUsageReport }) {
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
         <Coins className="h-3.5 w-3.5" aria-hidden="true" />
         <span>
-          Estimated cost:{" "}
+          {t("estimatedCost")}{" "}
           <span className="font-mono font-medium text-foreground">
             ${costDollars.toFixed(costDollars < 0.01 && costDollars > 0 ? 4 : 2)}
           </span>
         </span>
         <span aria-hidden="true">·</span>
-        <span className="font-mono">estimate table {report.estimatedCost.version}</span>
+        <span className="font-mono">{t("estimateTable", { version: report.estimatedCost.version })}</span>
       </div>
 
       {report.transcription.byProvider.length > 0 && (
         <p className="text-xs text-muted-foreground tabular-nums">
-          ASR:{" "}
+          {t("asr")}{" "}
           {report.transcription.byProvider
-            .map((p) => `${p.provider}/${p.model} (${p.count}×, ${p.minutes} min)`)
+            .map((p) => t("providerUsage", { provider: p.provider, model: p.model, count: p.count, minutes: p.minutes }))
             .join(" · ")}
         </p>
       )}
       {report.renders.processingMs > 0 && (
         <p className="text-xs text-muted-foreground tabular-nums">
-          Render processing time: {renderMinutes} min · output{" "}
-          {report.renders.outputMinutes} min
+          {t("renderTime", { renderMinutes, outputMinutes: report.renders.outputMinutes })}
         </p>
       )}
       {report.storage.byKind.length > 0 && (
         <p className="text-xs text-muted-foreground tabular-nums">
           {report.storage.byKind
-            .map((k) => `${k.kind}: ${formatFileSize(Number(k.bytes))} (${k.count})`)
+            .map((k) => t("storageKind", { kind: k.kind, size: formatFileSize(Number(k.bytes)), count: k.count }))
             .join(" · ")}
         </p>
       )}
@@ -159,12 +162,12 @@ function Stat({
   sub: string;
 }) {
   return (
-    <div className="bg-surface/40 p-3.5 space-y-1">
+    <div className="space-y-1 bg-surface/40 p-3.5">
       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
         {icon}
         {label}
       </div>
-      <p className="text-lg font-semibold font-mono leading-none tabular-nums">{value}</p>
+      <p className="font-mono text-lg font-semibold leading-none tabular-nums">{value}</p>
       <p className="text-xs text-muted-foreground tabular-nums">{sub}</p>
     </div>
   );

@@ -9,6 +9,52 @@ export interface StatusInfo {
   readonly tone: StatusTone;
 }
 
+/**
+ * Maps every known raw status to its key under `workspace.status`, so UI
+ * surfaces can localize the human word while `formatStatus` stays the
+ * English fallback for non-UI callers and unknown values.
+ */
+const STATUS_KEY: Record<string, string> = {
+  pending: "pending",
+  queued: "queued",
+  waiting: "waiting",
+  draft: "draft",
+  idle: "notStarted",
+  skipped: "manualStep",
+  deferred: "later",
+  running: "inProgress",
+  in_progress: "inProgress",
+  processing: "processing",
+  rendering: "rendering",
+  analyzing: "analyzing",
+  downloading: "downloading",
+  acquiring: "fetchingVideo",
+  active: "active",
+  completed: "done",
+  complete: "done",
+  done: "done",
+  succeeded: "done",
+  ready: "ready",
+  available: "ready",
+  pass: "passed",
+  passed: "passed",
+  pass_with_warnings: "readyWithWarnings",
+  warning: "needsLook",
+  awaiting_rights: "needsRights",
+  unavailable: "unavailable",
+  cancelled: "cancelled",
+  canceled: "cancelled",
+  failed: "failed",
+  error: "failed",
+  fail: "failed",
+  expired: "expired",
+};
+
+export function statusTranslationKey(raw: string | null | undefined): string | null {
+  if (!raw) return "unknown";
+  return STATUS_KEY[raw.toLowerCase()] ?? null;
+}
+
 const STATUS: Record<string, StatusInfo> = {
   pending: { label: "Waiting", tone: "neutral" },
   queued: { label: "Queued", tone: "neutral" },

@@ -15,6 +15,7 @@ export class User {
     public analysesResetAt?: Date,
     public readonly createdAt: Date = new Date(),
     public updatedAt: Date = new Date(),
+    public preferredLocale?: string,
   ) {}
 
   canAnalyze(): boolean {

@@ -108,7 +108,7 @@ export const authApi: AuthApiPort = {
     return parseJson<UserResponse>(res);
   },
 
-  async updateProfile(data: { name?: string }): Promise<UserResponse> {
+  async updateProfile(data: { name?: string; preferredLocale?: "en" | "ar" }): Promise<UserResponse> {
     const res = await fetch(`${API_BASE}/me`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },

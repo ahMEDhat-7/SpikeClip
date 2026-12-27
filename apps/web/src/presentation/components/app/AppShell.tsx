@@ -1,23 +1,19 @@
 "use client";
 
 /**
- * App shell for signed-in work routes (C6). Marketing chrome (floating
- * glass nav, footer, cursor glow) stays on marketing routes only; here a
- * slim sidebar (desktop) or top bar + drawer (mobile) keeps the work area
- * full-height and puts navigation where users expect it.
+ * App shell for signed-in work routes (C6, Phase 3). Marketing chrome stays
+ * on marketing routes only; here a slim sidebar (desktop) or top bar +
+ * drawer (mobile) keeps the work area full-height and puts navigation where
+ * users expect it. All copy is bilingual and links use locale-aware routing.
  */
 import { Link, usePathname } from "@/i18n/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useTheme } from "next-themes";
+import { useTranslations } from "next-intl";
 import { FolderKanban, LogOut, Menu, Moon, Sun, User, Users, X, Sparkles } from "lucide-react";
 import { useAuth } from "@/application/hooks/use-auth";
+import { LocaleSwitcher } from "@/presentation/components/layout/LocaleSwitcher";
 import { cn } from "@/lib/utils";
-
-const NAV = [
-  { href: "/projects", label: "Projects", icon: FolderKanban },
-  { href: "/organizations", label: "Organizations", icon: Users },
-  { href: "/profile", label: "Profile", icon: User },
-] as const;
 
 function Logo() {
   return (
@@ -36,9 +32,15 @@ function Logo() {
 
 function NavItems({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname() ?? "";
+  const t = useTranslations("common");
+  const nav = [
+    { href: "/projects", label: t("projects"), icon: FolderKanban },
+    { href: "/organizations", label: t("organizations"), icon: Users },
+    { href: "/profile", label: t("profile"), icon: User },
+  ] as const;
   return (
     <ul className="space-y-1">
-      {NAV.map(({ href, label, icon: Icon }) => {
+      {nav.map(({ href, label, icon: Icon }) => {
         const active = pathname === href || pathname.startsWith(`${href}/`);
         return (
           <li key={href}>
@@ -66,6 +68,8 @@ function NavItems({ onNavigate }: { onNavigate?: () => void }) {
 function AccountFooter() {
   const { user, logout } = useAuth();
   const { resolvedTheme, setTheme } = useTheme();
+  const t = useTranslations("workspace.shell");
+  const tCommon = useTranslations("common");
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const isDark = mounted && resolvedTheme === "dark";
@@ -77,7 +81,7 @@ function AccountFooter() {
       {user?.plan === "free" && (
         <div className="rounded-xl border border-hairline bg-surface p-3">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-medium">Free plan</span>
+            <span className="font-medium">{t("freePlan")}</span>
             <span className="tabular font-mono text-muted-foreground">
               {user.analysesUsed}/{user.analysesLimit}
             </span>
@@ -85,7 +89,7 @@ function AccountFooter() {
           <div
             className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-active"
             role="meter"
-            aria-label="Analyses used"
+            aria-label={t("analysesUsed")}
             aria-valuemin={0}
             aria-valuemax={user.analysesLimit}
             aria-valuenow={user.analysesUsed}
@@ -93,27 +97,28 @@ function AccountFooter() {
             <div className="h-full rounded-full heat-gradient" style={{ width: `${usagePct}%` }} />
           </div>
           <Link href="/pricing" className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary-text hover:underline">
-            <Sparkles className="h-3 w-3" aria-hidden /> Upgrade
+            <Sparkles className="h-3 w-3" aria-hidden /> {t("upgrade")}
           </Link>
         </div>
       )}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1">
+        <LocaleSwitcher />
         <button
           type="button"
           onClick={() => setTheme(isDark ? "light" : "dark")}
           className="flex min-h-11 flex-1 items-center gap-3 rounded-xl px-3 text-sm text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground"
-          aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+          aria-label={isDark ? t("switchToLight") : t("switchToDark")}
         >
           {isDark ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
-          {isDark ? "Light mode" : "Dark mode"}
+          {isDark ? t("lightMode") : t("darkMode")}
         </button>
         {user && (
           <button
             type="button"
             onClick={() => logout()}
             className="flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-surface-hover hover:text-danger"
-            aria-label="Sign out"
-            title="Sign out"
+            aria-label={tCommon("signOut")}
+            title={tCommon("signOut")}
           >
             <LogOut className="h-4 w-4" aria-hidden />
           </button>
@@ -132,6 +137,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const closeRef = useRef<HTMLButtonElement>(null);
+  const t = useTranslations("workspace.shell");
+  const tCommon = useTranslations("common");
 
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
@@ -153,7 +160,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="px-2">
             <Logo />
           </div>
-          <nav aria-label="App">
+          <nav aria-label={t("navLabel")}>
             <NavItems />
           </nav>
         </div>
@@ -166,7 +173,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           type="button"
           onClick={() => setOpen(true)}
           className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-surface-hover"
-          aria-label="Open menu"
+          aria-label={tCommon("openMenu")}
           aria-expanded={open}
         >
           <Menu className="h-5 w-5" aria-hidden />
@@ -174,8 +181,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       {open && (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-          <button type="button" aria-label="Close menu" className="absolute inset-0 bg-black/50" onClick={() => setOpen(false)} tabIndex={-1} />
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label={tCommon("toggleMenu")}>
+          <button type="button" aria-label={tCommon("closeMenu")} className="absolute inset-0 bg-black/50" onClick={() => setOpen(false)} tabIndex={-1} />
           <div className="absolute inset-y-0 start-0 flex w-72 max-w-[85vw] flex-col justify-between border-e border-hairline bg-background p-4 shadow-2xl">
             <div className="space-y-6">
               <div className="flex items-center justify-between">
@@ -185,12 +192,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   type="button"
                   onClick={() => setOpen(false)}
                   className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-surface-hover"
-                  aria-label="Close menu"
+                  aria-label={tCommon("closeMenu")}
                 >
                   <X className="h-5 w-5" aria-hidden />
                 </button>
               </div>
-              <nav aria-label="App">
+              <nav aria-label={t("navLabel")}>
                 <NavItems onNavigate={() => setOpen(false)} />
               </nav>
             </div>

@@ -10,6 +10,7 @@ export interface UserResponse {
   scenesLimit: number;
   clipsUsed: number;
   clipsLimit: number;
+  preferredLocale?: "en" | "ar";
   createdAt: string;
 }
 
@@ -37,5 +38,5 @@ export interface AuthApiPort {
   getGoogleSignInUrl(callbackUrl: string): Promise<string>;
   logout(): Promise<void>;
   getProfile(): Promise<UserResponse | null>;
-  updateProfile(data: { name?: string }): Promise<UserResponse>;
+  updateProfile(data: { name?: string; preferredLocale?: "en" | "ar" }): Promise<UserResponse>;
 }

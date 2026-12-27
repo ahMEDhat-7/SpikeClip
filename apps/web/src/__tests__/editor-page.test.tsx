@@ -1,3 +1,4 @@
+import { renderWithIntl } from "./test-utils";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { CaptionCue, EditDocumentV1 } from "@spikeclip/shared";
 import ProjectEditorPage from "@/app/[locale]/projects/[projectId]/editor/page";
@@ -235,7 +236,7 @@ describe("ProjectEditorPage (B7)", () => {
   });
 
   it("loads the head revision and shows the empty caption state", async () => {
-    render(<ProjectEditorPage />);
+    renderWithIntl(<ProjectEditorPage />);
     expect(await screen.findByText("Clip editor")).toBeTruthy();
     expect(await screen.findByTestId("cues-empty")).toBeTruthy();
     expect(screen.getByText(/Revision 0/)).toBeTruthy();
@@ -243,7 +244,7 @@ describe("ProjectEditorPage (B7)", () => {
   });
 
   it("seeds captions from the transcript into the document", async () => {
-    render(<ProjectEditorPage />);
+    renderWithIntl(<ProjectEditorPage />);
     await screen.findByTestId("cues-empty");
 
     fireEvent.click(screen.getByRole("button", { name: /Seed captions/ }));
@@ -258,7 +259,7 @@ describe("ProjectEditorPage (B7)", () => {
   });
 
   it("buffers a cue edit and saves it as a new revision", async () => {
-    render(<ProjectEditorPage />);
+    renderWithIntl(<ProjectEditorPage />);
     await screen.findByTestId("cues-empty");
     fireEvent.click(screen.getByRole("button", { name: /Seed captions/ }));
     await screen.findByTestId("cue-row-cue-0000");
@@ -287,7 +288,7 @@ describe("ProjectEditorPage (B7)", () => {
   });
 
   it("disables Save while the document is clean", async () => {
-    render(<ProjectEditorPage />);
+    renderWithIntl(<ProjectEditorPage />);
     await screen.findByTestId("cues-empty");
     const save = screen.getByRole("button", { name: /Save/ }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
@@ -299,7 +300,7 @@ describe("ProjectEditorPage (B7)", () => {
    * user clicking anything.
    */
   it("autosaves pending commands after an idle period", async () => {
-    render(<ProjectEditorPage />);
+    renderWithIntl(<ProjectEditorPage />);
     await screen.findByTestId("cues-empty");
     fireEvent.click(screen.getByRole("button", { name: /Seed captions/ }));
     await screen.findByTestId("cue-row-cue-0000");
@@ -330,7 +331,7 @@ describe("ProjectEditorPage (B7)", () => {
 
   /** B1 — Render must flush pending edits and render the saved revision. */
   it("saves pending edits before rendering the new revision", async () => {
-    render(<ProjectEditorPage />);
+    renderWithIntl(<ProjectEditorPage />);
     await screen.findByTestId("cues-empty");
     fireEvent.click(screen.getByRole("button", { name: /Seed captions/ }));
     await screen.findByTestId("cue-row-cue-0000");
@@ -350,7 +351,7 @@ describe("ProjectEditorPage (B7)", () => {
 
   /** B3 — typing must never be blocked by a save in flight. */
   it("keeps caption inputs editable while saving", async () => {
-    render(<ProjectEditorPage />);
+    renderWithIntl(<ProjectEditorPage />);
     await screen.findByTestId("cues-empty");
     fireEvent.click(screen.getByRole("button", { name: /Seed captions/ }));
     await screen.findByTestId("cue-row-cue-0000");

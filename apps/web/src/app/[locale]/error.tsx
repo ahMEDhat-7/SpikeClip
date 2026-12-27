@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { ErrorPage } from "@/presentation/components/ui/error-page";
 
 export default function Error({
@@ -9,10 +10,12 @@ export default function Error({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const t = useTranslations("workspace.errors");
   return (
     <ErrorPage
-      title="Something went wrong"
-      message="An unexpected error occurred. Please try again."
+      title={t("title")}
+      message={t("message")}
+      resetLabel={t("tryAgain")}
       error={error}
       reset={reset}
     />

@@ -178,6 +178,35 @@ describe("Auth (e2e)", () => {
       expect(meB.body.name).toBe(`${TAG}-self-b`);
       expect(meB.body.id).not.toBe(meA.body.id);
     });
+
+    it("persists the preferred interface locale and rejects unsupported locales", async () => {
+      const actor = await signUp("locale");
+
+      await request(app.getHttpServer())
+        .patch("/api/me")
+        .set("Cookie", actor.cookie)
+        .send({ preferredLocale: "ar" })
+        .expect(200);
+
+      const me = await request(app.getHttpServer())
+        .get("/api/me")
+        .set("Cookie", actor.cookie)
+        .expect(200);
+      expect(me.body.preferredLocale).toBe("ar");
+
+      await request(app.getHttpServer())
+        .patch("/api/me")
+        .set("Cookie", actor.cookie)
+        .send({ preferredLocale: "fr" })
+        .expect(400);
+
+      const reset = await request(app.getHttpServer())
+        .patch("/api/me")
+        .set("Cookie", actor.cookie)
+        .send({ preferredLocale: "en" })
+        .expect(200);
+      expect(reset.body.preferredLocale).toBe("en");
+    });
   });
 
   describe("POST /api/auth/sign-out", () => {

@@ -1,3 +1,4 @@
+import { renderWithIntl } from "./test-utils";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { ExportPackagesCard } from "@/presentation/components/projects/ExportPackagesCard";
@@ -39,7 +40,7 @@ function makePackage(overrides: Partial<ExportPackageView> = {}): ExportPackageV
 }
 
 function renderCard(hasCompletedClips = true) {
-  return render(
+  return renderWithIntl(
     <ApiProvider>
       <ExportPackagesCard projectId="proj-1" hasCompletedClips={hasCompletedClips} />
     </ApiProvider>,

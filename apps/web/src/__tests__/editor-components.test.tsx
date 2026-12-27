@@ -1,3 +1,4 @@
+import { renderWithIntl } from "./test-utils";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { CaptionCue, NormCropRect, VideoSegment } from "@spikeclip/shared";
 import { CaptionCueTable } from "@/presentation/components/editor/CaptionCueTable";
@@ -33,7 +34,7 @@ describe("CaptionCueTable", () => {
   const noop = () => undefined;
 
   it("renders each cue with its own direction and an RTL/LTR badge", () => {
-    render(
+    renderWithIntl(
       <CaptionCueTable
         cues={[arCue, enCue]}
         onTextChange={noop}
@@ -53,7 +54,7 @@ describe("CaptionCueTable", () => {
 
   it("commits text on blur only when it actually changed", () => {
     const onTextChange = jest.fn();
-    render(
+    renderWithIntl(
       <CaptionCueTable
         cues={[arCue]}
         onTextChange={onTextChange}
@@ -71,7 +72,7 @@ describe("CaptionCueTable", () => {
 
   it("never commits an empty caption", () => {
     const onTextChange = jest.fn();
-    render(
+    renderWithIntl(
       <CaptionCueTable
         cues={[arCue]}
         onTextChange={onTextChange}
@@ -88,7 +89,7 @@ describe("CaptionCueTable", () => {
 
   it("emits millisecond timings from the second-based inputs", () => {
     const onTimingChange = jest.fn();
-    render(
+    renderWithIntl(
       <CaptionCueTable
         cues={[arCue]}
         onTextChange={noop}
@@ -106,7 +107,7 @@ describe("CaptionCueTable", () => {
   it("deletes a cue and offers an add action", () => {
     const onDelete = jest.fn();
     const onAdd = jest.fn();
-    render(
+    renderWithIntl(
       <CaptionCueTable
         cues={[arCue]}
         onTextChange={noop}
@@ -123,7 +124,7 @@ describe("CaptionCueTable", () => {
 
   it("shows an empty state with the add action", () => {
     const onAdd = jest.fn();
-    render(
+    renderWithIntl(
       <CaptionCueTable
         cues={[]}
         onTextChange={noop}
@@ -144,7 +145,7 @@ describe("CropControls", () => {
 
   it("keeps the displayed frame 9:16 while the aspect lock is on", () => {
     const onChange = jest.fn();
-    render(
+    renderWithIntl(
       <CropControls
         crop={sourceCrop}
         sourceWidth={1920}
@@ -163,7 +164,7 @@ describe("CropControls", () => {
 
   it("decouples width and height when unlocked", () => {
     const onChange = jest.fn();
-    render(
+    renderWithIntl(
       <CropControls
         crop={sourceCrop}
         sourceWidth={1920}
@@ -181,7 +182,7 @@ describe("CropControls", () => {
 
   it("keeps the rectangle inside the normalized frame", () => {
     const onChange = jest.fn();
-    render(
+    renderWithIntl(
       <CropControls
         crop={{ x: 0.9, y: 0.9, width: 0.3164, height: 1 }}
         sourceWidth={1920}
@@ -207,7 +208,7 @@ describe("SegmentControls", () => {
 
   it("commits a valid range in milliseconds", () => {
     const onChange = jest.fn();
-    render(
+    renderWithIntl(
       <SegmentControls segment={segment} sourceDurationMs={120_000} onChange={onChange} />,
     );
     fireEvent.change(screen.getByLabelText("End (s)"), { target: { value: "25" } });
@@ -216,7 +217,7 @@ describe("SegmentControls", () => {
 
   it("rejects an end that is not after the start", () => {
     const onChange = jest.fn();
-    render(
+    renderWithIntl(
       <SegmentControls segment={segment} sourceDurationMs={120_000} onChange={onChange} />,
     );
     fireEvent.change(screen.getByLabelText("Start (s)"), { target: { value: "70" } });
@@ -226,7 +227,7 @@ describe("SegmentControls", () => {
 
   it("rejects an end beyond the source duration", () => {
     const onChange = jest.fn();
-    render(
+    renderWithIntl(
       <SegmentControls segment={segment} sourceDurationMs={60_000} onChange={onChange} />,
     );
     fireEvent.change(screen.getByLabelText("End (s)"), { target: { value: "90" } });

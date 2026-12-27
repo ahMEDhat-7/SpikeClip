@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader2, Link } from "lucide-react";
@@ -14,6 +15,7 @@ const YOUTUBE_URL_PATTERN =
   /(?:youtube\.com\/watch\?.*?v=|youtu\.be\/|youtube\.com\/embed\/)[a-zA-Z0-9_-]{11}/;
 
 export function UrlSourceInput({ onAddUrl, disabled }: UrlSourceInputProps) {
+  const t = useTranslations("workspace.urlInput");
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -23,7 +25,7 @@ export function UrlSourceInput({ onAddUrl, disabled }: UrlSourceInputProps) {
     setError(null);
 
     if (!YOUTUBE_URL_PATTERN.test(url)) {
-      setError("Enter a valid YouTube watch, youtu.be, or embed URL.");
+      setError(t("invalidUrl"));
       return;
     }
 
@@ -32,7 +34,7 @@ export function UrlSourceInput({ onAddUrl, disabled }: UrlSourceInputProps) {
       await onAddUrl(url);
       setUrl("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to add video");
+      setError(err instanceof Error ? err.message : t("addFailed"));
     } finally {
       setLoading(false);
     }
@@ -47,14 +49,14 @@ export function UrlSourceInput({ onAddUrl, disabled }: UrlSourceInputProps) {
             aria-hidden="true"
           />
           <Input
-            placeholder="https://youtube.com/watch?v=..."
+            placeholder={t("placeholder")}
             value={url}
             onChange={(e) => {
               setUrl(e.target.value);
               if (error) setError(null);
             }}
             disabled={loading || disabled}
-            aria-label="YouTube video URL"
+            aria-label={t("ariaLabel")}
             aria-invalid={Boolean(error)}
             className="ps-8 font-mono text-xs sm:text-sm"
           />
@@ -68,7 +70,7 @@ export function UrlSourceInput({ onAddUrl, disabled }: UrlSourceInputProps) {
           {loading ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
           ) : (
-            "Add Source"
+            t("addSource")
           )}
         </Button>
       </div>

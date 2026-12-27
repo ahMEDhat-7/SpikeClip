@@ -1,3 +1,4 @@
+import { renderWithIntl } from "./test-utils";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { PipelineRunPanel } from "@/presentation/components/projects/PipelineRunPanel";
@@ -93,7 +94,7 @@ function renderPanel(
     ...hook,
   };
   mockedHook.mockReturnValue(defaults);
-  render(<PipelineRunPanel projectId="proj-1" sources={sources} />);
+  renderWithIntl(<PipelineRunPanel projectId="proj-1" sources={sources} />);
   return defaults;
 }
 

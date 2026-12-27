@@ -1,5 +1,6 @@
 import { AlertTriangle, CheckCircle2, Circle, Info, Loader2, XCircle } from "lucide-react";
-import { formatStatus, type StatusTone } from "@/lib/status";
+import { useTranslations } from "next-intl";
+import { formatStatus, statusTranslationKey, type StatusTone } from "@/lib/status";
 import { cn } from "@/lib/utils";
 
 const TONE: Record<StatusTone, string> = {
@@ -32,7 +33,10 @@ export function StatusPill({
   readonly progress?: number | null;
   readonly className?: string;
 }) {
+  const t = useTranslations("workspace.status");
   const info = formatStatus(status);
+  const key = statusTranslationKey(status);
+  const labelText = label ?? (key !== null ? t(key) : info.label);
   const Icon = ICON[info.tone];
   const showProgress = info.tone === "active" && typeof progress === "number" && progress > 0 && progress < 100;
   return (
@@ -44,7 +48,7 @@ export function StatusPill({
       )}
     >
       <Icon className={cn("h-3.5 w-3.5 shrink-0", info.tone === "active" && "animate-spin")} aria-hidden />
-      <span className="truncate">{label ?? info.label}</span>
+      <span className="truncate">{labelText}</span>
       {showProgress && <span className="tabular font-mono">{Math.round(progress)}%</span>}
     </span>
   );

@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
-import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import { Link, useRouter } from "@/i18n/navigation";
+import type { AppLocale } from "@/i18n/routing";
 import {
   Card,
   CardContent,
@@ -11,7 +13,10 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/application/hooks/use-auth";
+import { useWorkspaceLabels } from "@/i18n/workspace-labels";
+import { formatDate } from "@/i18n/format";
 import { Loader2, UserCheck, UserX, ExternalLink } from "lucide-react";
 import {
   resolveInvitation,
@@ -31,6 +36,9 @@ export default function InvitePage() {
   const params = useParams<{ token: string }>();
   const token = params.token;
   const router = useRouter();
+  const locale = useLocale() as AppLocale;
+  const t = useTranslations("workspace.invite");
+  const { roleName } = useWorkspaceLabels();
   const { user, isLoading: authLoading } = useAuth();
 
   const [invitation, setInvitation] = useState<InvitationResolveView | null>(null);
@@ -50,11 +58,11 @@ export default function InvitePage() {
     try {
       setInvitation(await resolveInvitation(token));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Invitation not found");
+      setError(err instanceof Error ? err.message : t("loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, t]);
 
   useEffect(() => {
     if (user) void load();
@@ -68,11 +76,11 @@ export default function InvitePage() {
       setAction("done");
       window.setTimeout(() => router.push(`/organizations/${result.organization.id}`), 600);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not accept the invitation");
+      setError(err instanceof Error ? err.message : t("acceptFailed"));
       setAction("idle");
       void load();
     }
-  }, [token, router, load]);
+  }, [token, router, load, t]);
 
   const handleReject = useCallback(async () => {
     setAction("working");
@@ -82,16 +90,21 @@ export default function InvitePage() {
       setAction("done");
       window.setTimeout(() => router.push("/organizations"), 600);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not reject the invitation");
+      setError(err instanceof Error ? err.message : t("rejectFailed"));
       setAction("idle");
       void load();
     }
-  }, [token, router, load]);
+  }, [token, router, load, t]);
 
   if (authLoading || (user && loading)) {
     return (
       <main className="container mx-auto p-4 sm:p-6" aria-busy="true" aria-live="polite">
-        <div className="max-w-md mx-auto h-64 bg-muted rounded-xl animate-pulse" />
+        <div className="max-w-md mx-auto space-y-4 rounded-xl border border-hairline bg-card p-6">
+          <Skeleton className="h-4 w-32" />
+          <Skeleton className="h-6 w-48" />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-10 w-full rounded-lg" />
+        </div>
       </main>
     );
   }
@@ -100,22 +113,20 @@ export default function InvitePage() {
 
   const resolved = invitation;
   const isPending = resolved?.status === "pending";
-  const terminal: Record<string, string> = {
-    accepted: "This invitation has already been accepted.",
-    rejected: "This invitation was rejected.",
-    revoked: "This invitation was revoked by the organization.",
-    expired: "This invitation has expired — ask for a new link.",
+  const terminalKey: Record<string, string> = {
+    accepted: "alreadyAccepted",
+    rejected: "rejected",
+    revoked: "revoked",
+    expired: "expired",
   };
 
   return (
-    <main className="container mx-auto px-4 sm:px-6 py-16 sm:py-24">
+    <main className="container mx-auto px-4 py-16 sm:px-6 sm:py-24">
       <div className="max-w-md mx-auto">
         <Card>
           <CardHeader className="border-b border-hairline pb-5 mb-5">
-            <CardTitle className="text-lg">Organization invitation</CardTitle>
-            <CardDescription>
-              Signed in as {user.email}
-            </CardDescription>
+            <CardTitle className="text-lg">{t("title")}</CardTitle>
+            <CardDescription>{t("signedInAs", { email: user.email })}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
             {error && (
@@ -130,15 +141,17 @@ export default function InvitePage() {
             {resolved && (
               <>
                 <div className="space-y-1.5">
-                  <p className="text-xs text-muted-foreground">You&apos;ve been invited to join</p>
+                  <p className="text-xs text-muted-foreground">{t("invitedTo")}</p>
                   <p className="text-xl font-semibold tracking-tight">{resolved.organizationName}</p>
-                  <p className="text-xs text-muted-foreground capitalize tabular-nums">
-                    Role: {resolved.role}
-                    {resolved.isMember ? " · already a member" : ""}
+                  <p className="text-xs text-muted-foreground tabular-nums">
+                    {t("role", { role: roleName(resolved.role) })}
+                    {resolved.isMember ? t("alreadyMember") : ""}
                   </p>
                   <p className="text-xs text-muted-foreground pt-1 tabular-nums">
-                    Invited for {resolved.email} · expires{" "}
-                    {new Date(resolved.expiresAt).toLocaleString()}
+                    {t("invitedFor", {
+                      email: resolved.email,
+                      date: formatDate(locale, new Date(resolved.expiresAt), { dateStyle: "medium", timeStyle: "short" }),
+                    })}
                   </p>
                 </div>
 
@@ -150,7 +163,7 @@ export default function InvitePage() {
                       ) : (
                         <UserCheck className="h-4 w-4 me-2" aria-hidden="true" />
                       )}
-                      Accept
+                      {t("accept")}
                     </Button>
                     <Button
                       variant="outline"
@@ -159,7 +172,7 @@ export default function InvitePage() {
                       disabled={action === "working"}
                     >
                       <UserX className="h-4 w-4 me-2" aria-hidden="true" />
-                      Reject
+                      {t("reject")}
                     </Button>
                   </div>
                 )}
@@ -168,7 +181,7 @@ export default function InvitePage() {
                   <Button asChild variant="outline" className="w-full">
                     <Link href="/organizations">
                       <ExternalLink className="h-4 w-4 me-2" aria-hidden="true" />
-                      You already belong to this organization — go to organizations
+                      {t("alreadyMemberGo")}
                     </Link>
                   </Button>
                 )}
@@ -176,12 +189,12 @@ export default function InvitePage() {
                 {!isPending && (
                   <div className="space-y-3">
                     <p className="text-sm text-muted-foreground">
-                      {terminal[resolved.status] ?? "This invitation is no longer active."}
+                      {terminalKey[resolved.status] ? t(terminalKey[resolved.status]) : t("inactive")}
                     </p>
                     <Button asChild variant="outline" className="w-full">
                       <Link href="/organizations">
                         <ExternalLink className="h-4 w-4 me-2" aria-hidden="true" />
-                        Go to organizations
+                        {t("goToOrgs")}
                       </Link>
                     </Button>
                   </div>
@@ -189,14 +202,14 @@ export default function InvitePage() {
 
                 {action === "done" && (
                   <p className="text-sm text-success" role="status">
-                    Taking you there…
+                    {t("takingThere")}
                   </p>
                 )}
               </>
             )}
 
             {!resolved && !loading && !error && (
-              <p className="text-sm text-muted-foreground">Invitation not found.</p>
+              <p className="text-sm text-muted-foreground">{t("notFound")}</p>
             )}
           </CardContent>
         </Card>

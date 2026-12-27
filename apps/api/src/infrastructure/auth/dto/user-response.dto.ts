@@ -28,6 +28,13 @@ export class UserResponseDto {
   @ApiProperty({ description: "Monthly clip export limit", example: 2 })
   clipsLimit!: number;
 
+  @ApiProperty({
+    description: "Preferred interface locale",
+    enum: ["en", "ar"],
+    required: false,
+  })
+  preferredLocale?: "en" | "ar";
+
   @ApiProperty({ description: "Account creation timestamp", example: "2026-01-15T10:30:00.000Z" })
   createdAt!: Date;
 }

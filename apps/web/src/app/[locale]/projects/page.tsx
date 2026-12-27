@@ -1,15 +1,19 @@
 "use client";
 
 import { Suspense, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import { Link, useRouter } from "@/i18n/navigation";
+import type { AppLocale } from "@/i18n/routing";
 import { Flame, FolderOpen, Loader2, Plus, Trash2, Youtube } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Sheet } from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useProjects } from "@/application/hooks/use-projects";
 import { useYoutubeConnection } from "@/application/hooks/use-youtube-connection";
+import { formatDate } from "@/i18n/format";
 import {
   ProjectSettingsFields,
   DEFAULT_SETTINGS_VALUES,
@@ -17,8 +21,32 @@ import {
 } from "@/presentation/components/projects/ProjectSettingsFields";
 import { toastError, toastSuccess } from "@/lib/toast";
 
+function ProjectsSkeleton() {
+  const t = useTranslations("workspace.projects");
+  return (
+    <div className="mx-auto w-full max-w-7xl space-y-8 px-4 py-6 sm:px-6 lg:py-8" role="status" aria-busy="true">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-2">
+          <Skeleton className="h-8 w-40" />
+          <Skeleton className="h-4 w-64" />
+        </div>
+        <Skeleton className="h-10 w-32 rounded-lg" />
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} className="h-40 w-full rounded-2xl" />
+        ))}
+      </div>
+      <span className="sr-only">{t("loading")}</span>
+    </div>
+  );
+}
+
 function ProjectsContent() {
   const router = useRouter();
+  const locale = useLocale() as AppLocale;
+  const t = useTranslations("workspace.projects");
+  const tCommon = useTranslations("common");
   const { projects, loading, error, create, remove } = useProjects();
   const { connected, channel, connect } = useYoutubeConnection();
   const [showNewProject, setShowNewProject] = useState(false);
@@ -42,7 +70,7 @@ function ProjectsContent() {
       closeNewProject();
       router.push(`/projects/${project.id}`);
     } catch (err) {
-      toastError(err instanceof Error ? err.message : "Failed to create project");
+      toastError(err instanceof Error ? err.message : t("toastCreateFailed"));
     } finally {
       setCreating(false);
     }
@@ -53,46 +81,41 @@ function ProjectsContent() {
     setDeleting(true);
     try {
       await remove(pendingDelete.id);
-      toastSuccess("Project deleted");
+      toastSuccess(t("toastDeleted"));
       setPendingDelete(null);
     } catch (err) {
-      toastError(err instanceof Error ? err.message : "Failed to delete project");
+      toastError(err instanceof Error ? err.message : t("toastDeleteFailed"));
     } finally {
       setDeleting(false);
     }
   };
 
   if (loading) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center" role="status">
-        <Loader2 className="h-7 w-7 animate-spin text-muted-foreground" aria-hidden="true" />
-        <span className="sr-only">Loading projects…</span>
-      </div>
-    );
+    return <ProjectsSkeleton />;
   }
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-8 px-4 py-6 sm:px-6 lg:py-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Projects</h1>
-          <p className="mt-1 text-sm text-muted-foreground">One project per show, series or channel.</p>
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t("title")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {connected ? (
             <span className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-hairline px-3 text-sm text-muted-foreground">
               <Youtube className="h-4 w-4 text-primary-text" aria-hidden="true" />
-              {channel?.title ?? "YouTube connected"}
+              {channel?.title ?? t("connectedYouTube")}
             </span>
           ) : (
             <Button variant="outline" className="h-10" onClick={connect}>
               <Youtube className="me-1.5 h-4 w-4" aria-hidden="true" />
-              Connect YouTube
+              {t("connectYouTube")}
             </Button>
           )}
           <Button className="h-10" onClick={() => setShowNewProject(true)}>
             <Plus className="me-1.5 h-4 w-4" aria-hidden="true" />
-            New project
+            {t("newProject")}
           </Button>
         </div>
       </div>
@@ -104,18 +127,19 @@ function ProjectsContent() {
       )}
 
       {projects.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-hairline px-6 py-16 text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary-text">
-            <FolderOpen className="h-7 w-7" aria-hidden="true" />
-          </div>
-          <h2 className="mt-4 text-lg font-semibold">Start your first project</h2>
-          <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-            Add a long video and SpikeClip finds the moments viewers rewatch, then turns them into vertical clips.
-          </p>
-          <Button className="mt-6 h-10" onClick={() => setShowNewProject(true)}>
-            <Plus className="me-1.5 h-4 w-4" aria-hidden="true" />
-            Create project
-          </Button>
+        <div className="rounded-2xl border border-dashed border-hairline">
+          <EmptyState
+            icon={FolderOpen}
+            title={t("emptyTitle")}
+            description={t("emptyBody")}
+            className="py-16"
+            action={
+              <Button className="h-10" onClick={() => setShowNewProject(true)}>
+                <Plus className="me-1.5 h-4 w-4" aria-hidden="true" />
+                {t("createProject")}
+              </Button>
+            }
+          />
         </div>
       ) : (
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -150,14 +174,20 @@ function ProjectsContent() {
                     <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{project.description}</p>
                   )}
                   <p className="mt-2 text-xs text-muted-foreground">
-                    Created {new Date(project.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}
+                    {t("createdOn", {
+                      date: formatDate(locale, new Date(project.createdAt), {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                      }),
+                    })}
                   </p>
                 </div>
                 <Button
                   variant="ghost"
                   size="icon"
                   className="relative z-10 h-10 w-10 shrink-0 text-muted-foreground hover:text-danger"
-                  aria-label={`Delete project ${project.name}`}
+                  aria-label={t("deleteAria", { name: project.name })}
                   onClick={() => setPendingDelete({ id: project.id, name: project.name })}
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -168,7 +198,13 @@ function ProjectsContent() {
         </ul>
       )}
 
-      <Sheet open={showNewProject} title="New project" description="You can change these settings later." onClose={closeNewProject}>
+      <Sheet
+        open={showNewProject}
+        title={t("sheetTitle")}
+        description={t("sheetDescription")}
+        onClose={closeNewProject}
+        closeLabel={tCommon("close")}
+      >
         <form
           className="space-y-5"
           onSubmit={(e) => {
@@ -178,18 +214,18 @@ function ProjectsContent() {
         >
           <div className="space-y-1.5">
             <label htmlFor="new-project-name" className="text-sm font-medium">
-              Name
+              {t("nameLabel")}
             </label>
             <Input
               id="new-project-name"
-              placeholder="e.g. Weekly podcast"
+              placeholder={t("namePlaceholder")}
               value={newProjectName}
               onChange={(e) => setNewProjectName(e.target.value)}
               autoFocus
             />
           </div>
           <div className="space-y-2">
-            <p className="text-sm font-medium">Production settings</p>
+            <p className="text-sm font-medium">{t("productionSettings")}</p>
             <ProjectSettingsFields
               values={newProjectSettings}
               onChange={setNewProjectSettings}
@@ -199,11 +235,11 @@ function ProjectsContent() {
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={closeNewProject}>
-              Cancel
+              {t("cancel")}
             </Button>
             <Button type="submit" disabled={!newProjectName.trim() || creating}>
               {creating ? <Loader2 className="me-1.5 h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-              Create project
+              {creating ? t("creating") : t("createProject")}
             </Button>
           </div>
         </form>
@@ -211,14 +247,12 @@ function ProjectsContent() {
 
       <ConfirmDialog
         open={pendingDelete !== null}
-        title="Delete project?"
-        description={
-          <>
-            <strong className="text-foreground">{pendingDelete?.name}</strong> and its sources, moments and clips will be
-            deleted. This can&apos;t be undone.
-          </>
-        }
-        confirmLabel="Delete project"
+        title={t("deleteTitle")}
+        description={t.rich("deleteDescription", {
+          name: pendingDelete?.name ?? "",
+          strong: (chunks) => <strong className="text-foreground">{chunks}</strong>,
+        })}
+        confirmLabel={t("deleteConfirm")}
         tone="danger"
         busy={deleting}
         onConfirm={() => void handleDelete()}
@@ -230,13 +264,7 @@ function ProjectsContent() {
 
 export default function ProjectsPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-[60vh] items-center justify-center">
-          <Loader2 className="h-7 w-7 animate-spin text-muted-foreground" aria-hidden="true" />
-        </div>
-      }
-    >
+    <Suspense fallback={<ProjectsSkeleton />}>
       <ProjectsContent />
     </Suspense>
   );

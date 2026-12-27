@@ -24,6 +24,7 @@ model User {
   scenesLimit            Int       @default(3)
   clipsUsed              Int       @default(0)
   clipsLimit             Int       @default(2)
+  preferredLocale        String?
   analysesResetAt        DateTime?
   totalExports           Int       @default(0)
   totalProcessingTimeMs  Float     @default(0)

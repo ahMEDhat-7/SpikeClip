@@ -4,6 +4,7 @@
  * Where the moments sit in the source video, coloured by heat (C3, C9).
  * Each moment is a button so the strip doubles as navigation.
  */
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { formatClipTime, formatRange, heatLevel, scorePercent } from "@/lib/status";
 
@@ -30,13 +31,14 @@ export function HeatStrip({
   readonly onSelect?: (id: string) => void;
   readonly className?: string;
 }) {
+  const t = useTranslations("workspace.moments.heatStrip");
   const total = Math.max(duration ?? 0, ...moments.map((m) => m.endTime), 1);
   return (
     <div className={cn("space-y-1.5", className)}>
       <div
         className="relative h-14 overflow-hidden rounded-lg border border-hairline bg-gradient-to-b from-muted/40 to-muted/10"
         role="group"
-        aria-label="Moments across the video"
+        aria-label={t("aria")}
       >
         <div className="absolute inset-x-0 bottom-0 h-px bg-hairline" aria-hidden="true" />
         {moments.map((m) => {
@@ -57,13 +59,17 @@ export function HeatStrip({
                 active && "opacity-100 ring-2 ring-foreground/70",
               )}
               style={{ left: `${left}%`, width: `${width}%`, height: `${height}%` }}
-              aria-label={`Moment ${m.rank ?? ""} at ${formatRange(m.startTime, m.endTime)}${pct !== null ? `, heat ${pct}` : ""}`.replace("  ", " ")}
+              aria-label={t("momentAria", {
+                rank: m.rank ?? "",
+                range: formatRange(m.startTime, m.endTime),
+                heat: pct !== null ? t("heatSuffix", { pct }) : "",
+              })}
               aria-pressed={active}
             />
           );
         })}
       </div>
-      <div className="flex justify-between text-[11px] text-muted-foreground tabular" aria-hidden="true">
+      <div className="flex justify-between text-xs text-muted-foreground tabular" aria-hidden="true">
         <span>0:00</span>
         <span>{formatClipTime(total / 2)}</span>
         <span>{formatClipTime(total)}</span>

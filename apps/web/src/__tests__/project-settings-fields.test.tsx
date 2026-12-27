@@ -1,3 +1,4 @@
+import { renderWithIntl } from "./test-utils";
 import { fireEvent, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import {
@@ -59,7 +60,7 @@ describe("toSettingsValues", () => {
 
 describe("ProjectSettingsFields", () => {
   it("renders every PRD §10 control with the current values", () => {
-    render(
+    renderWithIntl(
       <ProjectSettingsFields
         values={DEFAULT_SETTINGS_VALUES}
         onChange={jest.fn()}
@@ -76,7 +77,7 @@ describe("ProjectSettingsFields", () => {
 
   it("emits a full patch on every change", () => {
     const onChange = jest.fn();
-    render(
+    renderWithIntl(
       <ProjectSettingsFields values={DEFAULT_SETTINGS_VALUES} onChange={onChange} idPrefix="wiz" />,
     );
 
@@ -89,7 +90,7 @@ describe("ProjectSettingsFields", () => {
 
   it("ignores out-of-range clip counts instead of emitting them", () => {
     const onChange = jest.fn();
-    render(
+    renderWithIntl(
       <ProjectSettingsFields values={DEFAULT_SETTINGS_VALUES} onChange={onChange} idPrefix="wiz" />,
     );
     fireEvent.change(screen.getByLabelText(/Number of clips/), { target: { value: "500" } });
@@ -97,7 +98,7 @@ describe("ProjectSettingsFields", () => {
   });
 
   it("disables every control while disabled", () => {
-    render(
+    renderWithIntl(
       <ProjectSettingsFields
         values={DEFAULT_SETTINGS_VALUES}
         onChange={jest.fn()}

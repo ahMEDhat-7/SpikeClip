@@ -9,6 +9,7 @@
  * cue property (B2), never inferred from the browser locale.
  */
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import type { CaptionCue } from "@spikeclip/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,6 +35,7 @@ export function CaptionCueTable({
   onAdd,
   disabled = false,
 }: CaptionCueTableProps) {
+  const t = useTranslations("workspace.editor");
   // Text is drafted locally and committed on blur: captions are edited
   // character by character, and an empty draft must never become a command
   // (the shared schema rejects blank text with EMPTY_CAPTION_TEXT).
@@ -54,10 +56,10 @@ export function CaptionCueTable({
     return (
       <div className="space-y-4" data-testid="caption-cue-table">
         <p className="text-sm text-muted-foreground" data-testid="cues-empty">
-          No captions yet. Seed them from the transcript or add a cue manually.
+          {t("cuesEmpty")}
         </p>
         <Button type="button" variant="outline" onClick={onAdd} disabled={disabled}>
-          Add cue
+          {t("addCue")}
         </Button>
       </div>
     );
@@ -67,23 +69,23 @@ export function CaptionCueTable({
     <div className="space-y-4" data-testid="caption-cue-table">
       <div className="max-h-80 overflow-x-auto overflow-y-auto rounded-md border border-hairline">
         <table className="w-full min-w-[520px] text-sm">
-          <caption className="sr-only">Caption cues for this clip</caption>
+          <caption className="sr-only">{t("captionTableAria")}</caption>
           <thead className="sticky top-0 bg-surface text-start text-xs text-muted-foreground border-b border-hairline">
             <tr>
               <th scope="col" className="px-2.5 py-2 font-medium">
-                Text
+                {t("cueText")}
               </th>
               <th scope="col" className="w-24 px-2 py-2 font-medium">
-                Start (s)
+                {t("cueStart")}
               </th>
               <th scope="col" className="w-24 px-2 py-2 font-medium">
-                End (s)
+                {t("cueEnd")}
               </th>
               <th scope="col" className="w-16 px-2 py-2 font-medium">
-                Dir
+                {t("cueDir")}
               </th>
               <th scope="col" className="w-20 px-2 py-2 text-end font-medium">
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">{t("cueActions")}</span>
               </th>
             </tr>
           </thead>
@@ -96,7 +98,7 @@ export function CaptionCueTable({
               >
                 <td className="px-2.5 py-1.5">
                   <label className="sr-only" htmlFor={`cue-text-${cue.id}`}>
-                    Caption text {index + 1}
+                    {t("captionTextLabel", { index: index + 1 })}
                   </label>
                   <Input
                     id={`cue-text-${cue.id}`}
@@ -113,7 +115,7 @@ export function CaptionCueTable({
                 </td>
                 <td className="px-2 py-1.5">
                   <label className="sr-only" htmlFor={`cue-start-${cue.id}`}>
-                    Caption {index + 1} start seconds
+                    {t("captionStartLabel", { index: index + 1 })}
                   </label>
                   <Input
                     id={`cue-start-${cue.id}`}
@@ -131,7 +133,7 @@ export function CaptionCueTable({
                 </td>
                 <td className="px-2 py-1.5">
                   <label className="sr-only" htmlFor={`cue-end-${cue.id}`}>
-                    Caption {index + 1} end seconds
+                    {t("captionEndLabel", { index: index + 1 })}
                   </label>
                   <Input
                     id={`cue-end-${cue.id}`}
@@ -164,9 +166,9 @@ export function CaptionCueTable({
                     onClick={() => onDelete(cue.id)}
                     disabled={disabled}
                     className="text-muted-foreground hover:text-destructive"
-                    aria-label={`Delete caption ${index + 1}`}
+                    aria-label={t("deleteCue", { index: index + 1 })}
                   >
-                    Delete
+                    {t("delete")}
                   </Button>
                 </td>
               </tr>
@@ -175,7 +177,7 @@ export function CaptionCueTable({
         </table>
       </div>
       <Button type="button" variant="outline" onClick={onAdd} disabled={disabled}>
-        Add cue
+        {t("addCue")}
       </Button>
     </div>
   );

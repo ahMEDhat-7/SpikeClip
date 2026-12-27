@@ -49,7 +49,7 @@ export class MeController {
   @ApiBearerAuth()
   @ApiOperation({
     summary: "Update profile",
-    description: "Update the authenticated user's name.",
+    description: "Update the authenticated user's display name and interface locale.",
   })
   @ApiResponse({ status: 200, description: "Updated user profile", type: UserResponseDto })
   @ApiResponse({ status: 401, description: "Unauthorized" })

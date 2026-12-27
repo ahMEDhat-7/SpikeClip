@@ -29,6 +29,7 @@ export class AuthService {
     scenesLimit: number;
     clipsUsed: number;
     clipsLimit: number;
+    preferredLocale?: "en" | "ar";
     createdAt: Date;
   } | null> {
     const user = await this.userRepository.findById(userId);
@@ -44,6 +45,9 @@ export class AuthService {
       scenesLimit: user.scenesLimit,
       clipsUsed: user.clipsUsed,
       clipsLimit: user.clipsLimit,
+      ...(user.preferredLocale === "ar" || user.preferredLocale === "en"
+        ? { preferredLocale: user.preferredLocale }
+        : {}),
       createdAt: user.createdAt,
     };
   }
@@ -81,7 +85,7 @@ export class AuthService {
 
   async updateProfile(
     userId: string,
-    data: { name?: string }
+    data: { name?: string; preferredLocale?: "en" | "ar" }
   ): Promise<{
     id: string;
     email: string;
@@ -92,6 +96,7 @@ export class AuthService {
     scenesLimit: number;
     clipsUsed: number;
     clipsLimit: number;
+    preferredLocale?: "en" | "ar";
     createdAt: Date;
   }> {
     const user = await this.userRepository.findById(userId);
@@ -99,7 +104,10 @@ export class AuthService {
       throw new UnauthorizedException("User not found");
     }
 
-    const updated = await this.userRepository.update(userId, { name: data.name });
+    const updated = await this.userRepository.update(userId, {
+      ...(data.name !== undefined ? { name: data.name } : {}),
+      ...(data.preferredLocale !== undefined ? { preferredLocale: data.preferredLocale } : {}),
+    });
 
     this.logger.log(`Profile updated for user: ${this.maskEmail(updated.email)}`);
 
@@ -113,6 +121,9 @@ export class AuthService {
       scenesLimit: updated.scenesLimit,
       clipsUsed: updated.clipsUsed,
       clipsLimit: updated.clipsLimit,
+      ...(updated.preferredLocale === "ar" || updated.preferredLocale === "en"
+        ? { preferredLocale: updated.preferredLocale }
+        : {}),
       createdAt: updated.createdAt,
     };
   }

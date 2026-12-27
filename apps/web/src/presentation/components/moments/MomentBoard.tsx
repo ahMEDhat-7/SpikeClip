@@ -17,14 +17,17 @@ import {
   Scissors,
   Sparkles,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { StatusPill } from "@/components/ui/status-pill";
 import type { GeneratedClip, ProjectScene, ProjectSource } from "@/domain/ports/project-api.port";
 import { PLATFORMS, type PlatformId } from "@/domain/entities/platform";
-import { clipName, formatDuration, formatRange, heatLevel, scorePercent } from "@/lib/status";
+import { useWorkspaceLabels } from "@/i18n/workspace-labels";
+import { formatDuration, heatLevel, scorePercent } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import { HeatStrip } from "./HeatStrip";
-import { DISCOVERY_LABEL, momentInsight } from "./moment-utils";
+import { DISCOVERY_KEYS, momentInsight } from "./moment-utils";
 
 const HEAT_TEXT = ["text-heat-0", "text-heat-1", "text-heat-2", "text-heat-3", "text-heat-4"] as const;
 const HEAT_BG = ["bg-heat-0", "bg-heat-1", "bg-heat-2", "bg-heat-3", "bg-heat-4"] as const;
@@ -78,6 +81,8 @@ function MomentCard({
   onEdit: () => void;
   onDownload: () => void;
 }) {
+  const t = useTranslations("workspace.moments");
+  const { clipName } = useWorkspaceLabels();
   const pct = scorePercent(scene.score);
   const level = heatLevel(pct);
   const insight = momentInsight(scene);
@@ -96,7 +101,6 @@ function MomentCard({
       )}
       data-testid="moment-card"
     >
-      {/* Portrait preview: the output is 9:16, so the card is too (C10). */}
       <div className="relative aspect-[9/16] max-h-80 w-full overflow-hidden bg-muted">
         {source?.thumbnailUrl ? (
           <img
@@ -118,11 +122,11 @@ function MomentCard({
               "inline-flex h-7 items-center gap-1 rounded-full px-2 text-xs font-bold text-white tabular",
               HEAT_BG[level],
             )}
-            title="Heat score — how strongly viewers reacted"
+            title={t("heatTitle")}
           >
             <Flame className="h-3.5 w-3.5" aria-hidden="true" />
             {pct ?? "–"}
-            <span className="sr-only"> heat</span>
+            <span className="sr-only">{t("heatSr")}</span>
           </span>
         </div>
 
@@ -130,7 +134,7 @@ function MomentCard({
           type="button"
           onClick={onToggle}
           aria-pressed={selected}
-          aria-label={`${selected ? "Deselect" : "Select"} ${name}`}
+          aria-label={selected ? t("deselectAria", { name }) : t("selectAria", { name })}
           className={cn(
             "absolute end-2 top-2 flex h-10 w-10 items-center justify-center rounded-full border-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white",
             selected ? "border-primary bg-primary text-primary-foreground" : "border-white/70 bg-black/30 text-transparent hover:text-white/80",
@@ -140,7 +144,7 @@ function MomentCard({
         </button>
 
         <div className="absolute inset-x-0 bottom-0 space-y-1.5 p-3 text-white">
-          <div className="flex flex-wrap gap-1" aria-label="Caption languages">
+          <div className="flex flex-wrap gap-1" aria-label={t("captionLanguagesAria")}>
             {captionLanguages.map((lang) => (
               <span
                 key={lang}
@@ -149,22 +153,22 @@ function MomentCard({
                   lang === "AR" && "font-arabic",
                 )}
               >
-                {lang === "AR" ? "عربي" : lang === "AUTO" ? "Auto" : lang}
+                {lang === "AR" ? t("langArabic") : lang === "AUTO" ? t("langAuto") : lang}
               </span>
             ))}
           </div>
           <p className="text-sm font-semibold leading-tight">{name}</p>
-          <p className="text-xs text-white/75 tabular">{formatDuration(scene.duration)}</p>
+          <p className="text-xs tabular text-white/75">{formatDuration(scene.duration)}</p>
         </div>
       </div>
 
       <div className="flex flex-1 flex-col gap-2.5 p-3">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className={cn("inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide", HEAT_TEXT[Math.max(level, 2)])}>
+          <span className={cn("inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wide", HEAT_TEXT[Math.max(level, 2)])}>
             {insight.discovery === "semantic" ? <Sparkles className="h-3 w-3" aria-hidden="true" /> : <Flame className="h-3 w-3" aria-hidden="true" />}
-            {DISCOVERY_LABEL[insight.discovery]}
+            {t(`discovery.${DISCOVERY_KEYS[insight.discovery]}`)}
           </span>
-          {insight.tightened && <span className="text-[11px] text-muted-foreground">· cuts tightened</span>}
+          {insight.tightened && <span className="text-xs text-muted-foreground">{t("cutsTightened")}</span>}
         </div>
         {insight.explanation && (
           <p className="line-clamp-3 text-xs leading-relaxed text-muted-foreground" title={insight.explanation}>
@@ -174,12 +178,12 @@ function MomentCard({
 
         <div className="mt-auto space-y-2 pt-1">
           {rejected ? (
-            <StatusPill status="skipped" label="Dropped by quality check" />
+            <StatusPill status="skipped" label={t("dropped")} />
           ) : clip !== undefined ? (
             <StatusPill status={clip.status} progress={clip.progress} />
           ) : null}
           {clip?.status === "failed" && clip.errorMessage && (
-            <p className="line-clamp-2 break-words text-[11px] text-danger" title={clip.errorMessage}>
+            <p className="line-clamp-2 break-words text-xs text-danger" title={clip.errorMessage}>
               {clip.errorMessage}
             </p>
           )}
@@ -194,7 +198,7 @@ function MomentCard({
                 disabled={exporting || rejected}
               >
                 <Scissors className="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                {clip?.status === "failed" ? "Try again" : "Make clip"}
+                {clip?.status === "failed" ? t("tryAgain") : t("makeClip")}
               </Button>
             ) : (
               <Button size="sm" variant="outline" className="h-9 flex-1" onClick={onEdit} disabled={clipActive}>
@@ -203,7 +207,7 @@ function MomentCard({
                 ) : (
                   <Pencil className="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
                 )}
-                Edit
+                {t("edit")}
               </Button>
             )}
             {clip?.status === "completed" && (
@@ -212,7 +216,7 @@ function MomentCard({
                 variant="secondary"
                 className="h-9 w-9 shrink-0"
                 onClick={onDownload}
-                aria-label={`Download ${name}`}
+                aria-label={t("downloadAria", { name })}
               >
                 <Download className="h-4 w-4" aria-hidden="true" />
               </Button>
@@ -240,6 +244,7 @@ export function MomentBoard({
   onPlatformChange,
   captionLanguages,
 }: MomentBoardProps) {
+  const t = useTranslations("workspace.moments");
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [sourceFilter, setSourceFilter] = useState<string>("all");
 
@@ -263,16 +268,11 @@ export function MomentBoard({
 
   if (scenes.length === 0) {
     return (
-      <section aria-labelledby="moments-title" className="rounded-2xl border border-dashed border-hairline bg-surface/40 p-8 text-center">
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary-text">
-          <Flame className="h-6 w-6" aria-hidden="true" />
-        </div>
-        <h2 id="moments-title" className="text-lg font-semibold">
-          Moments will appear here
-        </h2>
-        <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-          Add a source and press Make clips. SpikeClip reads where viewers rewatch, then picks and ranks the strongest moments.
-        </p>
+      <section aria-labelledby="moments-title" className="rounded-2xl border border-dashed border-hairline bg-surface/40">
+        <EmptyState icon={Flame} title={t("emptyTitle")} description={t("emptyBody")} />
+        <span id="moments-title" className="sr-only">
+          {t("title")}
+        </span>
       </section>
     );
   }
@@ -282,18 +282,18 @@ export function MomentBoard({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 id="moments-title" className="text-lg font-semibold">
-            Moments <span className="text-muted-foreground tabular">({sorted.length})</span>
+            {t("title")} <span className="tabular text-muted-foreground">({sorted.length})</span>
           </h2>
-          <p className="text-xs text-muted-foreground">Ranked by heat. Pick the ones you want as clips.</p>
+          <p className="text-xs text-muted-foreground">{t("subtitle")}</p>
         </div>
         {sourcesWithScenes.length > 1 && (
           <select
-            aria-label="Filter moments by source"
+            aria-label={t("filterAria")}
             className="h-9 max-w-[16rem] rounded-lg border border-input bg-background px-2 text-sm"
             value={sourceFilter}
             onChange={(e) => setSourceFilter(e.target.value)}
           >
-            <option value="all">All sources</option>
+            <option value="all">{t("allSources")}</option>
             {sourcesWithScenes.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.title ?? s.youtubeUrl}
@@ -320,9 +320,9 @@ export function MomentBoard({
           className="h-9"
           onClick={() => (selectedCount === sorted.length ? onClear() : onSelectAll(sorted.map((s) => s.id)))}
         >
-          {selectedCount === sorted.length ? "Clear selection" : "Select all"}
+          {selectedCount === sorted.length ? t("clearSelection") : t("selectAll")}
         </Button>
-        <div role="radiogroup" aria-label="Target platform" className="flex flex-wrap gap-1">
+        <div role="radiogroup" aria-label={t("platformAria")} className="flex flex-wrap gap-1">
           {PLATFORMS.map((p) => (
             <button
               key={p.id}
@@ -351,7 +351,7 @@ export function MomentBoard({
           ) : (
             <Scissors className="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
           )}
-          Make {selectedCount > 0 ? selectedCount : ""} clip{selectedCount === 1 ? "" : "s"}
+          {t("makeClips", { count: selectedCount })}
         </Button>
       </div>
 

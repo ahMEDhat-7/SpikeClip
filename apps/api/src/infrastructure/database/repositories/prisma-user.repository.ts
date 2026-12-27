@@ -22,6 +22,7 @@ export class PrismaUserRepository implements UserRepository {
     analysesResetAt: Date | null;
     createdAt: Date;
     updatedAt: Date;
+    preferredLocale: string | null;
   }): User {
     return new User(
       user.id,
@@ -36,7 +37,8 @@ export class PrismaUserRepository implements UserRepository {
       user.clipsLimit,
       user.analysesResetAt ?? undefined,
       user.createdAt,
-      user.updatedAt
+      user.updatedAt,
+      user.preferredLocale ?? undefined
     );
   }
 
@@ -107,6 +109,7 @@ export class PrismaUserRepository implements UserRepository {
         scenesLimit: user.scenesLimit,
         clipsUsed: user.clipsUsed,
         clipsLimit: user.clipsLimit,
+        preferredLocale: user.preferredLocale,
       },
     });
 
@@ -125,6 +128,7 @@ export class PrismaUserRepository implements UserRepository {
         ...(data.scenesLimit !== undefined && { scenesLimit: data.scenesLimit }),
         ...(data.clipsUsed !== undefined && { clipsUsed: data.clipsUsed }),
         ...(data.clipsLimit !== undefined && { clipsLimit: data.clipsLimit }),
+        ...(data.preferredLocale !== undefined && { preferredLocale: data.preferredLocale }),
       },
     });
 

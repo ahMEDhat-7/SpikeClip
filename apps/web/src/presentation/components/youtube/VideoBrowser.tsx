@@ -1,11 +1,14 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { VideoCard } from "./VideoCard";
 import { useYoutubeApi } from "@/application/providers/api-provider";
-import { Loader2, Search, ChevronLeft, ChevronRight, Youtube } from "lucide-react";
+import { Search, ChevronLeft, ChevronRight, Youtube } from "lucide-react";
 import type { YoutubeVideo } from "@/domain/ports/youtube-api.port";
 
 interface VideoBrowserProps {
@@ -16,6 +19,7 @@ interface VideoBrowserProps {
 }
 
 export function VideoBrowser({ onAddVideo, onRemoveVideo, addedVideoIds = new Set(), showAddButton = true }: VideoBrowserProps) {
+  const t = useTranslations("workspace.videoBrowser");
   const youtubeApi = useYoutubeApi();
   const [videos, setVideos] = useState<YoutubeVideo[]>([]);
   const [loading, setLoading] = useState(true);
@@ -32,20 +36,20 @@ export function VideoBrowser({ onAddVideo, onRemoveVideo, addedVideoIds = new Se
       setVideos(result.items);
       setNextPageToken(result.nextPageToken);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load videos");
+      setError(err instanceof Error ? err.message : t("loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, [youtubeApi]);
+  }, [youtubeApi, t]);
 
   useEffect(() => {
-    loadVideos();
+    void loadVideos();
   }, [loadVideos]);
 
   const handleNextPage = () => {
     if (nextPageToken) {
       setPrevPageTokens((prev) => [...prev, nextPageToken ?? ""]);
-      loadVideos(nextPageToken);
+      void loadVideos(nextPageToken);
     }
   };
 
@@ -54,7 +58,7 @@ export function VideoBrowser({ onAddVideo, onRemoveVideo, addedVideoIds = new Se
       const tokens = [...prevPageTokens];
       const prevToken = tokens.pop();
       setPrevPageTokens(tokens);
-      loadVideos(prevToken || undefined);
+      void loadVideos(prevToken || undefined);
     }
   };
 
@@ -64,22 +68,28 @@ export function VideoBrowser({ onAddVideo, onRemoveVideo, addedVideoIds = new Se
 
   if (loading && videos.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-        <p className="mt-4 text-sm text-muted-foreground">Loading videos...</p>
+      <div className="space-y-3" aria-busy="true">
+        <Skeleton className="h-10 w-full rounded-lg" />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Skeleton className="h-44 w-full rounded-xl" />
+          <Skeleton className="h-44 w-full rounded-xl" />
+        </div>
+        <span className="sr-only">{t("loading")}</span>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-[10px] border border-dashed border-hairline py-10 px-4 text-center">
-        <Youtube className="h-8 w-8 text-muted-foreground/70" aria-hidden="true" />
-        <p className="mt-3 text-sm text-muted-foreground">{error}</p>
-        <Button variant="outline" size="sm" className="mt-4" onClick={() => loadVideos()}>
-          Try Again
-        </Button>
-      </div>
+      <EmptyState
+        icon={Youtube}
+        title={error}
+        action={
+          <Button variant="outline" size="sm" onClick={() => void loadVideos()}>
+            {t("tryAgain")}
+          </Button>
+        }
+      />
     );
   }
 
@@ -92,41 +102,39 @@ export function VideoBrowser({ onAddVideo, onRemoveVideo, addedVideoIds = new Se
             aria-hidden="true"
           />
           <Input
-            placeholder="Filter videos..."
-            aria-label="Filter videos"
+            placeholder={t("filterPlaceholder")}
+            aria-label={t("filterAria")}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="ps-8"
           />
         </div>
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex shrink-0 items-center gap-1">
           <Button
             variant="outline"
             size="icon"
             className="h-9 w-9"
-            aria-label="Previous page"
+            aria-label={t("prevPage")}
             disabled={prevPageTokens.length === 0}
             onClick={handlePrevPage}
           >
-            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+            <ChevronLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
           </Button>
           <Button
             variant="outline"
             size="icon"
             className="h-9 w-9"
-            aria-label="Next page"
+            aria-label={t("nextPage")}
             disabled={!nextPageToken}
             onClick={handleNextPage}
           >
-            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            <ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
           </Button>
         </div>
       </div>
 
       {filteredVideos.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-[10px] border border-dashed border-hairline py-10">
-          <p className="text-sm text-muted-foreground">No videos found</p>
-        </div>
+        <EmptyState icon={Youtube} title={t("noVideos")} className="py-8" />
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filteredVideos.map((video) => (

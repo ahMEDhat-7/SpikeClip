@@ -1,7 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { formatDate } from "@/i18n/format";
+import type { AppLocale } from "@/i18n/routing";
 import { Play, Plus, Clock, Eye, ThumbsUp } from "lucide-react";
 
 interface VideoCardProps {
@@ -40,14 +43,6 @@ function formatCount(count: string): string {
   return num.toString();
 }
 
-function formatDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
 export function VideoCard({
   video,
   onAdd,
@@ -55,10 +50,12 @@ export function VideoCard({
   isAdded = false,
   showAddButton = true,
 }: VideoCardProps) {
+  const t = useTranslations("workspace.videoBrowser");
+  const locale = useLocale() as AppLocale;
   const [imageError, setImageError] = useState(false);
 
   return (
-    <div className="group relative overflow-hidden rounded-[10px] border border-hairline bg-card transition-colors duration-150 hover:border-hairline-strong">
+    <div className="group relative overflow-hidden rounded-xl border border-hairline bg-card transition-colors duration-150 hover:border-hairline-strong">
       <div className="relative aspect-video overflow-hidden bg-surface">
         {video.thumbnailUrl && !imageError ? (
           <img
@@ -73,12 +70,12 @@ export function VideoCard({
             <Play className="h-7 w-7 text-muted-foreground/60" aria-hidden="true" />
           </div>
         )}
-        <div className="absolute bottom-2 end-2 rounded-[4px] bg-black/80 px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-white">
+        <div className="absolute bottom-2 end-2 rounded-xs bg-black/80 px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums text-white">
           {formatDuration(video.duration)}
         </div>
         {video.privacyStatus && video.privacyStatus !== "public" && (
           <span
-            className={`absolute top-2 start-2 rounded-[4px] bg-black/80 px-1.5 py-0.5 text-[11px] font-medium capitalize ${
+            className={`absolute start-2 top-2 rounded-xs bg-black/80 px-1.5 py-0.5 text-xs font-medium capitalize ${
               video.privacyStatus === "private" ? "text-rose-300" : "text-white/90"
             }`}
           >
@@ -87,11 +84,11 @@ export function VideoCard({
         )}
       </div>
 
-      <div className="p-3 space-y-2.5">
+      <div className="space-y-2.5 p-3">
         <h3 className="line-clamp-2 text-sm font-medium leading-snug text-foreground">
           {video.title}
         </h3>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground font-mono tabular-nums">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs tabular-nums text-muted-foreground">
           <span className="flex items-center gap-1">
             <Eye className="h-3 w-3" aria-hidden="true" />
             {formatCount(video.viewCount)}
@@ -102,7 +99,7 @@ export function VideoCard({
           </span>
           <span className="flex items-center gap-1">
             <Clock className="h-3 w-3" aria-hidden="true" />
-            {formatDate(video.publishedAt)}
+            {formatDate(locale, new Date(video.publishedAt), { month: "short", day: "numeric", year: "numeric" })}
           </span>
         </div>
 
@@ -115,7 +112,7 @@ export function VideoCard({
                 className="w-full"
                 onClick={() => onRemove?.(video.id)}
               >
-                Remove
+                {t("remove")}
               </Button>
             ) : (
               <Button
@@ -124,7 +121,7 @@ export function VideoCard({
                 onClick={() => onAdd?.(video.id)}
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                Add Source
+                {t("addSource")}
               </Button>
             )}
           </div>

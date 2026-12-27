@@ -8,29 +8,35 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Loader2, Play, RefreshCw } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { StatusPill } from "@/components/ui/status-pill";
 import { usePipelineRuns } from "@/application/hooks/use-pipeline-runs";
 import type { PipelineRunView, PipelineStageView } from "@/domain/ports/project-api.port";
-import { PHASES, phaseStatesFromRun, stageLabel } from "@/lib/pipeline-phases";
-import { runName } from "@/lib/status";
+import { formatDate } from "@/i18n/format";
+import type { AppLocale } from "@/i18n/routing";
+import { PHASES, phaseStatesFromRun, stageTranslationKey } from "@/lib/pipeline-phases";
 import { toastError, toastSuccess } from "@/lib/toast";
 import { PhaseStrip } from "./PhaseStrip";
 
 function StageList({ stages, currentStage }: { stages: PipelineStageView[]; currentStage: string | null }) {
+  const t = useTranslations("workspace");
   return (
-    <ol className="space-y-1" aria-label="Pipeline stages">
+    <ol className="space-y-1" aria-label={t("pipeline.pipelineStagesAria")}>
       {PHASES.map((phase) => {
         const inPhase = stages.filter((s) => phase.stages.includes(s.stage));
         if (inPhase.length === 0) return null;
         return (
           <li key={phase.id} className="space-y-1">
-            <p className="pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              {phase.label}
+            <p className="pt-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              {t(`phases.items.${phase.id}.label`)}
             </p>
             <ol className="space-y-1">
               {inPhase.map((stage) => {
                 const isCurrent = stage.stage === currentStage && stage.status === "running";
+                const key = stageTranslationKey(stage.stage);
+                const label = key !== null ? t(`phases.${key}` as never) : stage.stage.replace(/[-_]+/g, " ");
                 return (
                   <li
                     key={stage.stage}
@@ -39,10 +45,12 @@ function StageList({ stages, currentStage }: { stages: PipelineStageView[]; curr
                     data-status={stage.status}
                   >
                     <span className={isCurrent ? "font-medium text-foreground" : "text-foreground/80"}>
-                      {stageLabel(stage.stage)}
+                      {label}
                     </span>
                     <span className="ms-auto flex items-center gap-2">
-                      {stage.attempts > 1 && <span className="text-muted-foreground">attempt {stage.attempts}</span>}
+                      {stage.attempts > 1 && (
+                        <span className="text-muted-foreground">{t("pipeline.attempt", { count: stage.attempts })}</span>
+                      )}
                       <StatusPill status={stage.status} />
                     </span>
                     {stage.errorMessage !== null && (
@@ -72,9 +80,19 @@ function RunCard({
   onCancel: (runId: string) => void;
   defaultOpen: boolean;
 }) {
+  const t = useTranslations("workspace.pipeline");
+  const tw = useTranslations("workspace");
+  const locale = useLocale() as AppLocale;
   const active = run.status === "pending" || run.status === "running";
   const completedStages = run.stages.filter((stage) => stage.status === "completed").length;
   const phases = phaseStatesFromRun(run);
+  const currentStageKey = run.currentStage !== null ? stageTranslationKey(run.currentStage) : null;
+  const currentStageLabel =
+    currentStageKey !== null
+      ? tw(`phases.${currentStageKey}` as never)
+      : run.currentStage?.replace(/[-_]+/g, " ") ?? "";
+  const started = run.startedAt !== null ? formatDate(locale, new Date(run.startedAt), { dateStyle: "medium", timeStyle: "short" }) : "—";
+  const finished = run.completedAt !== null ? formatDate(locale, new Date(run.completedAt), { dateStyle: "medium", timeStyle: "short" }) : null;
 
   return (
     <div
@@ -86,8 +104,8 @@ function RunCard({
         <p className="text-sm font-semibold">{name}</p>
         <StatusPill status={run.status} />
         <span className="text-xs text-muted-foreground tabular">
-          {completedStages}/{run.stages.length} stages
-          {run.currentStage !== null && active ? ` · ${stageLabel(run.currentStage)}` : ""}
+          {t("stagesCount", { completed: completedStages, total: run.stages.length })}
+          {run.currentStage !== null && active ? t("currentStage", { stage: currentStageLabel }) : ""}
         </span>
         {active && (
           <Button
@@ -97,10 +115,10 @@ function RunCard({
             className="ms-auto"
             onClick={() => onCancel(run.id)}
             disabled={cancelling}
-            aria-label={`Cancel run ${name}`}
+            aria-label={t("cancelAria", { name })}
           >
             {cancelling ? <Loader2 className="me-1 h-3 w-3 animate-spin" aria-hidden="true" /> : null}
-            Cancel
+            {t("cancel")}
           </Button>
         )}
       </div>
@@ -116,12 +134,12 @@ function RunCard({
       <details className="group" open={defaultOpen}>
         <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground">
           <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" aria-hidden="true" />
-          Stage details
+          {t("stageDetails")}
         </summary>
         <StageList stages={run.stages} currentStage={run.currentStage} />
         <p className="pt-2 text-xs text-muted-foreground">
-          Started {run.startedAt !== null ? new Date(run.startedAt).toLocaleString() : "—"}
-          {run.completedAt !== null ? ` · finished ${new Date(run.completedAt).toLocaleString()}` : ""}
+          {t("started", { date: started })}
+          {finished !== null ? t("finished", { date: finished }) : ""}
         </p>
       </details>
     </div>
@@ -135,6 +153,8 @@ export function PipelineRunPanel({
   projectId: string;
   sources: ReadonlyArray<{ id: string; title: string | null; youtubeUrl: string; rightsConfirmed: boolean }>;
 }) {
+  const t = useTranslations("workspace.pipeline");
+  const locale = useLocale() as AppLocale;
   const { runs, loading, error, starting, cancelling, start, cancel, refresh } = usePipelineRuns(projectId);
   const [selectedSourceId, setSelectedSourceId] = useState<string>("");
   const userPicked = useRef(false);
@@ -154,7 +174,7 @@ export function PipelineRunPanel({
 
   const handleStart = async () => {
     if (selectedSourceId === "") {
-      toastError("Select a source to process");
+      toastError(t("errorSelectSource"));
       return;
     }
     try {
@@ -163,33 +183,42 @@ export function PipelineRunPanel({
         sourceId: selectedSourceId,
         idempotencyKey: `${projectId}-${selectedSourceId}-${Date.now().toString(36)}`,
       });
-      toastSuccess("Production started");
+      toastSuccess(t("toastStarted"));
     } catch (err) {
-      toastError(err instanceof Error ? err.message : "Failed to start production");
+      toastError(err instanceof Error ? err.message : t("toastStartFailed"));
     }
   };
 
   const handleCancel = async (runId: string) => {
     try {
       await cancel(runId);
-      toastSuccess("Cancellation requested");
+      toastSuccess(t("toastCancelRequested"));
     } catch (err) {
-      toastError(err instanceof Error ? err.message : "Failed to cancel run");
+      toastError(err instanceof Error ? err.message : t("toastCancelFailed"));
     }
   };
 
   const [latest, ...older] = runs;
+
+  const runLabel = (index: number, createdAt: string | null): string => {
+    const date = createdAt ? new Date(createdAt) : null;
+    if (date && !Number.isNaN(date.getTime())) {
+      return t("runNameWithDate", {
+        index,
+        date: formatDate(locale, date, { day: "numeric", month: "short" }),
+      });
+    }
+    return t("runName", { index });
+  };
 
   return (
     <section aria-labelledby={`production-${projectId}`} className="space-y-4">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 id={`production-${projectId}`} className="text-base font-semibold">
-            Production
+            {t("sectionTitle")}
           </h2>
-          <p className="text-xs text-muted-foreground">
-            Finds moments, frames them vertically, captions and renders — automatically.
-          </p>
+          <p className="text-xs text-muted-foreground">{t("sectionSubtitle")}</p>
         </div>
         <Button
           type="button"
@@ -197,7 +226,7 @@ export function PipelineRunPanel({
           size="icon"
           className="h-9 w-9 shrink-0"
           onClick={() => void refresh()}
-          aria-label="Refresh production runs"
+          aria-label={t("refreshAria")}
         >
           <RefreshCw className="h-4 w-4" aria-hidden="true" />
         </Button>
@@ -206,7 +235,7 @@ export function PipelineRunPanel({
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
         <div className="min-w-0 flex-1 space-y-1.5">
           <label htmlFor={`run-source-${projectId}`} className="text-xs font-medium text-muted-foreground">
-            Source
+            {t("sourceLabel")}
           </label>
           <select
             id={`run-source-${projectId}`}
@@ -219,7 +248,7 @@ export function PipelineRunPanel({
             disabled={startableSources.length === 0}
           >
             <option value="">
-              {startableSources.length === 0 ? "No source with confirmed rights yet" : "Select a source…"}
+              {startableSources.length === 0 ? t("noEligibleSource") : t("selectSource")}
             </option>
             {startableSources.map((source) => (
               <option key={source.id} value={source.id}>
@@ -233,14 +262,14 @@ export function PipelineRunPanel({
           className="h-10"
           onClick={() => void handleStart()}
           disabled={starting || selectedSourceId === ""}
-          aria-label="Start pipeline run"
+          aria-label={t("startAria")}
         >
           {starting ? (
             <Loader2 className="me-1.5 h-4 w-4 animate-spin" aria-hidden="true" />
           ) : (
             <Play className="me-1.5 h-4 w-4" aria-hidden="true" />
           )}
-          {hasActiveRun ? "Start another" : "Make clips"}
+          {hasActiveRun ? t("startAnother") : t("makeClips")}
         </Button>
       </div>
 
@@ -251,22 +280,20 @@ export function PipelineRunPanel({
       )}
 
       {loading ? (
-        <div className="flex items-center gap-2 py-3 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-          Loading runs…
+        <div className="space-y-2 py-2" aria-busy="true">
+          <Skeleton className="h-4 w-32" />
+          <Skeleton className="h-16 w-full rounded-xl" />
         </div>
       ) : latest === undefined ? (
         <div className="space-y-3 rounded-xl border border-dashed border-hairline p-3">
           <PhaseStrip states={{ understand: "waiting", discover: "waiting", compose: "waiting", deliver: "waiting" }} />
-          <p className="text-xs text-muted-foreground">
-            No runs yet. Confirm rights on a source, then press Make clips to process it automatically.
-          </p>
+          <p className="text-xs text-muted-foreground">{t("noRuns")}</p>
         </div>
       ) : (
         <div className="space-y-3">
           <RunCard
             run={latest}
-            name={runName(runs.length, latest.createdAt)}
+            name={runLabel(runs.length, latest.createdAt)}
             cancelling={cancelling}
             onCancel={(id) => void handleCancel(id)}
             defaultOpen={latest.status === "failed"}
@@ -275,14 +302,14 @@ export function PipelineRunPanel({
             <details className="group">
               <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground">
                 <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" aria-hidden="true" />
-                Previous runs ({older.length})
+                {t("previousRuns", { count: older.length })}
               </summary>
               <div className="space-y-3 pt-2">
                 {older.map((run, index) => (
                   <RunCard
                     key={run.id}
                     run={run}
-                    name={runName(runs.length - index - 1, run.createdAt)}
+                    name={runLabel(runs.length - index - 1, run.createdAt)}
                     cancelling={cancelling}
                     onCancel={(id) => void handleCancel(id)}
                     defaultOpen={false}

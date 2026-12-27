@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from "@nestjs/swagger";
-import { IsOptional, IsString, MinLength, MaxLength } from "class-validator";
+import { IsIn, IsOptional, IsString, MinLength, MaxLength } from "class-validator";
 
 export class UpdateProfileDto {
   @ApiPropertyOptional({ description: "New display name", example: "John Doe" })
@@ -8,4 +8,13 @@ export class UpdateProfileDto {
   @MinLength(1)
   @MaxLength(100)
   name?: string;
+
+  @ApiPropertyOptional({
+    description: "Preferred interface locale",
+    enum: ["en", "ar"],
+    example: "ar",
+  })
+  @IsOptional()
+  @IsIn(["en", "ar"])
+  preferredLocale?: "en" | "ar";
 }

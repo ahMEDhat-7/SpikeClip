@@ -7,8 +7,12 @@
  * honestly so it no longer competes with the automatic pipeline (C1).
  */
 import { ExternalLink, Loader2, Play, ShieldAlert, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { StatusPill } from "@/components/ui/status-pill";
+import { formatNumber } from "@/i18n/format";
+import type { AppLocale } from "@/i18n/routing";
 import { formatClipTime } from "@/lib/status";
 
 interface SourceItem {
@@ -35,13 +39,6 @@ interface SourceListProps {
   compact?: boolean;
 }
 
-function formatCount(count: number | null): string | null {
-  if (!count) return null;
-  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M views`;
-  if (count >= 1_000) return `${(count / 1_000).toFixed(1)}K views`;
-  return `${count} views`;
-}
-
 function RightsIndicator({
   source,
   onConfirmRights,
@@ -51,19 +48,20 @@ function RightsIndicator({
   onConfirmRights?: (sourceId: string) => void;
   confirmingRightsSourceId?: string | null;
 }) {
+  const t = useTranslations("workspace.sources");
   if (source.rightsConfirmed) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full border border-success/25 bg-success/10 px-2 py-0.5 text-[11px] font-medium text-success">
+      <span className="inline-flex items-center gap-1 rounded-full border border-success/25 bg-success/10 px-2 py-0.5 text-xs font-medium text-success">
         <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-        Rights
+        {t("rights")}
       </span>
     );
   }
   if (!onConfirmRights) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full border border-warning/30 bg-warning/10 px-2 py-0.5 text-[11px] font-medium text-warning">
+      <span className="inline-flex items-center gap-1 rounded-full border border-warning/30 bg-warning/10 px-2 py-0.5 text-xs font-medium text-warning">
         <ShieldAlert className="h-3 w-3" aria-hidden="true" />
-        Needs rights
+        {t("needsRights")}
       </span>
     );
   }
@@ -80,7 +78,7 @@ function RightsIndicator({
       ) : (
         <ShieldAlert className="me-1 h-3 w-3" aria-hidden="true" />
       )}
-      Confirm rights
+      {t("confirmRights")}
     </Button>
   );
 }
@@ -93,22 +91,36 @@ export function SourceList({
   generatingSourceId,
   confirmingRightsSourceId,
 }: SourceListProps) {
+  const t = useTranslations("workspace.sources");
+  const locale = useLocale() as AppLocale;
+
+  const formatViews = (count: number | null): string | null => {
+    if (!count) return null;
+    const compact =
+      count >= 1_000_000
+        ? `${formatNumber(locale, count / 1_000_000, { maximumFractionDigits: 1 })}M`
+        : count >= 1_000
+          ? `${formatNumber(locale, count / 1_000, { maximumFractionDigits: 1 })}K`
+          : formatNumber(locale, count);
+    return t("viewsCompact", { value: compact });
+  };
+
   if (sources.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-hairline px-4 py-6 text-center">
-        <p className="text-sm font-medium">No sources yet</p>
-        <p className="mt-1 text-xs text-muted-foreground">Paste a YouTube link above to start.</p>
+        <p className="text-sm font-medium">{t("noSourcesTitle")}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{t("noSourcesBody")}</p>
       </div>
     );
   }
 
   return (
-    <ul className="space-y-2">
+    <ul className="space-y-2" aria-busy={generatingSourceId !== null || undefined}>
       {sources.map((source) => {
-        const title = source.title ?? "Untitled video";
+        const title = source.title ?? t("untitled");
         const analyzing = source.sourceStatus === "analyzing";
         const analyzed = source.sourceStatus === "completed";
-        const meta = [formatClipTime(source.duration), formatCount(source.viewCount)].filter(Boolean).join(" · ");
+        const meta = [formatClipTime(source.duration), formatViews(source.viewCount)].filter(Boolean).join(" · ");
         return (
           <li key={source.id} className="rounded-xl border border-hairline bg-background/40 p-2.5">
             <div className="flex gap-3">
@@ -131,7 +143,7 @@ export function SourceList({
               </div>
               <div className="flex shrink-0 flex-col gap-0.5">
                 <Button variant="ghost" size="icon" className="h-9 w-9" asChild>
-                  <a href={source.youtubeUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open ${title} on YouTube`}>
+                  <a href={source.youtubeUrl} target="_blank" rel="noopener noreferrer" aria-label={t("openOnYouTube", { title })}>
                     <ExternalLink className="h-4 w-4" aria-hidden="true" />
                   </a>
                 </Button>
@@ -141,7 +153,7 @@ export function SourceList({
                     size="icon"
                     className="h-9 w-9 text-muted-foreground hover:text-danger"
                     onClick={() => onRemove(source.id)}
-                    aria-label={`Remove source ${source.title ?? ""}`.trim()}
+                    aria-label={t("removeAria", { title: source.title ?? "" }).trim()}
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </Button>
@@ -149,14 +161,17 @@ export function SourceList({
               </div>
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              <StatusPill status={source.mediaStatus === "not_downloaded" ? "pending" : source.mediaStatus} label={source.mediaStatus === "not_downloaded" ? "Not fetched" : undefined} />
+              <StatusPill
+                status={source.mediaStatus === "not_downloaded" ? "pending" : source.mediaStatus}
+                label={source.mediaStatus === "not_downloaded" ? t("notFetched") : undefined}
+              />
               <RightsIndicator
                 source={source}
                 onConfirmRights={onConfirmRights}
                 confirmingRightsSourceId={confirmingRightsSourceId}
               />
-              {analyzing && <StatusPill status="analyzing" label="Scanning" />}
-              {analyzed && <StatusPill status="completed" label="Scanned" />}
+              {analyzing && <StatusPill status="analyzing" label={t("scanning")} />}
+              {analyzed && <StatusPill status="completed" label={t("scanned")} />}
               {onGenerateScenes && !analyzing && !analyzed && (
                 <Button
                   variant="ghost"
@@ -164,14 +179,14 @@ export function SourceList({
                   className="ms-auto h-8"
                   disabled={generatingSourceId === source.id}
                   onClick={() => onGenerateScenes(source.id)}
-                  title="Heatmap-only scan: finds moments without rendering. Production does this and more."
+                  title={t("quickScanTitle")}
                 >
                   {generatingSourceId === source.id ? (
                     <Loader2 className="me-1 h-3 w-3 animate-spin" aria-hidden="true" />
                   ) : (
                     <Sparkles className="me-1 h-3 w-3" aria-hidden="true" />
                   )}
-                  Quick scan
+                  {t("quickScan")}
                 </Button>
               )}
             </div>
@@ -179,5 +194,16 @@ export function SourceList({
         );
       })}
     </ul>
+  );
+}
+
+/** Structural placeholder for the source rail while the project loads. */
+export function SourceListSkeleton() {
+  return (
+    <div className="space-y-2" aria-hidden="true">
+      {[0, 1].map((i) => (
+        <Skeleton key={i} className="h-24 w-full rounded-xl" />
+      ))}
+    </div>
   );
 }

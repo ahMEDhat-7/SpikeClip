@@ -35,6 +35,11 @@ export const STAGE_LABELS: Record<string, string> = {
   export: "Package",
 };
 
+/** Translation key under `workspace.phases.stages` for a known stage. */
+export function stageTranslationKey(stage: string): string | null {
+  return stage in STAGE_LABELS ? `stages.${stage}` : null;
+}
+
 export function stageLabel(stage: string): string {
   return STAGE_LABELS[stage] ?? stage.replace(/[-_]+/g, " ");
 }

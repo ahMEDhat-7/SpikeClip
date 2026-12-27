@@ -10,6 +10,7 @@
  */
 import { useState } from "react";
 import { Loader2, Settings, Save, Pencil } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -29,6 +30,7 @@ export function ProjectSettingsCard({
   settings: unknown;
   disabled?: boolean;
 }) {
+  const t = useTranslations("workspace.settings");
   const projectApi = useProjectApi();
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -39,9 +41,9 @@ export function ProjectSettingsCard({
     try {
       await projectApi.update(projectId, { settings: { ...values } });
       setEditing(false);
-      toastSuccess("Settings saved");
+      toastSuccess(t("toastSaved"));
     } catch (err) {
-      toastError(err instanceof Error ? err.message : "Failed to save settings");
+      toastError(err instanceof Error ? err.message : t("toastSaveFailed"));
     } finally {
       setSaving(false);
     }
@@ -52,12 +54,12 @@ export function ProjectSettingsCard({
       <CardHeader className="flex flex-row items-center justify-between space-y-0">
         <CardTitle className="flex items-center gap-2 text-base">
           <Settings className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-          Production settings
+          {t("cardTitle")}
         </CardTitle>
         {!editing && !disabled && (
           <Button type="button" variant="outline" size="sm" onClick={() => setEditing(true)}>
             <Pencil className="me-1 h-3 w-3" aria-hidden="true" />
-            Edit
+            {t("edit")}
           </Button>
         )}
       </CardHeader>
@@ -72,7 +74,7 @@ export function ProjectSettingsCard({
                 ) : (
                   <Save className="me-1 h-4 w-4" aria-hidden="true" />
                 )}
-                Save settings
+                {t("save")}
               </Button>
               <Button
                 type="button"
@@ -84,40 +86,42 @@ export function ProjectSettingsCard({
                 }}
                 disabled={saving}
               >
-                Cancel
+                {t("cancel")}
               </Button>
             </div>
           </>
         ) : (
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3 border-t border-hairline pt-4">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-hairline pt-4 text-sm sm:grid-cols-3">
             <div>
-              <dt className="text-xs text-muted-foreground">Mode</dt>
-              <dd className="capitalize font-medium mt-0.5">{values.mode}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">Language</dt>
-              <dd className="font-medium mt-0.5">
-                {values.language === "auto" ? "Auto-detect" : values.language === "ar" ? "Arabic" : "English"}
+              <dt className="text-xs text-muted-foreground">{t("mode")}</dt>
+              <dd className="mt-0.5 font-medium">
+                {values.mode === "automatic" ? t("automatic") : t("assisted")}
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-muted-foreground">Clips</dt>
-              <dd className="font-mono font-medium tabular-nums mt-0.5">{values.clipCount}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">Duration</dt>
-              <dd className="font-mono font-medium tabular-nums mt-0.5">
-                {values.durationProfile === "flexible" ? "15–60s" : `${values.durationProfile}s`}
+              <dt className="text-xs text-muted-foreground">{t("language")}</dt>
+              <dd className="mt-0.5 font-medium">
+                {values.language === "auto" ? t("autoDetect") : values.language === "ar" ? t("arabic") : t("english")}
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-muted-foreground">Objective</dt>
-              <dd className="capitalize font-medium mt-0.5">{values.objective}</dd>
+              <dt className="text-xs text-muted-foreground">{t("clips")}</dt>
+              <dd className="mt-0.5 font-mono font-medium tabular-nums">{values.clipCount}</dd>
             </div>
             <div>
-              <dt className="text-xs text-muted-foreground">Output</dt>
-              <dd className="font-medium mt-0.5">
-                {values.outputProfile === "vertical-916" ? "Vertical 9:16" : "Source"}
+              <dt className="text-xs text-muted-foreground">{t("duration")}</dt>
+              <dd className="mt-0.5 font-mono font-medium tabular-nums">
+                {values.durationProfile === "flexible" ? t("flexibleShort") : t("seconds", { profile: values.durationProfile })}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">{t("objectiveLabel")}</dt>
+              <dd className="mt-0.5 font-medium">{t(`objectives.${values.objective}`)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">{t("output")}</dt>
+              <dd className="mt-0.5 font-medium">
+                {values.outputProfile === "vertical-916" ? t("vertical916") : t("sourceCompatible")}
               </dd>
             </div>
           </dl>

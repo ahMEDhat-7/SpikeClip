@@ -19,8 +19,10 @@
  * Direction is per cue (`dir`), so Arabic renders RTL regardless of locale.
  */
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
+import { useParams, useSearchParams } from "next/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
+import { useTranslations } from "next-intl";
+import { useWorkspaceLabels } from "@/i18n/workspace-labels";
 import {
   ArrowLeft,
   Check,
@@ -49,23 +51,23 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { StatusPill } from "@/components/ui/status-pill";
 import { CaptionCueTable } from "@/presentation/components/editor/CaptionCueTable";
 import { CropControls } from "@/presentation/components/editor/CropControls";
 import { SegmentControls } from "@/presentation/components/editor/SegmentControls";
 import { EditorTimeline } from "@/presentation/components/editor/EditorTimeline";
 import { resolveClipId } from "@/lib/clip-handoff";
-import { clipName } from "@/lib/status";
 import { toastError, toastSuccess } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
-function errorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : "Something went wrong.";
+function errorMessage(err: unknown): string | null {
+  return err instanceof Error ? err.message : null;
 }
 
 function isConflict(err: unknown): boolean {
   const code = (err as { code?: string } | null)?.code;
-  return code === "REVISION_CONFLICT" || /REVISION_CONFLICT|conflict/i.test(errorMessage(err));
+  return code === "REVISION_CONFLICT" || /REVISION_CONFLICT|conflict/i.test(err instanceof Error ? err.message : "");
 }
 
 /** Render job state mirrored from the v1 renders API / SSE. */
@@ -83,20 +85,24 @@ const AUTOSAVE_IDLE_MS = 1500;
 const OUTPUT_WIDTH_PX = 1080;
 
 type ToolTab = "captions" | "style" | "framing" | "trim";
-const TOOL_TABS: ReadonlyArray<{ id: ToolTab; label: string }> = [
-  { id: "captions", label: "Captions" },
-  { id: "style", label: "Style" },
-  { id: "framing", label: "Framing" },
-  { id: "trim", label: "Trim" },
-];
+const TOOL_TABS: ReadonlyArray<ToolTab> = ["captions", "style", "framing", "trim"];
 
 function EditorLoading() {
+  const t = useTranslations("workspace.editor");
   return (
-    <div className="flex min-h-[60vh] items-center justify-center px-4" role="status">
-      <div className="flex items-center gap-2 text-muted-foreground">
-        <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-        <span>Loading editor…</span>
+    <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-5 sm:px-6" role="status" aria-busy="true">
+      <div className="space-y-2">
+        <Skeleton className="h-9 w-64" />
+        <Skeleton className="h-4 w-48" />
       </div>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
+        <Skeleton className="mx-auto aspect-[9/16] w-full max-w-[19rem] rounded-3xl" />
+        <div className="space-y-3">
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-64 w-full rounded-xl" />
+        </div>
+      </div>
+      <span className="sr-only">{t("loading")}</span>
     </div>
   );
 }
@@ -112,6 +118,7 @@ function EditorMessage({
   projectId: string | undefined;
   children?: React.ReactNode;
 }) {
+  const t = useTranslations("workspace.editor");
   return (
     <div className="mx-auto max-w-lg px-4 py-16 text-center">
       <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary-text">
@@ -122,7 +129,7 @@ function EditorMessage({
       <div className="mt-6 flex flex-wrap justify-center gap-2">
         {children}
         <Button asChild variant={children ? "outline" : "default"}>
-          <Link href={`/projects/${projectId ?? ""}`}>Back to project</Link>
+          <Link href={`/projects/${projectId ?? ""}`}>{t("backToProject")}</Link>
         </Button>
       </div>
     </div>
@@ -138,6 +145,8 @@ const ALIGN_CLASS: Record<EditCaptionStyle["alignment"], string> = {
 function EditorContent() {
   const params = useParams();
   const searchParams = useSearchParams();
+  const t = useTranslations("workspace.editor");
+  const { clipName } = useWorkspaceLabels();
   const router = useRouter();
   const projectId = typeof params.projectId === "string" ? params.projectId : undefined;
   const {
@@ -216,12 +225,12 @@ function EditorContent() {
         setDocument(head.document);
         setRevision(head.revision);
       } catch (err) {
-        setError(errorMessage(err));
+        setError(errorMessage(err) ?? t("errorGeneric"));
       } finally {
         setDocLoading(false);
       }
     },
-    [setDocument, setPending, setRevision],
+    [setDocument, setPending, setRevision, t],
   );
 
   useEffect(() => {
@@ -284,7 +293,7 @@ function EditorContent() {
         setRevision(baseRevision);
         setPending(remaining);
         setDocument(nextDoc);
-        setNotice(`Saved revision ${baseRevision}.`);
+        setNotice(t("savedRevision", { revision: baseRevision }));
         return remaining.length === 0;
       } catch (err) {
         if (saved > 0) {
@@ -301,22 +310,20 @@ function EditorContent() {
             if (rebased.ok) {
               setRevision(head.revision);
               setDocument(rebased.value);
-              setNotice("This clip changed elsewhere — your edits were re-applied on the latest version.");
+              setNotice(t("conflictReapplied"));
               return await run(false);
             }
             setRevision(head.revision);
             setDocument(head.document);
             setPending([]);
-            setError(
-              `This clip changed elsewhere and ${unsaved.length} of your edit(s) no longer fit. The latest version is loaded.`,
-            );
+            setError(t("conflictUnfit", { count: unsaved.length }));
             return true;
           } catch (reloadErr) {
-            setError(errorMessage(reloadErr));
+            setError(errorMessage(reloadErr) ?? t("errorGeneric"));
             return false;
           }
         }
-        setError(`Couldn't save: ${errorMessage(err)}. Your edits are kept — try again.`);
+        setError(t("saveFailed", { message: errorMessage(err) ?? t("errorGeneric") }));
         return false;
       }
     };
@@ -329,7 +336,7 @@ function EditorContent() {
     });
     saveInFlight.current = promise;
     return promise;
-  }, [setDocument, setPending, setRevision]);
+  }, [setDocument, setPending, setRevision, t]);
 
   const seedCaptions = useCallback(
     async (mode: "append" | "replace") => {
@@ -345,16 +352,16 @@ function EditorContent() {
         setPending([]);
         setNotice(
           response.added > 0
-            ? `Seeded ${response.added} caption cue(s) (${response.language}).`
-            : "Every cue from the transcript is already present.",
+            ? t("seeded", { count: response.added, language: response.language })
+            : t("seededNone"),
         );
       } catch (err) {
-        setError(errorMessage(err));
+        setError(errorMessage(err) ?? t("errorGeneric"));
       } finally {
         setSeeding(false);
       }
     },
-    [save, setDocument, setPending, setRevision],
+    [save, setDocument, setPending, setRevision, t],
   );
 
   /** B1 — save first, then render exactly the revision the user is looking at. */
@@ -365,22 +372,22 @@ function EditorContent() {
     try {
       const saved = await save();
       if (!saved || pendingRef.current.length > 0) {
-        setError("Save your edits before rendering — the last save didn't go through.");
+        setError(t("renderSaveFirst"));
         return;
       }
       if (revisionRef.current < 1) {
-        setError("Make at least one edit before rendering.");
+        setError(t("renderNeedEdit"));
         return;
       }
       const job = await editApi.createRender(id, revisionRef.current);
       setRenderJob({ id: job.id, status: job.status, progress: null, qaOutcome: null, errorCode: null, errorMessage: null });
-      setNotice(`Rendering revision ${revisionRef.current}.`);
+      setNotice(t("renderStarted", { revision: revisionRef.current }));
     } catch (err) {
-      setError(errorMessage(err));
+      setError(errorMessage(err) ?? t("errorGeneric"));
     } finally {
       setRendering(false);
     }
-  }, [save]);
+  }, [save, t]);
 
   /** Track a queued render: SSE, falling back to 2 s polling. */
   useEffect(() => {
@@ -494,25 +501,25 @@ function EditorContent() {
     try {
       setPreviewUrl(await editApi.preparePreview(projectId, clip.sourceId, scene.startTime, scene.endTime));
     } catch (err) {
-      setError(errorMessage(err));
+      setError(errorMessage(err) ?? t("errorGeneric"));
     } finally {
       setPreviewLoading(false);
     }
-  }, [clip, projectId, scene]);
+  }, [clip, projectId, scene, t]);
 
   const makeClip = useCallback(async () => {
     if (requestedSceneId === null) return;
     setMaking(true);
     try {
       await exportClips([requestedSceneId]);
-      toastSuccess("Making this clip — it opens here when it's ready");
+      toastSuccess(t("makingClipToast"));
       await refresh();
     } catch (err) {
-      toastError(err instanceof Error ? err.message : "Failed to make clip");
+      toastError(err instanceof Error ? err.message : t("makeClipFailed"));
     } finally {
       setMaking(false);
     }
-  }, [exportClips, refresh, requestedSceneId]);
+  }, [exportClips, refresh, requestedSceneId, t]);
 
   const segment = document?.video.segments[0];
   const style: EditCaptionStyle | undefined =
@@ -544,7 +551,7 @@ function EditorContent() {
     if (current === null) return;
     const last = current.captions.cues[current.captions.cues.length - 1];
     const startMs = last !== undefined ? last.endMs : 0;
-    const text = "New caption";
+    const text = t("newCaption");
     pushCommand({
       type: "AddCaptionCue",
       cue: {
@@ -557,7 +564,7 @@ function EditorContent() {
         styleId: current.captions.defaultStyleId,
       },
     });
-  }, [pushCommand]);
+  }, [pushCommand, t]);
 
   const updateStyle = useCallback(
     (patch: Partial<EditCaptionStyle>) => {
@@ -583,8 +590,8 @@ function EditorContent() {
     if (requestedClipId !== null) {
       return (
         <EditorMessage
-          title="Clip not found"
-          body="This clip may have been removed. Pick a moment on the project page to keep editing."
+          title={t("clipNotFoundTitle")}
+          body={t("clipNotFoundBody")}
           projectId={projectId}
         />
       );
@@ -592,21 +599,21 @@ function EditorContent() {
     if (requestedSceneId !== null && scenes.some((s) => s.id === requestedSceneId)) {
       return (
         <EditorMessage
-          title="This moment has no clip yet"
-          body="Make a clip from it first — you can edit captions, framing and trim once it exists."
+          title={t("noClipTitle")}
+          body={t("noClipBody")}
           projectId={projectId}
         >
           <Button onClick={() => void makeClip()} disabled={making}>
             {making ? <Loader2 className="me-1.5 h-4 w-4 animate-spin" aria-hidden="true" /> : <Scissors className="me-1.5 h-4 w-4" aria-hidden="true" />}
-            Make clip
+            {t("makeClip")}
           </Button>
         </EditorMessage>
       );
     }
     return (
       <EditorMessage
-        title="No clips yet"
-        body="Generate clips from a scene first, then come back to edit them."
+        title={t("noClipsTitle")}
+        body={t("noClipsBody")}
         projectId={projectId}
       />
     );
@@ -659,13 +666,13 @@ function EditorContent() {
                 void leaveTo(`/projects/${projectId}`);
               }}
             >
-              <ArrowLeft className="me-1 h-4 w-4" aria-hidden="true" />
-              Project
+              <ArrowLeft className="me-1 h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+              {t("headerProject")}
             </Link>
           </Button>
-          <h1 className="text-sm font-semibold">Clip editor</h1>
+          <h1 className="text-sm font-semibold">{t("headerTitle")}</h1>
           <label className="sr-only" htmlFor="clip-select">
-            Clip
+            {t("clipSelectLabel")}
           </label>
           <select
             id="clip-select"
@@ -691,8 +698,8 @@ function EditorContent() {
             ) : !dirty ? (
               <Check className="h-3 w-3" aria-hidden="true" />
             ) : null}
-            Revision {revision}
-            {saving ? " · saving…" : dirty ? ` · ${pending.length} unsaved` : ""}
+            {t("revision", { revision })}
+            {saving ? t("savingSuffix") : dirty ? t("unsavedSuffix", { count: pending.length }) : ""}
           </span>
           <div className="ms-auto flex flex-wrap items-center gap-2">
             <Button
@@ -704,7 +711,7 @@ function EditorContent() {
               disabled={inputsLocked || rendering}
             >
               <Sparkles className="me-1 h-4 w-4" aria-hidden="true" />
-              Seed captions
+              {t("seedCaptions")}
             </Button>
             <Button
               type="button"
@@ -715,7 +722,7 @@ function EditorContent() {
               disabled={!dirty || saving || inputsLocked}
             >
               {saving ? <Loader2 className="me-1 h-4 w-4 animate-spin" aria-hidden="true" /> : <Save className="me-1 h-4 w-4" aria-hidden="true" />}
-              Save
+              {t("save")}
             </Button>
             <Button
               type="button"
@@ -723,10 +730,10 @@ function EditorContent() {
               className="h-9"
               onClick={() => void startRender()}
               disabled={inputsLocked || rendering || (revision < 1 && !dirty)}
-              title={revision < 1 && !dirty ? "Make at least one edit before rendering" : "Saves your edits, then renders"}
+              title={revision < 1 && !dirty ? t("renderTitleDisabled") : t("renderTitleEnabled")}
             >
               {rendering ? <Loader2 className="me-1 h-4 w-4 animate-spin" aria-hidden="true" /> : <Play className="me-1 h-4 w-4" aria-hidden="true" />}
-              Render
+              {t("render")}
             </Button>
           </div>
         </div>
@@ -748,20 +755,23 @@ function EditorContent() {
                 data-testid="render-job-status"
                 data-status={renderJob.status}
               >
-                <span className="font-medium">Render</span>
+                <span className="font-medium">{t("render")}</span>
                 <StatusPill status={renderJob.status} progress={renderJob.progress} />
                 {renderJob.qaOutcome !== null && (
-                  <StatusPill status={renderJob.qaOutcome} label={`Quality: ${renderJob.qaOutcome.replace(/_/g, " ")}`} />
+                  <StatusPill
+                    status={renderJob.qaOutcome}
+                    label={t("quality", { outcome: renderJob.qaOutcome.replace(/_/g, " ") })}
+                  />
                 )}
                 {renderJob.errorMessage !== null && <span className="text-danger">{renderJob.errorMessage}</span>}
                 {renderJob.status === "completed" && (
                   <Button asChild size="sm" variant="secondary" className="ms-auto h-8">
                     <a
                       href={`/api/v1/clips/${encodeURIComponent(clipId)}/renders/${encodeURIComponent(renderJob.id)}/download`}
-                      aria-label="Download render"
+                      aria-label={t("downloadRender")}
                     >
                       <Download className="me-1 h-4 w-4" aria-hidden="true" />
-                      Download
+                      {t("download")}
                     </a>
                   </Button>
                 )}
@@ -773,13 +783,13 @@ function EditorContent() {
 
       <div className="mx-auto grid w-full max-w-7xl flex-1 gap-6 px-4 py-5 sm:px-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
         {/* Preview */}
-        <section aria-label="Preview" className="space-y-4">
+        <section aria-label={t("preview")} className="space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex rounded-lg border border-hairline p-0.5" role="radiogroup" aria-label="Preview mode">
+            <div className="flex rounded-lg border border-hairline p-0.5" role="radiogroup" aria-label={t("previewMode")}>
               {(
                 [
-                  { id: "output", label: "9:16 output", icon: Smartphone },
-                  { id: "full", label: "Full frame", icon: Square },
+                  { id: "output", label: t("outputMode"), icon: Smartphone },
+                  { id: "full", label: t("fullFrame"), icon: Square },
                 ] as const
               ).map((mode) => (
                 <button
@@ -802,12 +812,12 @@ function EditorContent() {
           </div>
 
           {docLoading ? (
-            <div className="flex aspect-[9/16] max-h-[70vh] items-center justify-center rounded-3xl border border-hairline bg-muted/30 text-sm text-muted-foreground">
-              <Loader2 className="me-2 h-4 w-4 animate-spin" aria-hidden="true" />
-              Loading document…
+            <div className="mx-auto w-full max-w-[19rem]" role="status" aria-busy="true">
+              <Skeleton className="aspect-[9/16] w-full rounded-3xl" />
+              <span className="sr-only">{t("loadingDocument")}</span>
             </div>
           ) : document === null ? (
-            <p className="text-sm text-muted-foreground">No document available.</p>
+            <p className="text-sm text-muted-foreground">{t("noDocument")}</p>
           ) : (
             <div className={cn("mx-auto", view === "output" ? "w-full max-w-[19rem]" : "w-full")}>
               <div
@@ -859,7 +869,7 @@ function EditorContent() {
                       disabled={previewLoading || scene === undefined}
                     >
                       {previewLoading ? <Loader2 className="me-1 h-4 w-4 animate-spin" aria-hidden="true" /> : <Play className="me-1 h-4 w-4" aria-hidden="true" />}
-                      Load preview
+                      {t("loadPreview")}
                     </Button>
                   </div>
                 )}
@@ -879,7 +889,7 @@ function EditorContent() {
                 {captionOverlay}
               </div>
               <p className="mt-2 truncate text-center text-xs text-muted-foreground">
-                {source !== undefined ? `Source: ${source.title ?? source.youtubeUrl}` : "Source metadata unavailable."}
+                {source !== undefined ? t("sourceLabel", { source: source.title ?? source.youtubeUrl }) : t("sourceUnavailable")}
               </p>
             </div>
           )}
@@ -896,36 +906,34 @@ function EditorContent() {
         </section>
 
         {/* Tools */}
-        <section aria-label="Editing tools" className="min-w-0 space-y-4">
-          <div role="tablist" aria-label="Editing tools" className="flex gap-1 overflow-x-auto border-b border-hairline">
+        <section aria-label={t("editingTools")} className="min-w-0 space-y-4">
+          <div role="tablist" aria-label={t("editingTools")} className="flex gap-1 overflow-x-auto border-b border-hairline">
             {TOOL_TABS.map((tab) => (
               <button
-                key={tab.id}
+                key={tab}
                 type="button"
                 role="tab"
-                id={`tool-tab-${tab.id}`}
-                aria-selected={tool === tab.id}
-                aria-controls={`tool-panel-${tab.id}`}
-                onClick={() => setTool(tab.id)}
+                id={`tool-tab-${tab}`}
+                aria-selected={tool === tab}
+                aria-controls={`tool-panel-${tab}`}
+                onClick={() => setTool(tab)}
                 className={cn(
                   "-mb-px h-10 shrink-0 border-b-2 px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  tool === tab.id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+                  tool === tab ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
                 )}
               >
-                {tab.label}
+                {t(`tabs.${tab}`)}
               </button>
             ))}
           </div>
 
           <div role="tabpanel" id={`tool-panel-${tool}`} aria-labelledby={`tool-tab-${tool}`}>
             {document === null ? (
-              <p className="text-sm text-muted-foreground">Loading…</p>
+              <p className="text-sm text-muted-foreground">{t("loadingShort")}</p>
             ) : tool === "captions" ? (
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs text-muted-foreground">
-                    Edit text in place — Arabic cues are end-to-left automatically.
-                  </p>
+                  <p className="text-xs text-muted-foreground">{t("captionsHint")}</p>
                   <Button
                     type="button"
                     variant="ghost"
@@ -933,9 +941,9 @@ function EditorContent() {
                     className="h-9"
                     onClick={() => void seedCaptions("replace")}
                     disabled={inputsLocked || rendering}
-                    title="Rebuild cues from the transcript"
+                    title={t("rebuildTitle")}
                   >
-                    Rebuild from transcript
+                    {t("rebuildFromTranscript")}
                   </Button>
                 </div>
                 <CaptionCueTable
@@ -954,7 +962,7 @@ function EditorContent() {
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
                     <label className="text-xs font-medium text-muted-foreground" htmlFor="style-alignment">
-                      Position
+                      {t("position")}
                     </label>
                     <select
                       id="style-alignment"
@@ -963,14 +971,14 @@ function EditorContent() {
                       disabled={inputsLocked}
                       onChange={(event) => updateStyle({ alignment: event.target.value as EditCaptionStyle["alignment"] })}
                     >
-                      <option value="bottom-center">Bottom</option>
-                      <option value="center">Center</option>
-                      <option value="top-center">Top</option>
+                      <option value="bottom-center">{t("bottom")}</option>
+                      <option value="center">{t("center")}</option>
+                      <option value="top-center">{t("top")}</option>
                     </select>
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-xs font-medium text-muted-foreground" htmlFor="style-font-size">
-                      Font size (px at 1080 wide)
+                      {t("fontSize")}
                     </label>
                     <Input
                       id="style-font-size"
@@ -988,7 +996,7 @@ function EditorContent() {
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-xs font-medium text-muted-foreground" htmlFor="style-primary-color">
-                      Text colour
+                      {t("textColour")}
                     </label>
                     <Input
                       id="style-primary-color"
@@ -1006,17 +1014,15 @@ function EditorContent() {
                       disabled={inputsLocked}
                       onChange={(event) => updateStyle({ bold: event.target.checked })}
                     />
-                    Bold
+                    {t("bold")}
                   </label>
                 </div>
               ) : (
-                <p className="text-sm text-muted-foreground">No caption style.</p>
+                <p className="text-sm text-muted-foreground">{t("noCaptionStyle")}</p>
               )
             ) : tool === "framing" ? (
               <div className="space-y-3">
-                <p className="text-xs text-muted-foreground">
-                  Choose which part of the wide frame ends up in the vertical clip. Switch the preview to Full frame to see the box.
-                </p>
+                <p className="text-xs text-muted-foreground">{t("framingHint")}</p>
                 <CropControls
                   crop={document.video.crop}
                   sourceWidth={document.source.width}
@@ -1027,7 +1033,7 @@ function EditorContent() {
               </div>
             ) : segment !== undefined ? (
               <div className="space-y-3">
-                <p className="text-xs text-muted-foreground">Tighten where the clip starts and ends in the source video.</p>
+                <p className="text-xs text-muted-foreground">{t("trimHint")}</p>
                 <SegmentControls
                   segment={segment}
                   sourceDurationMs={document.source.durationMs}
@@ -1038,7 +1044,7 @@ function EditorContent() {
                 />
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground">No segment.</p>
+              <p className="text-sm text-muted-foreground">{t("noSegment")}</p>
             )}
           </div>
         </section>
@@ -1046,10 +1052,10 @@ function EditorContent() {
 
       <ConfirmDialog
         open={pendingLeave !== null}
-        title="Discard unsaved edits?"
-        description="The last save didn't go through. Leaving now loses the edits that weren't saved."
-        confirmLabel="Discard and leave"
-        cancelLabel="Stay"
+        title={t("discardTitle")}
+        description={t("discardBody")}
+        confirmLabel={t("discardConfirm")}
+        cancelLabel={t("stay")}
         tone="danger"
         onConfirm={() => {
           const target = pendingLeave;

@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
-import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { Link, useRouter } from "@/i18n/navigation";
 import {
   Card,
   CardContent,
@@ -12,9 +12,11 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { toastSuccess } from "@/lib/toast";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/application/hooks/use-auth";
+import { useWorkspaceLabels } from "@/i18n/workspace-labels";
+import { toastSuccess } from "@/lib/toast";
 import {
   Loader2,
   Users,
@@ -25,6 +27,9 @@ import {
   Check,
   Mail,
 } from "lucide-react";
+import { useLocale } from "next-intl";
+import { formatDate } from "@/i18n/format";
+import type { AppLocale } from "@/i18n/routing";
 import {
   hasCapability,
   isOrganizationRole,
@@ -56,10 +61,27 @@ function canRemove(actor: OrganizationRole, target: OrganizationRole, isSelf: bo
   return isAtLeastRole(actor, target);
 }
 
+function OrganizationSkeleton() {
+  return (
+    <div className="mx-auto max-w-3xl space-y-6" aria-busy="true" aria-live="polite">
+      <div className="space-y-2 border-b border-hairline pb-6">
+        <Skeleton className="h-4 w-28" />
+        <Skeleton className="h-8 w-64 max-w-full" />
+        <Skeleton className="h-4 w-40" />
+      </div>
+      <Skeleton className="h-36 w-full rounded-xl" />
+      <Skeleton className="h-44 w-full rounded-xl" />
+    </div>
+  );
+}
+
 export default function OrganizationDetailPage() {
-  const params = useParams<{ organizationId: string }>();
-  const organizationId = params.organizationId;
+  const params = useParamsCompat();
+  const organizationId = params.id;
   const router = useRouter();
+  const locale = useLocale() as AppLocale;
+  const t = useTranslations("workspace.org");
+  const { roleName } = useWorkspaceLabels();
   const { user, isLoading: authLoading } = useAuth();
 
   const [detail, setDetail] = useState<OrganizationDetail | null>(null);
@@ -86,11 +108,11 @@ export default function OrganizationDetailPage() {
       setDetail(data);
       setRenameValue(data.name);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load organization");
+      setError(err instanceof Error ? err.message : t("loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, [organizationId]);
+  }, [organizationId, t]);
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -129,10 +151,10 @@ export default function OrganizationDetailPage() {
       void run(async () => {
         await renameOrganization(organizationId, renameValue.trim());
         await load();
-        flash("Organization renamed");
-      }, "Rename failed").finally(() => setSavingRename(false));
+        flash(t("renameNotice"));
+      }, t("renameFailed")).finally(() => setSavingRename(false));
     },
-    [organizationId, renameValue, run, load, flash],
+    [organizationId, renameValue, run, load, flash, t],
   );
 
   const [pendingConfirm, setPendingConfirm] = useState<{
@@ -144,37 +166,35 @@ export default function OrganizationDetailPage() {
 
   const handleDelete = useCallback(() => {
     setPendingConfirm({
-      title: "Delete organization?",
-      description: "Its projects move to your personal workspace — they are not deleted.",
-      confirmLabel: "Delete organization",
+      title: t("deleteTitle"),
+      description: t("deleteDescription"),
+      confirmLabel: t("deleteConfirm"),
       action: () =>
         void run(async () => {
           const result = await deleteOrganization(organizationId);
-          toastSuccess(`Organization deleted. ${result.transferredProjects} project(s) moved to your personal workspace.`);
+          toastSuccess(t("deletedToast", { count: result.transferredProjects }));
           router.push("/organizations");
-        }, "Delete failed"),
+        }, t("deleteFailed")),
     });
-  }, [organizationId, router, run]);
+  }, [organizationId, router, run, t]);
 
   const handleRoleChange = useCallback(
     (userId: string, nextRole: OrganizationRole) => {
       void run(async () => {
         await changeMemberRole(organizationId, userId, nextRole);
         await load();
-        flash("Role updated");
-      }, "Role change failed");
+        flash(t("roleUpdated"));
+      }, t("roleChangeFailed"));
     },
-    [organizationId, run, load, flash],
+    [organizationId, run, load, flash, t],
   );
 
   const handleRemoveMember = useCallback(
     (userId: string, isSelf: boolean) => {
       setPendingConfirm({
-        title: isSelf ? "Leave organization?" : "Remove member?",
-        description: isSelf
-          ? "You'll lose access to this organization's projects."
-          : "They'll lose access to this organization's projects.",
-        confirmLabel: isSelf ? "Leave" : "Remove member",
+        title: isSelf ? t("leaveTitle") : t("removeTitle"),
+        description: isSelf ? t("leaveDescription") : t("removeDescription"),
+        confirmLabel: isSelf ? t("leaveConfirm") : t("removeConfirm"),
         action: () =>
           void run(async () => {
             await removeMember(organizationId, userId);
@@ -182,12 +202,12 @@ export default function OrganizationDetailPage() {
               router.push("/organizations");
             } else {
               await load();
-              flash("Member removed");
+              flash(t("memberRemoved"));
             }
-          }, "Remove failed"),
+          }, t("removeFailed")),
       });
     },
-    [organizationId, run, load, flash, router],
+    [organizationId, run, load, flash, router, t],
   );
 
   const handleInvite = useCallback(
@@ -201,10 +221,10 @@ export default function OrganizationDetailPage() {
         setInviteEmail("");
         setCopied(false);
         await load();
-        flash("Invitation created — share the link below");
-      }, "Invite failed").finally(() => setInviting(false));
+        flash(t("inviteCreated"));
+      }, t("inviteFailed")).finally(() => setInviting(false));
     },
-    [organizationId, inviteEmail, inviteRole, run, load, flash],
+    [organizationId, inviteEmail, inviteRole, run, load, flash, t],
   );
 
   const handleRevoke = useCallback(
@@ -212,10 +232,10 @@ export default function OrganizationDetailPage() {
       void run(async () => {
         await revokeInvitation(organizationId, invitationId);
         await load();
-        flash("Invitation revoked");
-      }, "Revoke failed");
+        flash(t("invitationRevoked"));
+      }, t("revokeFailed"));
     },
-    [organizationId, run, load, flash],
+    [organizationId, run, load, flash, t],
   );
 
   const handleCopy = useCallback(async () => {
@@ -225,18 +245,14 @@ export default function OrganizationDetailPage() {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      setError("Could not copy — select the link and copy it manually");
+      setError(t("copyFailed"));
     }
-  }, [freshInviteUrl]);
+  }, [freshInviteUrl, t]);
 
   if (authLoading || (user && loading)) {
     return (
-      <div className="container mx-auto p-4 sm:p-6" aria-busy="true" aria-live="polite">
-        <div className="max-w-3xl mx-auto space-y-6">
-          <div className="h-8 w-64 bg-muted rounded animate-pulse" />
-          <div className="h-40 w-full bg-muted rounded-xl animate-pulse" />
-          <div className="h-40 w-full bg-muted rounded-xl animate-pulse" />
-        </div>
+      <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:py-10">
+        <OrganizationSkeleton />
       </div>
     );
   }
@@ -245,18 +261,18 @@ export default function OrganizationDetailPage() {
 
   if (error && !detail) {
     return (
-      <div className="container mx-auto p-4 sm:p-6">
-        <div className="max-w-3xl mx-auto space-y-4">
+      <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:py-10">
+        <div className="mx-auto max-w-3xl space-y-4">
           <div
             role="alert"
-            className="p-3 text-sm text-destructive bg-destructive/5 border border-destructive/20 rounded-lg"
+            className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive"
           >
             {error}
           </div>
-            <Button variant="outline" asChild>
+          <Button variant="outline" asChild>
             <Link href="/organizations">
-              <ArrowLeft className="h-4 w-4 me-2" aria-hidden="true" />
-              Back to organizations
+              <ArrowLeft className="me-2 h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+              {t("back")}
             </Link>
           </Button>
         </div>
@@ -272,29 +288,28 @@ export default function OrganizationDetailPage() {
   const canDelete = hasCapability(myRole, "deleteOrganization");
 
   return (
-    <div className="container mx-auto px-4 sm:px-6 py-10 sm:py-14">
-      <div className="max-w-3xl mx-auto space-y-8">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-hairline pb-6">
-          <div className="space-y-1.5 min-w-0">
+    <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:py-10">
+      <div className="mx-auto max-w-3xl space-y-8">
+        <div className="flex flex-col justify-between gap-4 border-b border-hairline pb-6 sm:flex-row sm:items-end">
+          <div className="min-w-0 space-y-1.5">
             <Link
               href="/organizations"
-              className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 transition-colors"
+              className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
             >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              Organizations
+              <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
+              {t("back")}
             </Link>
-            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight truncate">
+            <h1 className="truncate text-2xl font-semibold tracking-tight sm:text-3xl">
               {detail.name}
             </h1>
-            <p className="text-xs text-muted-foreground tabular-nums">
-              {detail.members.length} member{detail.members.length === 1 ? "" : "s"} ·{" "}
-              <span className="capitalize">{myRole}</span>
+            <p className="text-xs tabular-nums text-muted-foreground">
+              {t("membersCount", { count: detail.members.length })} · {roleName(myRole)}
             </p>
           </div>
           {canDelete && (
             <Button variant="destructive" size="sm" onClick={handleDelete} className="self-start sm:self-auto">
-              <Trash2 className="h-4 w-4" aria-hidden="true" />
-              Delete
+              <Trash2 className="me-1.5 h-4 w-4" aria-hidden="true" />
+              {t("deleteButton")}
             </Button>
           )}
         </div>
@@ -302,7 +317,7 @@ export default function OrganizationDetailPage() {
         {error && (
           <div
             role="alert"
-            className="p-3 text-sm text-destructive bg-destructive/5 border border-destructive/20 rounded-lg"
+            className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive"
           >
             {error}
           </div>
@@ -310,7 +325,7 @@ export default function OrganizationDetailPage() {
         {notice && (
           <div
             role="status"
-            className="p-3 text-sm text-success bg-success/10 border border-success/20 rounded-lg"
+            className="rounded-lg border border-success/20 bg-success/10 p-3 text-sm text-success"
           >
             {notice}
           </div>
@@ -319,13 +334,13 @@ export default function OrganizationDetailPage() {
         {canManage && (
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Organization settings</CardTitle>
-              <CardDescription>Rename the workspace</CardDescription>
+              <CardTitle className="text-base">{t("settingsTitle")}</CardTitle>
+              <CardDescription>{t("settingsDescription")}</CardDescription>
             </CardHeader>
             <CardContent>
-              <form onSubmit={handleRename} className="flex flex-col sm:flex-row gap-3">
+              <form onSubmit={handleRename} className="flex flex-col gap-3 sm:flex-row">
                 <label htmlFor="rename-org" className="sr-only">
-                  Organization name
+                  {t("nameLabel")}
                 </label>
                 <Input
                   id="rename-org"
@@ -337,7 +352,7 @@ export default function OrganizationDetailPage() {
                   className="flex-1"
                 />
                 <Button type="submit" disabled={savingRename || renameValue.trim() === detail.name}>
-                  {savingRename ? "Saving..." : "Rename"}
+                  {savingRename ? t("saving") : t("rename")}
                 </Button>
               </form>
             </CardContent>
@@ -348,7 +363,7 @@ export default function OrganizationDetailPage() {
           <CardHeader>
             <div className="flex items-center gap-2">
               <Users className="h-5 w-5 text-primary" aria-hidden="true" />
-              <CardTitle className="text-base">Members</CardTitle>
+              <CardTitle className="text-base">{t("membersTitle")}</CardTitle>
             </div>
           </CardHeader>
           <CardContent>
@@ -363,20 +378,20 @@ export default function OrganizationDetailPage() {
                     className="flex flex-wrap items-center justify-between gap-3 py-3"
                   >
                     <div className="min-w-0">
-                      <p className="text-sm font-medium truncate">
-                        {member.name || member.email || "Member"}
+                      <p className="truncate text-sm font-medium">
+                        {member.name || member.email || t("memberFallback")}
                         {isSelf && (
-                          <span className="text-muted-foreground font-normal"> (you)</span>
+                          <span className="font-normal text-muted-foreground"> {t("you")}</span>
                         )}
                       </p>
                       {member.email && (
-                        <p className="text-xs text-muted-foreground truncate">{member.email}</p>
+                        <p className="truncate text-xs text-muted-foreground">{member.email}</p>
                       )}
                     </div>
                     <div className="flex items-center gap-2">
                       {canChangeRoles && !isSelf && canAssignRole(myRole, targetRole) ? (
                         <label className="sr-only" htmlFor={`role-${member.userId}`}>
-                          Role for {member.name || member.email}
+                          {t("roleForAria", { name: member.name || member.email || "" })}
                         </label>
                       ) : null}
                       {canChangeRoles && !isSelf && canAssignRole(myRole, targetRole) ? (
@@ -390,14 +405,14 @@ export default function OrganizationDetailPage() {
                           className="h-9 rounded-lg border border-input bg-card px-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring/40"
                         >
                           {ORGANIZATION_ROLES.map((role) => (
-                            <option key={role} value={role} className="capitalize">
-                              {role}
+                            <option key={role} value={role}>
+                              {roleName(role)}
                             </option>
                           ))}
                         </select>
                       ) : (
-                        <span className="text-xs font-medium text-muted-foreground capitalize px-1.5">
-                          {member.role}
+                        <span className="px-1.5 text-xs font-medium text-muted-foreground">
+                          {roleName(member.role)}
                         </span>
                       )}
                       {removable && (
@@ -407,7 +422,7 @@ export default function OrganizationDetailPage() {
                           className={isSelf ? "text-muted-foreground" : "text-destructive"}
                           onClick={() => handleRemoveMember(member.userId, isSelf)}
                         >
-                          {isSelf ? "Leave" : "Remove"}
+                          {isSelf ? t("leave") : t("remove")}
                         </Button>
                       )}
                     </div>
@@ -423,28 +438,26 @@ export default function OrganizationDetailPage() {
             <CardHeader>
               <div className="flex items-center gap-2">
                 <UserPlus className="h-5 w-5 text-primary" aria-hidden="true" />
-                <CardTitle className="text-base">Invite a member</CardTitle>
+                <CardTitle className="text-base">{t("inviteTitle")}</CardTitle>
               </div>
-              <CardDescription>
-                There is no email delivery yet — you get a shareable link to send yourself.
-              </CardDescription>
+              <CardDescription>{t("inviteDescription")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <form onSubmit={handleInvite} className="flex flex-col sm:flex-row gap-3">
+              <form onSubmit={handleInvite} className="flex flex-col gap-3 sm:flex-row">
                 <label htmlFor="invite-email" className="sr-only">
-                  Email address
+                  {t("emailLabel")}
                 </label>
                 <Input
                   id="invite-email"
                   type="email"
                   value={inviteEmail}
                   onChange={(e) => setInviteEmail(e.target.value)}
-                  placeholder="teammate@example.com"
+                  placeholder={t("emailPlaceholder")}
                   required
                   className="flex-1"
                 />
                 <label htmlFor="invite-role" className="sr-only">
-                  Role
+                  {t("roleLabel")}
                 </label>
                 <select
                   id="invite-role"
@@ -458,28 +471,26 @@ export default function OrganizationDetailPage() {
                   className="h-10 rounded-lg border border-input bg-card px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring/40"
                 >
                   {INVITABLE_ROLES.map((role) => (
-                    <option key={role} value={role} className="capitalize">
-                      {role}
+                    <option key={role} value={role}>
+                      {roleName(role)}
                     </option>
                   ))}
                 </select>
                 <Button type="submit" disabled={inviting || inviteEmail.trim().length === 0}>
                   {inviting ? (
                     <>
-                      <Loader2 className="h-4 w-4 me-2 animate-spin" />
-                      Creating...
+                      <Loader2 className="me-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                      {t("creating")}
                     </>
                   ) : (
-                    "Create invite link"
+                    t("createInvite")
                   )}
                 </Button>
               </form>
 
               {freshInviteUrl && (
-                <div className="rounded-lg border border-hairline bg-muted/40 p-3.5 space-y-2">
-                  <p className="text-xs font-medium text-muted-foreground">
-                    Share this link with the invitee — it is shown only now:
-                  </p>
+                <div className="space-y-2 rounded-lg border border-hairline bg-muted/40 p-3.5">
+                  <p className="text-xs font-medium text-muted-foreground">{t("shareHint")}</p>
                   <div className="flex items-center gap-2">
                     <Input readOnly value={freshInviteUrl} className="font-mono text-xs" />
                     <Button type="button" variant="outline" size="sm" onClick={handleCopy}>
@@ -488,7 +499,7 @@ export default function OrganizationDetailPage() {
                       ) : (
                         <Copy className="h-4 w-4" aria-hidden="true" />
                       )}
-                      <span className="sr-only">Copy invite link</span>
+                      <span className="sr-only">{t("copyAria")}</span>
                     </Button>
                   </div>
                 </div>
@@ -496,23 +507,23 @@ export default function OrganizationDetailPage() {
 
               {detail.invitations && detail.invitations.length > 0 && (
                 <div className="space-y-1.5 pt-2">
-                  <p className="text-xs font-medium text-muted-foreground">Pending invitations</p>
+                  <p className="text-xs font-medium text-muted-foreground">{t("pendingTitle")}</p>
                   <ul className="divide-y divide-hairline border-t border-hairline">
                     {detail.invitations.map((invitation: OrganizationInvitationView) => (
                       <li
                         key={invitation.id}
                         className="flex flex-wrap items-center justify-between gap-3 py-3"
                       >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <Mail className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />
-                          <span className="text-sm truncate">{invitation.email}</span>
-                          <span className="text-xs text-muted-foreground capitalize">
-                            {invitation.role}
-                          </span>
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <Mail className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                          <span className="truncate text-sm">{invitation.email}</span>
+                          <span className="text-xs text-muted-foreground">{roleName(invitation.role)}</span>
                         </div>
-                        <div className="flex items-center gap-3 shrink-0">
-                          <span className="text-xs text-muted-foreground tabular-nums">
-                            expires {new Date(invitation.expiresAt).toLocaleDateString()}
+                        <div className="flex shrink-0 items-center gap-3">
+                          <span className="text-xs tabular-nums text-muted-foreground">
+                            {t("expires", {
+                              date: formatDate(locale, new Date(invitation.expiresAt), { dateStyle: "medium" }),
+                            })}
                           </span>
                           <Button
                             variant="ghost"
@@ -520,7 +531,7 @@ export default function OrganizationDetailPage() {
                             className="text-destructive"
                             onClick={() => handleRevoke(invitation.id)}
                           >
-                            Revoke
+                            {t("revoke")}
                           </Button>
                         </div>
                       </li>
@@ -549,4 +560,10 @@ export default function OrganizationDetailPage() {
       />
     </div>
   );
+}
+
+import { useParams } from "next/navigation";
+
+function useParamsCompat(): { id: string } {
+  return useParams<{ id: string }>();
 }

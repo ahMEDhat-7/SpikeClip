@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { renderWithIntl } from "./test-utils";
+import { screen } from "@testing-library/react";
 import ProjectEditorPage from "@/app/[locale]/projects/[projectId]/editor/page";
 import { useProjectDetails } from "@/application/hooks/use-projects";
 
@@ -38,14 +39,14 @@ describe("Project editor route", () => {
   });
 
   it("renders an accessible empty state when the project has no clips", () => {
-    render(<ProjectEditorPage />);
+    renderWithIntl(<ProjectEditorPage />);
 
     expect(screen.getByRole("heading", { name: /no clips yet/i })).toBeTruthy();
     expect(screen.getByText(/generate clips from a scene first/i)).toBeTruthy();
   });
 
   it("links back to the project", () => {
-    render(<ProjectEditorPage />);
+    renderWithIntl(<ProjectEditorPage />);
 
     expect(screen.getByRole("link", { name: /back to project/i }).getAttribute("href")).toBe(
       "/projects/proj_123",
@@ -53,7 +54,7 @@ describe("Project editor route", () => {
   });
 
   it("does not render an iframe or any editor frame", () => {
-    const { container } = render(<ProjectEditorPage />);
+    const { container } = renderWithIntl(<ProjectEditorPage />);
 
     expect(container.querySelector("iframe")).toBeNull();
   });

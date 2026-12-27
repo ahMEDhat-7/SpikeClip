@@ -15,6 +15,7 @@ interface User {
   scenesLimit: number;
   clipsUsed: number;
   clipsLimit: number;
+  preferredLocale?: "en" | "ar";
   createdAt?: string;
 }
 
@@ -22,7 +23,7 @@ interface AuthContextType {
   user: User | null;
   isLoading: boolean;
   logout: () => Promise<void>;
-  updateProfile: (data: { name?: string }) => Promise<void>;
+  updateProfile: (data: { name?: string; preferredLocale?: "en" | "ar" }) => Promise<void>;
   refreshUser: () => Promise<void>;
 }
 
@@ -41,7 +42,7 @@ function useAuthProvider(): AuthContextType {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  const setUserFromProfile = useCallback((profile: { id: string; email: string; name: string; plan: PlanTierValue; analysesUsed: number; analysesLimit: number; scenesLimit: number; clipsUsed: number; clipsLimit: number; createdAt?: string }) => {
+  const setUserFromProfile = useCallback((profile: { id: string; email: string; name: string; plan: PlanTierValue; analysesUsed: number; analysesLimit: number; scenesLimit: number; clipsUsed: number; clipsLimit: number; preferredLocale?: "en" | "ar"; createdAt?: string }) => {
     setUser({
       id: profile.id,
       email: profile.email,
@@ -52,8 +53,18 @@ function useAuthProvider(): AuthContextType {
       scenesLimit: profile.scenesLimit,
       clipsUsed: profile.clipsUsed,
       clipsLimit: profile.clipsLimit,
+      preferredLocale: profile.preferredLocale,
       createdAt: profile.createdAt,
     });
+    // A saved profile preference seeds the locale cookie on a fresh browser
+    // without overriding an explicit switch made on this device.
+    if (
+      profile.preferredLocale &&
+      typeof document !== "undefined" &&
+      !document.cookie.split("; ").some((entry) => entry.startsWith("NEXT_LOCALE="))
+    ) {
+      document.cookie = `NEXT_LOCALE=${profile.preferredLocale}; path=/; max-age=31536000; samesite=lax`;
+    }
   }, []);
 
   const refreshUser = useCallback(async () => {
@@ -99,7 +110,7 @@ function useAuthProvider(): AuthContextType {
     window.location.href = "/login";
   }, []);
 
-  const updateProfile = useCallback(async (data: { name?: string }) => {
+  const updateProfile = useCallback(async (data: { name?: string; preferredLocale?: "en" | "ar" }) => {
     const updated = await authApi.updateProfile(data);
     setUserFromProfile(updated);
   }, [setUserFromProfile]);

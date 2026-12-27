@@ -1,3 +1,4 @@
+import { renderWithIntl } from "./test-utils";
 import { fireEvent, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { SourceList } from "../presentation/components/projects/SourceList";
@@ -16,14 +17,14 @@ const mockSource = {
 
 describe("SourceList rights confirmation", () => {
   it("shows a rights badge when the source is confirmed", () => {
-    render(<SourceList sources={[{ ...mockSource, rightsConfirmed: true }]} />);
+    renderWithIntl(<SourceList sources={[{ ...mockSource, rightsConfirmed: true }]} />);
     expect(screen.getByText("Rights")).toBeInTheDocument();
     expect(screen.queryByText("Confirm rights")).not.toBeInTheDocument();
   });
 
   it("shows a confirm button for an unconfirmed source and calls the handler", () => {
     const onConfirmRights = jest.fn();
-    render(
+    renderWithIntl(
       <SourceList
         sources={[{ ...mockSource, rightsConfirmed: false }]}
         onConfirmRights={onConfirmRights}
@@ -35,12 +36,12 @@ describe("SourceList rights confirmation", () => {
   });
 
   it("does not render a confirm button when no handler is provided", () => {
-    render(<SourceList sources={[{ ...mockSource, rightsConfirmed: false }]} />);
+    renderWithIntl(<SourceList sources={[{ ...mockSource, rightsConfirmed: false }]} />);
     expect(screen.queryByText("Confirm rights")).not.toBeInTheDocument();
   });
 
   it("disables the confirm button while confirming", () => {
-    render(
+    renderWithIntl(
       <SourceList
         sources={[{ ...mockSource, rightsConfirmed: false }]}
         onConfirmRights={jest.fn()}

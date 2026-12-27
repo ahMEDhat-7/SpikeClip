@@ -6,17 +6,21 @@
  * Settings live in a side sheet so they no longer push the work down.
  */
 import { Suspense, useMemo, useState } from "react";
-import NextLink from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
+import { useRouter } from "@/i18n/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import type { AppLocale } from "@/i18n/routing";
 import { ChevronRight, Download, Link as LinkIcon, Loader2, Settings2, Youtube } from "lucide-react";
+import { Link } from "@/i18n/navigation";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Sheet } from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
 import { StatusPill } from "@/components/ui/status-pill";
 import { VideoBrowser } from "@/presentation/components/youtube/VideoBrowser";
 import { UrlSourceInput } from "@/presentation/components/projects/UrlSourceInput";
-import { SourceList } from "@/presentation/components/projects/SourceList";
+import { SourceList, SourceListSkeleton } from "@/presentation/components/projects/SourceList";
 import { ProjectUsageCard } from "@/presentation/components/projects/ProjectUsageCard";
 import { PipelineRunPanel } from "@/presentation/components/projects/PipelineRunPanel";
 import { ProjectSettingsCard } from "@/presentation/components/projects/ProjectSettingsCard";
@@ -25,7 +29,8 @@ import { ExportPackagesCard } from "@/presentation/components/projects/ExportPac
 import { MomentBoard } from "@/presentation/components/moments/MomentBoard";
 import type { PlatformId } from "@/domain/entities/platform";
 import { useProjectDetails } from "@/application/hooks/use-projects";
-import { clipName } from "@/lib/status";
+import { useWorkspaceLabels } from "@/i18n/workspace-labels";
+import { formatDate } from "@/i18n/format";
 import { cn } from "@/lib/utils";
 import { toastError, toastSuccess } from "@/lib/toast";
 
@@ -33,9 +38,38 @@ function Panel({ children, className }: { children: React.ReactNode; className?:
   return <div className={cn("rounded-2xl border border-hairline bg-surface/60 p-4", className)}>{children}</div>;
 }
 
+function ProjectSkeleton() {
+  const t = useTranslations("workspace.project");
+  return (
+    <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:py-8" role="status" aria-busy="true">
+      <div className="space-y-3">
+        <Skeleton className="h-4 w-36" />
+        <Skeleton className="h-9 w-72 max-w-full" />
+      </div>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="space-y-4">
+          <Skeleton className="h-28 w-full rounded-2xl" />
+          <Skeleton className="h-56 w-full rounded-2xl" />
+        </div>
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-hairline bg-surface/60 p-4">
+            <SourceListSkeleton />
+          </div>
+          <Skeleton className="h-32 w-full rounded-2xl" />
+        </div>
+      </div>
+      <span className="sr-only">{t("loading")}</span>
+    </div>
+  );
+}
+
 function ProjectDetailContent() {
   const params = useParams();
   const router = useRouter();
+  const locale = useLocale() as AppLocale;
+  const t = useTranslations("workspace.project");
+  const tCommon = useTranslations("common");
+  const { clipName } = useWorkspaceLabels();
   const projectId = params.projectId as string;
   const {
     data,
@@ -70,16 +104,16 @@ function ProjectDetailContent() {
     try {
       const result = await generateScenes(sourceId);
       if (result.status === "already_running") {
-        toastError("A scan is already running for this source");
+        toastError(t("toastAlreadyRunning"));
       } else if (result.status === "completed" && result.sceneCount && result.sceneCount > 0) {
-        toastSuccess(`Found ${result.sceneCount} moments`);
+        toastSuccess(t("toastFoundMoments", { count: result.sceneCount }));
       } else if (result.status === "error") {
-        toastError(result.message ?? "Quick scan failed");
+        toastError(result.message ?? t("toastScanFailed"));
       } else if (result.status === "timeout") {
-        toastError(result.message ?? "The scan is taking longer than expected");
+        toastError(result.message ?? t("toastScanTimeout"));
       }
     } catch (err) {
-      toastError(err instanceof Error ? err.message : "Quick scan failed");
+      toastError(err instanceof Error ? err.message : t("toastScanFailed"));
     } finally {
       setGeneratingSourceId(null);
     }
@@ -91,16 +125,16 @@ function ProjectDetailContent() {
    */
   const addWithRights = async (add: () => Promise<{ id: string }>) => {
     if (!rightsAcknowledged) {
-      toastError("Confirm that you own this content or have permission to repurpose it first");
-      throw new Error("Rights confirmation is required before adding a source");
+      toastError(t("toastRightsRequired"));
+      throw new Error(t("rightsError"));
     }
     const source = await add();
     try {
       await confirmSourceRights(source.id);
-      toastSuccess("Source added — rights recorded");
+      toastSuccess(t("toastSourceAdded"));
       setRightsAcknowledged(false);
     } catch {
-      toastError("Source added, but rights weren't recorded. Use Confirm rights on the source.");
+      toastError(t("toastRightsNotRecorded"));
       await refresh();
     }
   };
@@ -111,7 +145,7 @@ function ProjectDetailContent() {
     try {
       await addWithRights(() => addSource(videoId));
     } catch (err) {
-      if (rightsAcknowledged) toastError(err instanceof Error ? err.message : "Failed to add source");
+      if (rightsAcknowledged) toastError(err instanceof Error ? err.message : t("toastAddSourceFailed"));
     }
   };
 
@@ -119,9 +153,9 @@ function ProjectDetailContent() {
     setConfirmingRightsSourceId(sourceId);
     try {
       await confirmSourceRights(sourceId);
-      toastSuccess("Processing rights confirmed");
+      toastSuccess(t("toastRightsConfirmed"));
     } catch (err) {
-      toastError(err instanceof Error ? err.message : "Failed to confirm rights");
+      toastError(err instanceof Error ? err.message : t("toastConfirmRightsFailed"));
     } finally {
       setConfirmingRightsSourceId(null);
     }
@@ -132,10 +166,10 @@ function ProjectDetailContent() {
     setRemoving(true);
     try {
       await removeSource(pendingRemoval.id);
-      toastSuccess("Source removed");
+      toastSuccess(t("toastSourceRemoved"));
       setPendingRemoval(null);
     } catch (err) {
-      toastError(err instanceof Error ? err.message : "Failed to remove source");
+      toastError(err instanceof Error ? err.message : t("toastRemoveFailed"));
     } finally {
       setRemoving(false);
     }
@@ -155,11 +189,11 @@ function ProjectDetailContent() {
     setExporting(true);
     try {
       const result = await exportClips(sceneIds, { platform });
-      toastSuccess(`Making ${result.count} clip${result.count === 1 ? "" : "s"}`);
+      toastSuccess(t("toastMakingClips", { count: result.count }));
       setSelectedSceneIds(new Set());
       await refresh();
     } catch (err) {
-      toastError(err instanceof Error ? err.message : "Failed to make clips");
+      toastError(err instanceof Error ? err.message : t("toastMakeClipsFailed"));
     } finally {
       setExporting(false);
     }
@@ -174,22 +208,17 @@ function ProjectDetailContent() {
   };
 
   if (loading) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center" role="status">
-        <Loader2 className="h-7 w-7 animate-spin text-muted-foreground" aria-hidden="true" />
-        <span className="sr-only">Loading project…</span>
-      </div>
-    );
+    return <ProjectSkeleton />;
   }
 
   if (error || !data) {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 px-4 text-center">
         <p className="text-danger" role="alert">
-          {error || "Project not found"}
+          {error || t("notFound")}
         </p>
         <Button variant="outline" onClick={() => router.push("/projects")}>
-          Back to projects
+          {t("backToProjects")}
         </Button>
       </div>
     );
@@ -203,11 +232,11 @@ function ProjectDetailContent() {
     <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:py-8">
       {/* Header */}
       <div className="space-y-3">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-xs text-muted-foreground">
-          <NextLink href="/projects" className="rounded hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            Projects
-          </NextLink>
-          <ChevronRight className="h-3 w-3" aria-hidden="true" />
+        <nav aria-label={t("breadcrumb")} className="flex items-center gap-1 text-xs text-muted-foreground">
+          <Link href="/projects" className="rounded hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            {t("backToProjects")}
+          </Link>
+          <ChevronRight className="h-3 w-3 rtl:rotate-180" aria-hidden="true" />
           <span className="truncate text-foreground/80" aria-current="page">
             {data.project.name}
           </span>
@@ -221,24 +250,24 @@ function ProjectDetailContent() {
           </div>
           <Button variant="outline" className="h-10" onClick={() => setSettingsOpen(true)}>
             <Settings2 className="me-1.5 h-4 w-4" aria-hidden="true" />
-            Settings
+            {t("settings")}
           </Button>
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         {/* Rail first on mobile: you add a source before you see moments. */}
-        <aside className="space-y-4 lg:order-2" aria-label="Sources and production">
+        <aside className="space-y-4 lg:order-2" aria-label={t("sourcesAria")}>
           <Panel className="space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-base font-semibold">
-                Sources <span className="text-muted-foreground tabular">({data.sources.length})</span>
+                {t("sources")} <span className="text-muted-foreground tabular">({data.sources.length})</span>
               </h2>
-              <div className="flex rounded-lg border border-hairline p-0.5" role="tablist" aria-label="Add source method">
+              <div className="flex rounded-lg border border-hairline p-0.5" role="tablist" aria-label={t("addSourceMethod")}>
                 {(
                   [
-                    { id: "url", label: "Link", icon: LinkIcon },
-                    { id: "browse", label: "My channel", icon: Youtube },
+                    { id: "url", label: t("link"), icon: LinkIcon },
+                    { id: "browse", label: t("myChannel"), icon: Youtube },
                   ] as const
                 ).map((tab) => (
                   <button
@@ -265,10 +294,7 @@ function ProjectDetailContent() {
                 onChange={(e) => setRightsAcknowledged(e.target.checked)}
                 className="mt-0.5"
               />
-              <span>
-                I own this content or have permission to repurpose it. Public availability doesn&apos;t grant
-                download or remix rights.
-              </span>
+              <span>{t("rightsAck")}</span>
             </label>
 
             {addMode === "url" ? (
@@ -283,7 +309,7 @@ function ProjectDetailContent() {
               sources={data.sources}
               onRemove={(id) => {
                 const source = data.sources.find((s) => s.id === id);
-                setPendingRemoval({ id, title: source?.title ?? "this source" });
+                setPendingRemoval({ id, title: source?.title ?? t("thisSource") });
               }}
               onGenerateScenes={handleGenerateScenes}
               onConfirmRights={handleConfirmRights}
@@ -331,9 +357,9 @@ function ProjectDetailContent() {
             <section aria-labelledby="delivery-title" className="space-y-3">
               <div>
                 <h2 id="delivery-title" className="text-lg font-semibold">
-                  Clips <span className="text-muted-foreground tabular">({deliveredClips.length})</span>
+                  {t("clipsTitle")} <span className="text-muted-foreground tabular">({deliveredClips.length})</span>
                 </h2>
-                <p className="text-xs text-muted-foreground">Everything you&apos;ve made from this project.</p>
+                <p className="text-xs text-muted-foreground">{t("clipsSubtitle")}</p>
               </div>
               <ul className="divide-y divide-hairline overflow-hidden rounded-2xl border border-hairline bg-surface/60">
                 {deliveredClips.map((clip) => {
@@ -344,7 +370,8 @@ function ProjectDetailContent() {
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium">{name}</p>
                         <p className="text-xs text-muted-foreground">
-                          {clip.platform ? clip.platform.replace(/-/g, " ") : "Vertical"} · {clip.aspectRatio ?? "9:16"}
+                          {clip.platform ? clip.platform.replace(/-/g, " ") : t("vertical")} · {clip.aspectRatio ?? "9:16"}
+                          {clip.createdAt ? ` · ${formatDate(locale, new Date(clip.createdAt), { day: "numeric", month: "short" })}` : ""}
                         </p>
                         {clip.errorMessage && (
                           <p className="mt-1 line-clamp-2 break-words text-xs text-danger" title={clip.errorMessage}>
@@ -357,14 +384,14 @@ function ProjectDetailContent() {
                         {clip.status === "completed" && (
                           <>
                             <Button variant="ghost" size="sm" className="h-9" onClick={() => openEditor(clip.id)}>
-                              Edit
+                              {t("edit")}
                             </Button>
                             <Button
                               variant="outline"
                               size="icon"
                               className="h-9 w-9"
                               onClick={() => downloadClip(clip.id)}
-                              aria-label={`Download ${name}`}
+                              aria-label={t("downloadAria", { name })}
                             >
                               <Download className="h-4 w-4" aria-hidden="true" />
                             </Button>
@@ -388,23 +415,22 @@ function ProjectDetailContent() {
 
       <Sheet
         open={settingsOpen}
-        title="Production settings"
-        description="Defaults for language, captions and framing used by new runs."
+        title={t("settingsSheetTitle")}
+        description={t("settingsSheetDescription")}
         onClose={() => setSettingsOpen(false)}
+        closeLabel={tCommon("close")}
       >
         <ProjectSettingsCard projectId={projectId} settings={data.project.settings ?? null} />
       </Sheet>
 
       <ConfirmDialog
         open={pendingRemoval !== null}
-        title="Remove source?"
-        description={
-          <>
-            <strong className="text-foreground">{pendingRemoval?.title}</strong> will be removed from this project.
-            This can&apos;t be undone.
-          </>
-        }
-        confirmLabel="Remove source"
+        title={t("removeTitle")}
+        description={t.rich("removeDescription", {
+          title: pendingRemoval?.title ?? "",
+          strong: (chunks) => <strong className="text-foreground">{chunks}</strong>,
+        })}
+        confirmLabel={t("removeConfirm")}
         tone="danger"
         busy={removing}
         onConfirm={() => void handleRemove()}
@@ -416,13 +442,7 @@ function ProjectDetailContent() {
 
 export default function ProjectDetailPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-[60vh] items-center justify-center">
-          <Loader2 className="h-7 w-7 animate-spin text-muted-foreground" aria-hidden="true" />
-        </div>
-      }
-    >
+    <Suspense fallback={<ProjectSkeleton />}>
       <ProjectDetailContent />
     </Suspense>
   );
