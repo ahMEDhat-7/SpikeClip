@@ -42,23 +42,35 @@ export class YoutubeMediaService {
     await this.sourceRepo.update(sourceId, { mediaStatus: "downloading" });
 
     try {
-      // C3 defence in depth (PRD §16, 3 hours): sources created before the
-      // validation cap existed must still never reach acquisition. The error
-      // message lands in `ProjectSource.errorMessage` for the user.
-      if (source.duration !== null && source.duration > MAX_SOURCE_DURATION_SECONDS) {
+      // C3 defence in depth (PRD §16, 3 hours): resolve missing duration
+      // before selecting an acquisition strategy. Treating unknown as zero
+      // previously produced a 0-second full-source download.
+      let duration = source.duration;
+      if (duration === null || !Number.isFinite(duration) || duration <= 0) {
+        const metadata = await this.ytdlpService.extractMetadata(source.youtubeUrl);
+        duration = metadata.duration ?? null;
+        if (duration === null || !Number.isFinite(duration) || duration <= 0) {
+          throw new Error(
+            "The source duration could not be determined. Check that the video is available and try again.",
+          );
+        }
+        await this.sourceRepo.update(sourceId, { duration });
+      }
+      if (duration > MAX_SOURCE_DURATION_SECONDS) {
         throw new Error(
-          `Source is ${formatDurationHuman(source.duration)} long; the maximum supported source duration is ` +
+          `Source is ${formatDurationHuman(duration)} long; the maximum supported source duration is ` +
             `${formatDurationHuman(MAX_SOURCE_DURATION_SECONDS)}.`,
         );
       }
       await mkdir(TEMP_DIR, { recursive: true });
-      const durationMinutes = (source.duration ?? 0) / 60;
+      const resolvedSource = { ...source, duration };
+      const durationMinutes = duration / 60;
 
       if (this.shouldDownloadFullSource(durationMinutes)) {
-        return await this.downloadFullSource(sourceId, source);
+        return await this.downloadFullSource(sourceId, resolvedSource);
       } else {
         this.logger.log(`Source ${sourceId} is ${durationMinutes.toFixed(1)}min (>= ${FULL_SOURCE_THRESHOLD_MINUTES}min), using scoped acquisition`);
-        return await this.markReadyForScopedDownload(sourceId, source);
+        return await this.markReadyForScopedDownload(sourceId, resolvedSource);
       }
     } catch (error) {
       await this.sourceRepo.update(sourceId, {
