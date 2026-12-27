@@ -55,4 +55,4 @@ If you discover a security vulnerability, please report it responsibly:
 
 - Dependencies are audited via `pnpm audit`
 - Prisma client generated from schema (no raw SQL)
-- yt-dlp and FFmpeg called via `execFile` (not shell injection)
+- FFmpeg is invoked via `execFile` with server-generated paths and arguments
