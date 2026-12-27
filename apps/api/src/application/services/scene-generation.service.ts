@@ -1,7 +1,7 @@
 import { Injectable, Logger, Inject, Optional } from "@nestjs/common";
 import { PROJECT_SOURCE_REPOSITORY, type ProjectSourceRepository } from "../../domain/repositories/project-source.repository";
 import { PROJECT_SCENE_REPOSITORY, type ProjectSceneRepository } from "../../domain/repositories/project-scene.repository";
-import { YtdlpService } from "../../infrastructure/external/ytdlp.service";
+import { YOUTUBE_STUDIO_PROVIDER, type YoutubeStudioProvider } from "../../domain/ports/youtube-studio.provider";
 import { extractTopScenes, generateFallbackScenes, overlapRatio } from "@spikeclip/shared";
 import type { HeatmapSpike } from "@spikeclip/shared";
 import { SemanticMomentsService } from "./semantic-moments.service";
@@ -9,12 +9,20 @@ import { SemanticMomentsService } from "./semantic-moments.service";
 /**
  * Stage 05 discovery orchestration (docs/PIPELINE-SPECIFICATION.md §7).
  *
- * Retention (heatmap) data is used when legitimately available, duration-based
- * fallback covers the rest, and — when the source has been transcribed —
+ * Official YouTube Data API metadata is used for public video facts. The API
+ * does not expose the Studio heatmap, so duration-based fallback is explicit;
+ * when the source has been transcribed —
  * transcript-driven semantic candidates are appended so discovery is never
  * heatmap-only (FR-008). Semantic candidates that describe a moment already
  * persisted by a retention signal are dropped instead of duplicated.
  */
+
+function parseIsoDurationSeconds(value: string): number {
+  const match = /^PT(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+(?:\\.\\d+)?)S)?$/.exec(value);
+  if (!match) return 0;
+  return Number(match[1] ?? 0) * 3600 + Number(match[2] ?? 0) * 60 + Number(match[3] ?? 0);
+}
+
 @Injectable()
 export class SceneGenerationService {
   private readonly logger = new Logger(SceneGenerationService.name);
@@ -22,7 +30,7 @@ export class SceneGenerationService {
   constructor(
     @Inject(PROJECT_SOURCE_REPOSITORY) private readonly sourceRepo: ProjectSourceRepository,
     @Inject(PROJECT_SCENE_REPOSITORY) private readonly sceneRepo: ProjectSceneRepository,
-    private readonly ytdlpService: YtdlpService,
+    @Inject(YOUTUBE_STUDIO_PROVIDER) private readonly youtube: YoutubeStudioProvider,
     // Optional so callers without a transcript path keep working; the worker
     // module always provides it.
     @Optional() private readonly momentsService?: SemanticMomentsService,
@@ -37,12 +45,14 @@ export class SceneGenerationService {
     await this.sourceRepo.update(sourceId, { sourceStatus: "analyzing" });
 
     try {
-      const metadata = await this.ytdlpService.extractMetadata(source.youtubeUrl);
-      const heatmap: HeatmapSpike[] = metadata.heatmap ?? [];
+      const metadata = await this.youtube.getPublicVideo(source.youtubeVideoId);
+      // Public YouTube Data API metadata does not expose viewer-retention
+      // heatmaps. Never infer or fabricate replay signals from metadata.
+      const heatmap: HeatmapSpike[] = [];
       const analyticsJson = {
-        viewCount: metadata.viewCount,
-        uploadDate: metadata.uploadDate,
-        channelName: metadata.channelName,
+        viewCount: Number(metadata.viewCount) || 0,
+        uploadDate: metadata.publishedAt,
+        channelName: metadata.channelTitle,
       };
 
       const persist: Array<{
@@ -78,7 +88,7 @@ export class SceneGenerationService {
         }
       } else {
         this.logger.log(`No heatmap for source ${sourceId}, using fallback discovery`);
-        const fallbackScenes = generateFallbackScenes(metadata.duration ?? 0);
+        const fallbackScenes = generateFallbackScenes(parseIsoDurationSeconds(metadata.duration));
         for (const scene of fallbackScenes) {
           persist.push({
             startTime: scene.start_time,
