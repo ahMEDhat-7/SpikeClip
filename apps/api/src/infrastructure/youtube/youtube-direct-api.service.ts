@@ -66,13 +66,13 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
   }
 
   private async apiGet<T>(userId: string, url: string, method: string): Promise<T> {
-    this.quota.rejectIfExhausted(method);
     const requiredScope = method.startsWith("youtubeAnalytics.") ? YOUTUBE_ANALYTICS_SCOPE : YOUTUBE_SCOPE;
     let token = await this.getValidToken(userId, false, requiredScope);
-    let response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    await this.quota.reserveCall(method);
+    let response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15_000) });
     if (response.status === 401) {
       token = await this.getValidToken(userId, true, requiredScope);
-      response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+      response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15_000) });
     }
     if (!response.ok) {
       const body = await response.text();
@@ -86,7 +86,6 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
       }
       throw new ServiceUnavailableException(`YouTube API request failed (${response.status}). Please retry shortly.`);
     }
-    this.quota.recordCall(method);
     return response.json() as Promise<T>;
   }
 
@@ -129,9 +128,9 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
     if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) throw new BadRequestException("Invalid YouTube video ID.");
     const apiKey = process.env.YOUTUBE_API_KEY;
     if (!apiKey) throw new ServiceUnavailableException("YouTube metadata lookup is not configured. Set YOUTUBE_API_KEY on the API service.");
-    this.quota.rejectIfExhausted("youtube.videos.list");
+    await this.quota.reserveCall("youtube.videos.list");
     const params = new URLSearchParams({ part: "snippet,statistics,contentDetails,status", id: videoId, key: apiKey });
-    const response = await fetch(`${DATA_API}/videos?${params}`);
+    const response = await fetch(`${DATA_API}/videos?${params}`, { signal: AbortSignal.timeout(15_000) });
     if (!response.ok) {
       const body = await response.text(); let reason = "";
       try { reason = JSON.parse(body)?.error?.errors?.[0]?.reason ?? ""; } catch { /* ignore provider body */ }
@@ -139,7 +138,6 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
       if (response.status === 403) throw new ServiceUnavailableException("YouTube denied public metadata access. Check the API key and YouTube Data API v3 configuration.");
       throw new ServiceUnavailableException(`YouTube metadata request failed (${response.status}). Please retry shortly.`);
     }
-    this.quota.recordCall("youtube.videos.list");
     const data = await response.json() as DataResponse; const item = data.items?.[0];
     if (!item) throw new NotFoundException("YouTube video not found or unavailable.");
     return this.toVideo(item, videoId);
@@ -171,7 +169,7 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
 
   async getVideoAnalytics(userId: string, videoId: string, startDate: string, endDate: string): Promise<YoutubeVideoAnalytics[]> {
     this.validateDates(startDate, endDate);
-    if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) throw new ForbiddenException("Invalid YouTube video ID.");
+    if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) throw new BadRequestException("Invalid YouTube video ID.");
     const params = new URLSearchParams({
       ids: "channel==MINE", startDate, endDate, dimensions: "day",
       metrics: "views,estimatedMinutesWatched,averageViewDuration,likes,comments,shares,subscribersGained",
@@ -206,7 +204,11 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
   }
 
   private validateDates(start: string, end: string): void {
-    const valid = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+    const valid = (value: string) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+      const parsed = new Date(`${value}T00:00:00.000Z`);
+      return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+    };
     if (!valid(start) || !valid(end) || start > end) throw new BadRequestException("Analytics dates must be valid YYYY-MM-DD dates with startDate no later than endDate.");
   }
 

@@ -1,6 +1,8 @@
 import { Logger } from "@nestjs/common";
 import { Worker } from "bullmq";
 import { PrismaService } from "../database/prisma.service";
+import { ConfigService } from "@nestjs/config";
+import { RedisService } from "../redis/redis.service";
 import { AuthService } from "../auth/auth.service";
 import { StorageService } from "../storage/storage.interface";
 import { FfmpegService } from "../external/ffmpeg.service";
@@ -42,6 +44,7 @@ let retentionWorker: StartedRetentionWorker | null = null;
 // global slot cannot be configured (fail-closed) — that must NOT block
 // the legacy workers, which is why it is started in its own try/catch.
 let renderWorker: StartedRenderWorker | null = null;
+let youtubeQuotaRedis: RedisService | null = null;
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let isShuttingDown = false;
 /** Workload classes this process runs (B8); fixed for the process lifetime. */
@@ -59,6 +62,9 @@ function tryStartWorkers(
   ffmpeg?: FfmpegService
 ): boolean {
   try {
+    if ((isEnabled("sceneGeneration") || isEnabled("pipeline")) && !youtubeQuotaRedis) {
+      youtubeQuotaRedis = new RedisService(new ConfigService());
+    }
     // B8: only the workers whose class is enabled start here. Classes are
     // process-level placement (a render container never constructs ASR or
     // packaging workers), so a disabled class costs nothing at runtime.
@@ -66,7 +72,7 @@ function tryStartWorkers(
     if (isEnabled("clip")) clipWorker = createClipWorker(prisma, storage, ffmpeg);
     if (isEnabled("source")) sourceWorker = createSourceWorker(prisma);
     if (isEnabled("sceneGeneration")) {
-      sceneGenerationWorker = createSceneGenerationWorker(prisma);
+      sceneGenerationWorker = createSceneGenerationWorker(prisma, youtubeQuotaRedis!);
     }
     if (isEnabled("projectExport")) {
       projectExportWorker = createProjectExportWorker(prisma, storage);
@@ -91,7 +97,7 @@ function tryStartWorkers(
         storage,
         ffmpeg: ffmpeg ?? new FfmpegService(),
         transcription: new OpenAiCompatibleTranscriptionProvider(),
-        sceneGeneration: createSceneGenerationServiceForWorker(prisma),
+        sceneGeneration: createSceneGenerationServiceForWorker(prisma, youtubeQuotaRedis!),
       });
       // AC-15 recovery: fire-and-forget so a Redis/DB blip during recovery
       // cannot block the other workers — a failure is logged and retried by
@@ -250,5 +256,9 @@ export async function stopWorkers(): Promise<void> {
     renderWorker = null;
   }
   await closeProgressPublisher();
+  if (youtubeQuotaRedis) {
+    await youtubeQuotaRedis.disconnect().catch((error: unknown) => logger.warn(`YouTube quota Redis close failed: ${error}`));
+    youtubeQuotaRedis = null;
+  }
   logger.log("All workers stopped");
 }
