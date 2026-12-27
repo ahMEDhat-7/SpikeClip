@@ -37,7 +37,7 @@ export function createProjectExportWorker(
   const worker = new Worker(
     "project-export",
     async (bullJob: BullMQJob<ProjectExportJobData>) => {
-      const { clipId, projectId, sourceId, videoUrl, startTime, endTime } = bullJob.data;
+      const { clipId, projectId, sourceId, startTime, endTime } = bullJob.data;
       logger.log(`Processing project export clip ${clipId}`);
 
       await mkdir(TMP_DIR, { recursive: true });
