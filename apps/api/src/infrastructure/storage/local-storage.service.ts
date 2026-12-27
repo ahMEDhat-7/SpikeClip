@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleInit, ForbiddenException } from "@nestjs/common";
-import { open, readFile, lstat, mkdir, realpath, unlink, access, stat } from "fs/promises";
+import { open, lstat, mkdir, realpath, unlink, access, stat } from "fs/promises";
 import { constants as fsConstants, createReadStream, open as openFile } from "fs";
 import { pipeline } from "stream/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "path";
