@@ -2,8 +2,7 @@ import { Injectable, Logger, Inject, Optional } from "@nestjs/common";
 import { PROJECT_SOURCE_REPOSITORY, type ProjectSourceRepository } from "../../domain/repositories/project-source.repository";
 import { PROJECT_SCENE_REPOSITORY, type ProjectSceneRepository } from "../../domain/repositories/project-scene.repository";
 import { YOUTUBE_STUDIO_PROVIDER, type YoutubeStudioProvider } from "../../domain/ports/youtube-studio.provider";
-import { extractTopScenes, generateFallbackScenes, overlapRatio } from "@spikeclip/shared";
-import type { HeatmapSpike } from "@spikeclip/shared";
+import { generateFallbackScenes, overlapRatio } from "@spikeclip/shared";
 import { SemanticMomentsService } from "./semantic-moments.service";
 
 /**
@@ -46,9 +45,9 @@ export class SceneGenerationService {
 
     try {
       const metadata = await this.youtube.getPublicVideo(source.youtubeVideoId);
-      // Public YouTube Data API metadata does not expose viewer-retention
-      // heatmaps. Never infer or fabricate replay signals from metadata.
-      const heatmap: HeatmapSpike[] = [];
+      // Public YouTube Data API metadata does not expose the Studio heatmap or
+      // creator retention report. Use a clearly labelled duration fallback;
+      // semantic transcript candidates are ranked alongside it below.
       const analyticsJson = {
         viewCount: Number(metadata.viewCount) || 0,
         uploadDate: metadata.publishedAt,
@@ -63,48 +62,23 @@ export class SceneGenerationService {
         analysisJson: Record<string, unknown>;
       }> = [];
 
-      if (heatmap.length > 0) {
-        const scenes = extractTopScenes(heatmap);
-        for (const scene of scenes) {
-          const peakPct = Math.round(scene.peak_intensity * 100);
-          const avgPct = Math.round(scene.avg_intensity * 100);
-          const inTarget = scene.duration >= 15 && scene.duration <= 60;
-          const rank = persist.length + 1;
-          const explanation = `High viewer replay activity (peak: ${peakPct}%, avg: ${avgPct}%). Duration ${inTarget ? "fits" : "outside"} target range. Ranked #${rank} of ${scenes.length} candidates.`;
-          persist.push({
-            startTime: scene.start_time,
-            endTime: scene.end_time,
-            duration: scene.duration,
-            score: scene.score,
-            analysisJson: {
-              discovery: "heatmap",
-              peakIntensity: scene.peak_intensity,
-              avgIntensity: scene.avg_intensity,
-              confidence: scene.confidence,
-              capped: scene.capped,
-              explanation,
-            },
-          });
-        }
-      } else {
-        this.logger.log(`No heatmap for source ${sourceId}, using fallback discovery`);
-        const fallbackScenes = generateFallbackScenes(parseIsoDurationSeconds(metadata.duration));
-        for (const scene of fallbackScenes) {
-          persist.push({
-            startTime: scene.start_time,
-            endTime: scene.end_time,
-            duration: scene.duration,
-            score: scene.score,
-            analysisJson: {
-              discovery: "fallback",
-              peakIntensity: scene.peak_intensity,
-              avgIntensity: scene.avg_intensity,
-              confidence: scene.confidence,
-              capped: scene.capped,
-              explanation: scene.explanation,
-            },
-          });
-        }
+      this.logger.log(`YouTube retention is not exposed by public metadata for source ${sourceId}; using duration fallback`);
+      const fallbackScenes = generateFallbackScenes(parseIsoDurationSeconds(metadata.duration));
+      for (const scene of fallbackScenes) {
+        persist.push({
+          startTime: scene.start_time,
+          endTime: scene.end_time,
+          duration: scene.duration,
+          score: scene.score,
+          analysisJson: {
+            discovery: "fallback",
+            peakIntensity: scene.peak_intensity,
+            avgIntensity: scene.avg_intensity,
+            confidence: scene.confidence,
+            capped: scene.capped,
+            explanation: scene.explanation,
+          },
+        });
       }
 
       // Transcript-driven candidates (FR-008): appended only when they do not
@@ -156,7 +130,7 @@ export class SceneGenerationService {
         await this.sourceRepo.update(sourceId, {
           sourceStatus: "error",
           errorMessage:
-            "No discovery strategy produced candidate scenes (heatmap, duration fallback and transcript)",
+            "No discovery strategy produced candidate scenes (duration fallback and transcript)",
         });
         return { sceneCount: 0, sourceStatus: "error" };
       }
@@ -189,7 +163,7 @@ export class SceneGenerationService {
       }
 
       this.logger.log(
-        `Generated ${persist.length} scenes for source ${sourceId} (${persist.length - semanticCreated} retention/fallback, ${semanticCreated} semantic)`,
+        `Generated ${persist.length} scenes for source ${sourceId} (${persist.length - semanticCreated} duration-fallback, ${semanticCreated} semantic)`,
       );
       return { sceneCount: persist.length, sourceStatus: "completed" };
     } catch (error) {
