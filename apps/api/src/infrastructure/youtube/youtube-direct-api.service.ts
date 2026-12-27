@@ -85,7 +85,6 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
       }
       throw new ServiceUnavailableException(`YouTube API request failed (${response.status}). Please retry shortly.`);
     }
-    this.quota.recordCall(method);
     return response.json() as Promise<T>;
   }
 
