@@ -20,7 +20,7 @@ export class CreateJobUseCase {
   async execute(url: string, userId: string): Promise<JobResponseDto> {
     const youtubeUrl = YoutubeUrl.create(url);
     const videoId = youtubeUrl.videoId;
-    const metadata = await this.youtube.getPublicVideo(videoId);
+    const metadata = await this.youtube.getVideo(userId, videoId);
     const duration = parseSourceDuration(metadata.duration);
     if (duration === null || duration <= 0) {
       throw new BadRequestException("YouTube did not return a valid video duration for this source.");
