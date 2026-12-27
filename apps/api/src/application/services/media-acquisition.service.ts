@@ -87,18 +87,21 @@ export class YoutubeMediaService {
     try {
       await this.storage.uploadFromFile(outputPath, storageKey, "video/mp4");
       this.logger.log(`Uploaded full source ${sourceId} to storage: ${storageKey}`);
-    } catch (uploadErr) {
-      this.logger.warn(`Failed to upload source ${sourceId} to storage: ${uploadErr}`);
+      await this.sourceRepo.update(sourceId, {
+        mediaStatus: "available",
+        storageKey,
+        errorMessage: undefined,
+      });
+      return { storageKey, duration: source.duration ?? 0 };
+    } catch (error) {
+      // A storage key is not evidence that the object exists. Never publish an
+      // "available" state after a failed upload: downstream stages may run on
+      // another worker with no access to this process's temporary filesystem.
+      await this.storage.delete(storageKey).catch(() => undefined);
+      throw new Error("Source media was downloaded but could not be saved to storage. Please retry.");
+    } finally {
+      await this.cleanupTempFile(outputPath);
     }
-
-    await this.sourceRepo.update(sourceId, {
-      mediaStatus: "available",
-      storageKey,
-    });
-
-    await this.cleanupTempFile(outputPath);
-
-    return { storageKey, duration: source.duration ?? 0 };
   }
 
   private async markReadyForScopedDownload(
