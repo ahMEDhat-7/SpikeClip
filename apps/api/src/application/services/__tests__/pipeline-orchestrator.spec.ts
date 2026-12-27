@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import {
   AUTO_STAGES,
   PipelineRunStatus,
@@ -131,6 +131,27 @@ describe("startRun", () => {
     });
   });
 
+  it("marks the newly-created run failed when the first stage cannot be enqueued", async () => {
+    prisma.project.findUnique.mockResolvedValue({ id: PROJECT_ID, settingsJson: null });
+    prisma.projectSource.findFirst.mockResolvedValue({ id: SOURCE_ID, rightsConfirmed: true });
+    queue.add.mockRejectedValue(new Error("Redis connection refused"));
+
+    await expect(startRun(depsWith(prisma, queue), {
+      projectId: PROJECT_ID,
+      sourceId: SOURCE_ID,
+      userId: "user-1",
+    })).rejects.toBeInstanceOf(ServiceUnavailableException);
+
+    expect(prisma.stageExecution.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { runId: RUN_ID, stage: AUTO_STAGES[0], status: { in: ["pending", "running"] } },
+      data: expect.objectContaining({ status: StageExecutionStatus.FAILED }),
+    }));
+    expect(prisma.pipelineRun.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: RUN_ID, status: { in: ["pending", "running"] } },
+      data: expect.objectContaining({ status: PipelineRunStatus.FAILED }),
+    }));
+  });
+
   it("returns the existing run for a repeated idempotencyKey (no duplicate)", async () => {
     prisma.project.findUnique.mockResolvedValue({ id: PROJECT_ID, settingsJson: null });
     prisma.projectSource.findFirst.mockResolvedValue({ id: SOURCE_ID, rightsConfirmed: true });
@@ -248,6 +269,22 @@ describe("advanceRun", () => {
       { runId: RUN_ID, stage: "preparation" },
       expect.objectContaining({ jobId: `${RUN_ID}-preparation` }),
     );
+  });
+
+  it("marks the next stage and run failed when stage chaining cannot enqueue", async () => {
+    queue.add.mockRejectedValue(new Error("Redis connection refused"));
+
+    await expect(advanceRun(depsWith(prisma, queue), RUN_ID, "acquisition"))
+      .rejects.toBeInstanceOf(ServiceUnavailableException);
+
+    expect(prisma.stageExecution.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { runId: RUN_ID, stage: "preparation", status: { in: ["pending", "running"] } },
+      data: expect.objectContaining({ status: StageExecutionStatus.FAILED }),
+    }));
+    expect(prisma.pipelineRun.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: RUN_ID, status: { in: ["pending", "running"] } },
+      data: expect.objectContaining({ status: PipelineRunStatus.FAILED }),
+    }));
   });
 
   it("completes the run after the last auto stage without enqueuing anything", async () => {
