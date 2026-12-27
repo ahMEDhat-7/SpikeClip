@@ -195,7 +195,7 @@ export class JobsController {
     @Req() req: Request & { user: { userId: string } }
   ): Observable<{ data: any }> {
     return new Observable<{ data: any }>((observer) => {
-      let unsubscribe = () => undefined;
+      let unsubscribe: () => void = () => {};
       let cancelled = false;
 
       // Authorization MUST finish before opening the Redis subscription. The
