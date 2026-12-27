@@ -1,70 +1,54 @@
+import { ServiceUnavailableException } from "@nestjs/common";
 import { YouTubeQuotaGuard } from "../youtube-quota-guard.service";
 
 describe("YouTubeQuotaGuard", () => {
+  const redis = {
+    reserveCounter: jest.fn(),
+    getCounter: jest.fn(),
+  };
   let guard: YouTubeQuotaGuard;
 
   beforeEach(() => {
+    jest.clearAllMocks();
     process.env.YOUTUBE_DAILY_QUOTA_LIMIT = "10000";
-    guard = new YouTubeQuotaGuard();
+    guard = new YouTubeQuotaGuard(redis as any);
+    redis.reserveCounter.mockResolvedValue({ allowed: true, used: 1 });
+    redis.getCounter.mockResolvedValue(3);
   });
 
   afterEach(() => {
     delete process.env.YOUTUBE_DAILY_QUOTA_LIMIT;
   });
 
-  it("should allow calls when quota is available", () => {
-    expect(guard.canMakeCall("youtube.channels.list")).toBe(true);
+  it("reserves the correct cost atomically in the shared store", async () => {
+    await guard.reserveCall("youtube.search.list");
+    expect(redis.reserveCounter).toHaveBeenCalledWith(
+      expect.stringMatching(/^spikeclip:youtube:quota:\\d{4}-\\d{2}-\\d{2}$/),
+      100,
+      10000,
+      48 * 60 * 60,
+    );
   });
 
-  it("should track quota usage after recording a call", () => {
-    guard.recordCall("youtube.channels.list");
-    const usage = guard.getUsage();
-    expect(usage.used).toBe(1);
-    expect(usage.limit).toBe(10000);
-    expect(usage.remaining).toBe(9999);
+  it("uses the documented one-unit cost for video and Analytics list calls", async () => {
+    await guard.reserveCall("youtube.videos.list");
+    await guard.reserveCall("youtubeAnalytics.reports.query");
+    expect(redis.reserveCounter).toHaveBeenNthCalledWith(1, expect.any(String), 1, 10000, 172800);
+    expect(redis.reserveCounter).toHaveBeenNthCalledWith(2, expect.any(String), 1, 10000, 172800);
   });
 
-  it("should apply correct cost for search.list (100 units)", () => {
-    guard.recordCall("youtube.search.list");
-    const usage = guard.getUsage();
-    expect(usage.used).toBe(100);
+  it("rejects a reservation that would exceed the shared daily limit", async () => {
+    redis.reserveCounter.mockResolvedValue({ allowed: false, used: 10000 });
+    await expect(guard.reserveCall("youtube.channels.list")).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 
-  it("should apply default cost of 1 for unknown methods", () => {
-    guard.recordCall("unknown.method");
-    const usage = guard.getUsage();
-    expect(usage.used).toBe(1);
+  it("fails closed when Redis quota accounting is unavailable", async () => {
+    redis.reserveCounter.mockRejectedValue(new Error("redis down"));
+    await expect(guard.reserveCall("youtube.channels.list")).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 
-  it("should reject calls when quota is exhausted", () => {
-    process.env.YOUTUBE_DAILY_QUOTA_LIMIT = "5";
-    guard = new YouTubeQuotaGuard();
-
-    guard.recordCall("youtube.channels.list");
-    guard.recordCall("youtube.channels.list");
-    guard.recordCall("youtube.channels.list");
-    guard.recordCall("youtube.channels.list");
-    guard.recordCall("youtube.channels.list");
-
-    expect(() => guard.rejectIfExhausted("youtube.channels.list")).toThrow("YouTube API quota exhausted");
-  });
-
-  it("should warn at 90% quota usage", () => {
-    const loggerSpy = jest.spyOn(require("@nestjs/common").Logger.prototype, "warn");
-
-    process.env.YOUTUBE_DAILY_QUOTA_LIMIT = "10";
-    guard = new YouTubeQuotaGuard();
-
-    for (let i = 0; i < 9; i++) {
-      guard.recordCall("youtube.channels.list");
-    }
-
-    expect(loggerSpy).toHaveBeenCalled();
-  });
-
-  it("should report correct remaining quota", () => {
-    guard.recordCall("youtube.videos.list");
-    guard.recordCall("youtube.videos.list");
-    expect(guard.getRemainingQuota()).toBe(9998);
+  it("reports shared usage and remaining quota", async () => {
+    await expect(guard.getUsage()).resolves.toMatchObject({ used: 3, limit: 10000, remaining: 9997 });
+    expect(redis.getCounter).toHaveBeenCalledWith(expect.stringMatching(/^spikeclip:youtube:quota:/));
   });
 });
