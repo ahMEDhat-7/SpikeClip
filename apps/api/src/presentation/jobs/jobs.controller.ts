@@ -14,6 +14,7 @@ import {
   ForbiddenException,
   Logger,
   ParseUUIDPipe,
+  ServiceUnavailableException,
 } from "@nestjs/common";
 import {
   ApiTags,
@@ -37,7 +38,6 @@ import { AuthService } from "../../infrastructure/auth/auth.service";
 import { toClipResponse } from "../../application/mappers/clip.mapper";
 import { ClipResponseDto } from "../clips/dto/clip-response.dto";
 import { RedisService } from "../../infrastructure/redis/redis.service";
-import { ServiceUnavailableException } from "@nestjs/common";
 import { QueueService, QUEUE_SERVICE } from "../../domain/services/queue";
 import { subscribeToJobProgress } from "../../infrastructure/redis/progress-subscriber";
 import { JobStatus, PlanTier, MAX_SCENES_PER_EXPORT, FREE_PLAN_MAX_SCENES } from "@spikeclip/shared";
