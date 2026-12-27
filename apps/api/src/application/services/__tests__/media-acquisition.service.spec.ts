@@ -29,7 +29,7 @@ function makeService(source: Partial<typeof OVER_LONG_SOURCE> | null) {
     update: jest.fn().mockResolvedValue(undefined),
   };
   const ytdlp = { downloadSection: jest.fn().mockResolvedValue(undefined) };
-  const storage = { upload: jest.fn(), uploadFromFile: jest.fn().mockResolvedValue("key") };
+  const storage = { upload: jest.fn(), uploadFromFile: jest.fn().mockResolvedValue("key"), delete: jest.fn().mockResolvedValue(undefined) };
   const service = new YoutubeMediaService(ytdlp as never, sourceRepo as never, storage as never);
   return { service, sourceRepo, ytdlp, storage };
 }
