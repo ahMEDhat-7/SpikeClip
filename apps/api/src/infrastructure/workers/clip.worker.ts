@@ -174,72 +174,57 @@ export function createClipWorker(
         publishClipProgress(jobId, clipId, 40, "applying_captions");
 
         // Step 3: Caption overlay
-        if (captions && captions.length > 0 && ffmpeg) {
-          try {
-            await ffmpeg.overlayCaptions(currentFile, tmpCaptions, captions, duration);
-            currentFile = tmpCaptions;
-            logger.log(`Applied ${captions.length} caption(s) with timing to clip ${clipId}`);
-          } catch (capErr) {
-            logger.warn(`Caption overlay failed for ${clipId}: ${capErr instanceof Error ? capErr.message : capErr}`);
-          }
+        if (captions && captions.length > 0) {
+          if (!ffmpeg) throw new Error("Caption rendering is unavailable on this worker.");
+          await ffmpeg.overlayCaptions(currentFile, tmpCaptions, captions, duration);
+          currentFile = tmpCaptions;
+          logger.log(`Applied ${captions.length} caption(s) with timing to clip ${clipId}`);
         }
 
         publishClipProgress(jobId, clipId, 55, "applying_effects");
 
         // Step 4: Template effects
-        if (templateConfig && ffmpeg) {
-          try {
-            await ffmpeg.applyTemplateEffects(currentFile, tmpEffects, templateConfig);
-            currentFile = tmpEffects;
-            logger.log(`Applied template effects to clip ${clipId}`);
-          } catch (fxErr) {
-            logger.warn(`Template effects failed for ${clipId}: ${fxErr instanceof Error ? fxErr.message : fxErr}`);
-          }
+        if (templateConfig) {
+          if (!ffmpeg) throw new Error("Template effects are unavailable on this worker.");
+          await ffmpeg.applyTemplateEffects(currentFile, tmpEffects, templateConfig);
+          currentFile = tmpEffects;
+          logger.log(`Applied template effects to clip ${clipId}`);
         }
 
         // Step 4.5: Apply StudioActions
-        if (actions && actions.length > 0 && ffmpeg) {
-          try {
-            const actionsOutput = join(TMP_DIR, `${clipId}-actions.mp4`);
-            await ffmpeg.applyStudioActions(
-              currentFile,
-              actionsOutput,
-              actions,
-              PLATFORM_CAST[bullJob.data.platform || Platform.YOUTUBE_SHORTS] || "youtube-shorts",
-              (bullJob.data.quality as QualityValue) || Quality.P1080,
-              (bullJob.data.format as FormatValue) || Format.MP4,
-              0,
-              duration
-            );
-            currentFile = actionsOutput;
-            logger.log(`Applied ${actions.length} studio action(s) to clip ${clipId}`);
-          } catch (actErr) {
-            logger.warn(`Studio actions failed for ${clipId}: ${actErr instanceof Error ? actErr.message : actErr}`);
-          }
+        if (actions && actions.length > 0) {
+          if (!ffmpeg) throw new Error("Studio editing actions are unavailable on this worker.");
+          const actionsOutput = join(TMP_DIR, `${clipId}-actions.mp4`);
+          await ffmpeg.applyStudioActions(
+            currentFile,
+            actionsOutput,
+            actions,
+            PLATFORM_CAST[bullJob.data.platform || Platform.YOUTUBE_SHORTS] || "youtube-shorts",
+            (bullJob.data.quality as QualityValue) || Quality.P1080,
+            (bullJob.data.format as FormatValue) || Format.MP4,
+            0,
+            duration
+          );
+          currentFile = actionsOutput;
+          logger.log(`Applied ${actions.length} studio action(s) to clip ${clipId}`);
         }
 
         publishClipProgress(jobId, clipId, 70, "mixing_music");
 
         // Step 5: Music mix
         if (music) {
-          try {
-            const musicSignedUrl = await storage.getSignedUrl(music.fileKey, MUSIC_SIGNED_URL_TTL);
-            const sanitizedKey = music.fileKey.replace(/[^a-zA-Z0-9._-]/g, "_");
-            const musicPath = join(TMP_DIR, `${clipId}-music-${sanitizedKey}`);
-            const response = await fetch(musicSignedUrl);
-            if (!response.ok) throw new Error(`Failed to download music: ${response.status}`);
-            const buffer = Buffer.from(await response.arrayBuffer());
-            await writeFile(musicPath, buffer);
-            if (await fileExists(musicPath)) {
-              await ffmpeg?.mixAudio(currentFile, musicPath, tmpOutput, music, duration);
-              currentFile = tmpOutput;
-              logger.log(`Mixed music into clip ${clipId}`);
-            } else {
-              logger.warn(`Music file not found for clip ${clipId}, skipping mix`);
-            }
-          } catch (musErr) {
-            logger.warn(`Music mix failed for ${clipId}: ${musErr instanceof Error ? musErr.message : musErr}`);
-          }
+          if (!ffmpeg) throw new Error("Audio mixing is unavailable on this worker.");
+          const musicSignedUrl = await storage.getSignedUrl(music.fileKey, MUSIC_SIGNED_URL_TTL);
+          const sanitizedKey = music.fileKey.replace(/[^a-zA-Z0-9._-]/g, "_");
+          const musicPath = join(TMP_DIR, `${clipId}-music-${sanitizedKey}`);
+          const response = await fetch(musicSignedUrl);
+          if (!response.ok) throw new Error(`Failed to download music: ${response.status}`);
+          const buffer = Buffer.from(await response.arrayBuffer());
+          await writeFile(musicPath, buffer);
+          if (!(await fileExists(musicPath))) throw new Error("Music asset could not be staged.");
+          await ffmpeg.mixAudio(currentFile, musicPath, tmpOutput, music, duration);
+          currentFile = tmpOutput;
+          logger.log(`Mixed music into clip ${clipId}`);
         }
 
         publishClipProgress(jobId, clipId, 85, "uploading");
@@ -305,12 +290,20 @@ export function createClipWorker(
           .replace(/(?:password|secret|token|key)[=:]\S+/gi, "[redacted]")
           .slice(0, 200);
         logger.error(`Clip ${clipId} failed: ${message}`);
+        const finalAttempt = bullJob.attemptsMade + 1 >= (bullJob.opts.attempts ?? 1);
         await prisma.clip.update({
           where: { id: clipId },
-          data: { status: ClipStatus.FAILED, errorMessage: message },
+          data: {
+            status: finalAttempt ? ClipStatus.FAILED : ClipStatus.PROCESSING,
+            errorMessage: finalAttempt ? message : "Temporary rendering failure. Retrying automatically.",
+            ...(finalAttempt ? { completedAt: new Date() } : {}),
+          },
         });
 
-        publishClipProgress(jobId, clipId, 0, "failed");
+        if (finalAttempt) publishClipProgress(jobId, clipId, 0, "failed");
+        // Let BullMQ apply the configured retry/backoff instead of recording a
+        // successful queue completion for a failed render.
+        throw error;
       }
     },
     {
