@@ -48,7 +48,7 @@ export class PrismaProjectSourceRepository implements ProjectSourceRepository {
     return createProjectSource(record);
   }
 
-  async update(id: string, data: Partial<{ sourceStatus: string; mediaStatus: string; storageKey: string; errorMessage: string; metadataJson: unknown; analyticsJson: unknown; rightsConfirmed: boolean; rightsConfirmedAt: Date; rightsConfirmedBy: string }>): Promise<ProjectSource> {
+  async update(id: string, data: Partial<{ sourceStatus: string; mediaStatus: string; storageKey: string; duration: number; errorMessage: string | null; metadataJson: unknown; analyticsJson: unknown; rightsConfirmed: boolean; rightsConfirmedAt: Date; rightsConfirmedBy: string }>): Promise<ProjectSource> {
     const { metadataJson, analyticsJson, ...rest } = data;
     const record = await this.prisma.projectSource.update({
       where: { id },
