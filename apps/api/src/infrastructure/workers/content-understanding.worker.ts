@@ -8,7 +8,6 @@ import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { PrismaService } from "../database/prisma.service";
 import { FfmpegService } from "../external/ffmpeg.service";
-import { YtdlpService } from "../external/ytdlp.service";
 import type { StorageService } from "../storage/storage.interface";
 import {
   TranscriptionError,
@@ -24,7 +23,6 @@ export interface TranscriptionDeps {
   prisma: PrismaService;
   provider: TranscriptionProvider;
   ffmpeg: FfmpegService;
-  ytdlp?: YtdlpService;
   storage?: StorageService;
 }
 
@@ -38,8 +36,6 @@ const connectionOptions = {
 const TMP_DIR = "/tmp/spikeclips-transcription";
 /** ProjectSource.mediaStatus "available" marker for scoped (not yet fetched) media. */
 const SCOPED_KEY_PREFIX = "sources/scoped/";
-/** Fallback section end when the source duration is unknown (24 h ceiling). */
-const MAX_SECTION_SECONDS = 86_400;
 
 function assertPayload(raw: unknown): asserts raw is TranscriptionJobData {
   if (typeof raw !== "object" || raw === null) {
@@ -60,52 +56,22 @@ function isUniqueViolation(error: unknown): boolean {
   );
 }
 
-/**
- * Put the source media on local disk: prefer the already-acquired full object
- * in private storage (no re-download), fall back to a scoped yt-dlp download.
- */
+/** Materialize only a persisted, rights-authorized source object from private storage. */
 async function acquireMedia(
   deps: TranscriptionDeps,
-  source: { youtubeUrl: string; duration: number | null; mediaStatus: string; storageKey: string | null },
+  source: { mediaStatus: string; storageKey: string | null; rightsConfirmed: boolean },
   mediaPath: string,
 ): Promise<void> {
-  const { storageKey } = source;
-  const storage = deps.storage;
-  if (
-    storage !== undefined &&
-    source.mediaStatus === "available" &&
-    storageKey !== null &&
-    storageKey.length > 0 &&
-    !storageKey.startsWith(SCOPED_KEY_PREFIX)
-  ) {
-    try {
-      const stream = await storage.createReadStream(storageKey);
-      await pipeline(stream, createWriteStream(mediaPath));
-      return;
-    } catch (error) {
-      // The acquisition service records the key even when its upload failed,
-      // so a persisted key does not guarantee the object exists. Remove any
-      // partially-written file (yt-dlp skips existing outputs), then fall
-      // through to yt-dlp when configured; otherwise surface an actionable
-      // failure.
-      await unlink(mediaPath).catch(() => undefined);
-      if (deps.ytdlp === undefined) {
-        throw new UnrecoverableError(
-          `Source media object ${storageKey} is unreadable and yt-dlp is not configured: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
-    }
-  }
-  if (deps.ytdlp === undefined) {
+  if (!source.rightsConfirmed || source.mediaStatus !== "available" || !source.storageKey) {
     throw new UnrecoverableError(
-      "Source media is not in storage and yt-dlp is not configured for scoped acquisition",
+      "Authorized source media is unavailable. Confirm processing rights and upload the original video before transcription.",
     );
   }
-  const endSeconds =
-    typeof source.duration === "number" && source.duration > 0
-      ? Math.ceil(source.duration)
-      : MAX_SECTION_SECONDS;
-  await deps.ytdlp.downloadSection(source.youtubeUrl, 0, endSeconds, mediaPath);
+  if (!deps.storage) {
+    throw new UnrecoverableError("Private object storage is not configured for transcription.");
+  }
+  const stream = await deps.storage.createReadStream(source.storageKey);
+  await pipeline(stream, createWriteStream(mediaPath));
 }
 
 /**
