@@ -94,4 +94,16 @@ describe("YoutubeDirectApiService", () => {
     await expect(service.getVideoRetention("user-1", "dQw4w9WgXcQ", "2026-01-01", "2026-12-01")).resolves.toEqual([]);
   });
 
+  it("rejects impossible calendar dates before calling YouTube Analytics", async () => {
+    await expect(service.getVideoRetention("user-1", "dQw4w9WgXcQ", "2026-02-30", "2026-03-01"))
+      .rejects.toThrow("Analytics dates must be valid");
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it("reserves quota before making creator Analytics requests", async () => {
+    mockFetch.mockResolvedValue({ ok: true, json: async () => ({ rows: [] }) });
+    await service.getVideoRetention("user-1", "dQw4w9WgXcQ", "2026-01-01", "2026-12-01");
+    expect(mockQuota.reserveCall).toHaveBeenCalledWith("youtubeAnalytics.reports.query");
+  });
+
 });
