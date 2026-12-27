@@ -1,7 +1,6 @@
 import { Module } from "@nestjs/common";
 import { FfmpegService } from "./ffmpeg.service";
 import { BullMQQueueService } from "./queue.service";
-import { YtdlpService } from "./ytdlp.service";
 import { PromptTranslationService } from "./prompt-translation.service";
 import { FilterGraphBuilder } from "./filter-graph-builder";
 import { MimoLLMProvider } from "./mimo-llm.provider";
@@ -20,7 +19,6 @@ export const FFMPEG_SERVICE = "FFMPEG_SERVICE";
     { provide: QUEUE_SERVICE, useClass: BullMQQueueService },
     { provide: LLM_PROVIDER, useClass: MimoLLMProvider },
     { provide: TRANSCRIPTION_PROVIDER, useClass: OpenAiCompatibleTranscriptionProvider },
-    YtdlpService,
     PromptTranslationService,
     FilterGraphBuilder,
   ],
@@ -29,7 +27,6 @@ export const FFMPEG_SERVICE = "FFMPEG_SERVICE";
     QUEUE_SERVICE,
     LLM_PROVIDER,
     TRANSCRIPTION_PROVIDER,
-    YtdlpService,
     PromptTranslationService,
     FilterGraphBuilder,
   ],
