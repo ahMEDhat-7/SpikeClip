@@ -1,152 +1,68 @@
 import { BadRequestException } from "@nestjs/common";
 import { SourceService } from "../source.service";
 
-/** Source duration cap and yt-dlp metadata parsing coverage. */
-
-function makeService(overrides: {
-  extractMetadata?: jest.Mock;
-  create?: jest.Mock;
-  findByProjectIdAndVideoId?: jest.Mock;
-} = {}) {
+function makeService(getPublicVideo = jest.fn()) {
   const sourceRepo = {
-    findByProjectIdAndVideoId: overrides.findByProjectIdAndVideoId ?? jest.fn().mockResolvedValue(null),
-    create: overrides.create ?? jest.fn().mockImplementation((data: Record<string, unknown>) => Promise.resolve({ toRaw: () => data })),
+    findByProjectIdAndVideoId: jest.fn().mockResolvedValue(null),
+    create: jest.fn().mockImplementation((data: Record<string, unknown>) => Promise.resolve({ toRaw: () => data })),
   };
-  const ytdlpService = {
-    extractMetadata: overrides.extractMetadata ?? jest.fn(),
-  };
+  const youtube = { getPublicVideo };
   const access = { requireEdit: jest.fn().mockResolvedValue(undefined), requireView: jest.fn().mockResolvedValue(undefined) };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
-  const service = new SourceService(
-    sourceRepo as never,
-    access as never,
-    ytdlpService as never,
-    audit as never,
-  );
-  return { service, sourceRepo, ytdlpService };
+  return { service: new SourceService(sourceRepo as never, access as never, youtube as never, audit as never), sourceRepo, youtube };
 }
 
-async function captureError(promise: Promise<unknown>): Promise<Error> {
-  try {
-    await promise;
-  } catch (err: unknown) {
-    return err as Error;
-  }
-  throw new Error("expected the call to reject");
-}
-
-describe("SourceService duration cap (C3, PRD §16)", () => {
-  describe("add (yt-dlp metadata path, seconds duration)", () => {
-    it("rejects malformed video IDs before calling yt-dlp", async () => {
-      const { service, ytdlpService } = makeService();
-
-      await expect(service.add("user-1", "project-1", "not-an-id"))
-        .rejects.toThrow(BadRequestException);
-      expect(ytdlpService.extractMetadata).not.toHaveBeenCalled();
-    });
-
-    it("rejects a source longer than 3 hours with an actionable message", async () => {
-      const { service, sourceRepo } = makeService({
-        extractMetadata: jest.fn().mockResolvedValue({ id: "abcdefghijk", title: "Long video", thumbnail: "", duration: 15_600 }),
-      });
-
-      await expect(service.add("user-1", "project-1", "abcdefghijk")).rejects.toThrow(BadRequestException);
-      const err = await captureError(service.add("user-1", "project-1", "abcdefghijk"));
-      expect(err.message).toContain("4h 20m");
-      expect(err.message).toContain("3h");
-      expect(sourceRepo.create).not.toHaveBeenCalled();
-    });
-
-    it("accepts exactly 3 hours and stores real seconds (not parseFloat's NaN→0)", async () => {
-      const { service, sourceRepo } = makeService({
-        extractMetadata: jest.fn().mockResolvedValue({ id: "abcdefghijk", title: "Test video", thumbnail: "", duration: 10_800 }),
-      });
-
-      await service.add("user-1", "project-1", "abcdefghijk");
-
-      expect(sourceRepo.create).toHaveBeenCalledWith(
-        expect.objectContaining({ duration: 10_800 }),
-      );
-    });
-
-    it("persists yt-dlp duration seconds correctly", async () => {
-      const { service, sourceRepo } = makeService({
-        extractMetadata: jest.fn().mockResolvedValue({ id: "abcdefghijk", title: "Test video", thumbnail: "", duration: 3_720 }),
-      });
-
-      await service.add("user-1", "project-1", "abcdefghijk");
-
-      expect(sourceRepo.create).toHaveBeenCalledWith(
-        expect.objectContaining({ duration: 3_720 }),
-      );
-    });
-
-    it("stores 0 when the provider reports an unparseable duration (cannot validate)", async () => {
-      const { service, sourceRepo } = makeService({
-        extractMetadata: jest.fn().mockResolvedValue({ id: "abcdefghijk", title: "Test video", thumbnail: "", duration: null }),
-      });
-
-      await service.add("user-1", "project-1", "abcdefghijk");
-
-      expect(sourceRepo.create).toHaveBeenCalledWith(
-        expect.objectContaining({ duration: 0 }),
-      );
-    });
+describe("SourceService official YouTube metadata ingestion", () => {
+  it("rejects malformed IDs before calling YouTube", async () => {
+    const { service, youtube } = makeService();
+    await expect(service.add("user-1", "project-1", "bad-id")).rejects.toThrow(BadRequestException);
+    expect(youtube.getPublicVideo).not.toHaveBeenCalled();
   });
 
-  describe("addByUrl (yt-dlp path, seconds)", () => {
-    it("rejects lookalike hosts and extra path segments", async () => {
-      const { service, ytdlpService } = makeService();
-
-      await expect(service.addByUrl(
-        "user-1",
-        "project-1",
-        "https://youtube.com.evil.example/watch?v=abcdefghijk",
-      )).rejects.toThrow(BadRequestException);
-      await expect(service.addByUrl(
-        "user-1",
-        "project-1",
-        "https://youtu.be/abcdefghijk/extra",
-      )).rejects.toThrow(BadRequestException);
-      expect(ytdlpService.extractMetadata).not.toHaveBeenCalled();
+  it("stores official video metadata and parses ISO-8601 duration", async () => {
+    const getVideo = jest.fn().mockResolvedValue({
+      id: "abcdefghijk", title: "Video", description: "Description", thumbnailUrl: "https://img.example/thumb.jpg",
+      duration: "PT1H2M", publishedAt: "2026-01-01T00:00:00Z", viewCount: "42", channelTitle: "Creator",
+      likeCount: "2", commentCount: "1", privacyStatus: "public",
     });
+    const { service, sourceRepo } = makeService(getVideo);
+    await service.add("user-1", "project-1", "abcdefghijk");
+    expect(getVideo).toHaveBeenCalledWith("abcdefghijk");
+    expect(sourceRepo.create).toHaveBeenCalledWith(expect.objectContaining({
+      duration: 3720, thumbnailUrl: "https://img.example/thumb.jpg", publishedAt: "2026-01-01T00:00:00Z",
+      viewCount: 42, metadataJson: { channelName: "Creator" },
+    }));
+  });
 
-    it("rejects a source longer than 3 hours before creating the row", async () => {
-      const { service, sourceRepo } = makeService({
-        extractMetadata: jest.fn().mockResolvedValue({
-          id: "abcdefghijk",
-          title: "Long video",
-          thumbnail: "",
-          duration: 14_400, // 4h
-        }),
-      });
+  it("rejects videos longer than three hours", async () => {
+    const { service, sourceRepo } = makeService(jest.fn().mockResolvedValue({
+      id: "abcdefghijk", title: "Long", thumbnailUrl: "", duration: "PT4H", publishedAt: "", viewCount: "0",
+    }));
+    await expect(service.add("user-1", "project-1", "abcdefghijk")).rejects.toThrow(BadRequestException);
+    expect(sourceRepo.create).not.toHaveBeenCalled();
+  });
 
-      await expect(
-        service.addByUrl("user-1", "project-1", "https://www.youtube.com/watch?v=abcdefghijk"),
-      ).rejects.toThrow(BadRequestException);
-      expect(sourceRepo.create).not.toHaveBeenCalled();
-    });
+  it("rejects unknown duration instead of creating an invalid zero-second source", async () => {
+    const { service, sourceRepo } = makeService(jest.fn().mockResolvedValue({
+      id: "abcdefghijk", title: "Unknown", thumbnailUrl: "", duration: "", publishedAt: "", viewCount: "0",
+    }));
+    await expect(service.add("user-1", "project-1", "abcdefghijk")).rejects.toThrow(BadRequestException);
+    expect(sourceRepo.create).not.toHaveBeenCalled();
+  });
 
-    it("accepts a source within the cap and persists the parsed seconds", async () => {
-      const { service, sourceRepo } = makeService({
-        extractMetadata: jest.fn().mockResolvedValue({
-          id: "abcdefghijk",
-          title: "Fine video",
-          thumbnail: "",
-          duration: 3_600,
-        }),
-      });
+  it("accepts a valid third-party URL through public metadata lookup", async () => {
+    const { service, sourceRepo, youtube } = makeService(jest.fn().mockResolvedValue({
+      id: "abcdefghijk", title: "Public", thumbnailUrl: "", duration: "PT1H", publishedAt: "", viewCount: "0",
+    }));
+    await service.addByUrl("user-1", "project-1", "https://www.youtube.com/watch?v=abcdefghijk");
+    expect(youtube.getPublicVideo).toHaveBeenCalledWith("abcdefghijk");
+    expect(sourceRepo.create).toHaveBeenCalledWith(expect.objectContaining({ duration: 3600 }));
+  });
 
-      const created = await service.addByUrl(
-        "user-1",
-        "project-1",
-        "https://www.youtube.com/watch?v=abcdefghijk",
-      );
-
-      expect(created).toMatchObject({ duration: 3_600 });
-      expect(sourceRepo.create).toHaveBeenCalledWith(
-        expect.objectContaining({ duration: 3_600 }),
-      );
-    });
+  it("rejects lookalike hosts and malformed short links", async () => {
+    const { service, youtube } = makeService();
+    await expect(service.addByUrl("user-1", "project-1", "https://youtube.com.evil.example/watch?v=abcdefghijk")).rejects.toThrow(BadRequestException);
+    await expect(service.addByUrl("user-1", "project-1", "https://youtu.be/abcdefghijk/extra")).rejects.toThrow(BadRequestException);
+    expect(youtube.getPublicVideo).not.toHaveBeenCalled();
   });
 });

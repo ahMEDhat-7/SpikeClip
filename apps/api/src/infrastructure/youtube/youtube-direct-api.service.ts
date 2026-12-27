@@ -114,6 +114,27 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
     return { items, nextPageToken: page.nextPageToken };
   }
 
+  /** Public metadata lookup for creator-owned and third-party videos. Requires a server-side API key. */
+  async getPublicVideo(videoId: string): Promise<YoutubeVideo> {
+    if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) throw new BadRequestException("Invalid YouTube video ID.");
+    const apiKey = process.env.YOUTUBE_API_KEY;
+    if (!apiKey) throw new ServiceUnavailableException("YouTube metadata lookup is not configured. Set YOUTUBE_API_KEY on the API service.");
+    this.quota.rejectIfExhausted("youtube.videos.list");
+    const params = new URLSearchParams({ part: "snippet,statistics,contentDetails,status", id: videoId, key: apiKey });
+    const response = await fetch(`${DATA_API}/videos?${params}`);
+    if (!response.ok) {
+      const body = await response.text(); let reason = "";
+      try { reason = JSON.parse(body)?.error?.errors?.[0]?.reason ?? ""; } catch { /* ignore provider body */ }
+      if (reason === "quotaExceeded" || reason === "dailyLimitExceeded") throw new ServiceUnavailableException("YouTube API quota has been reached. Please retry after Google's quota reset.");
+      if (response.status === 403) throw new ServiceUnavailableException("YouTube denied public metadata access. Check the API key and YouTube Data API v3 configuration.");
+      throw new ServiceUnavailableException(`YouTube metadata request failed (${response.status}). Please retry shortly.`);
+    }
+    this.quota.recordCall("youtube.videos.list");
+    const data = await response.json() as DataResponse; const item = data.items?.[0];
+    if (!item) throw new NotFoundException("YouTube video not found or unavailable.");
+    return this.toVideo(item, videoId);
+  }
+
   async getVideo(userId: string, videoId: string): Promise<YoutubeVideo> {
     if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) throw new BadRequestException("Invalid YouTube video ID.");
     const params = new URLSearchParams({ part: "snippet,statistics,contentDetails,status", id: videoId });

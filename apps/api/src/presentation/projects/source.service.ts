@@ -1,4 +1,4 @@
-import { Injectable, Inject, Logger, NotFoundException, BadRequestException } from "@nestjs/common";
+import { Injectable, Inject, NotFoundException, BadRequestException } from "@nestjs/common";
 import {
   MAX_SOURCE_DURATION_SECONDS,
   formatDurationHuman,
@@ -7,17 +7,15 @@ import {
 import { PROJECT_SOURCE_REPOSITORY, type ProjectSourceRepository } from "../../domain/repositories/project-source.repository";
 import { ProjectAccessService } from "../../application/services/project-access.service";
 import { AuditService } from "../../application/services/audit.service";
-import { YtdlpService } from "../../infrastructure/external/ytdlp.service";
+import { YOUTUBE_STUDIO_PROVIDER, type YoutubeStudioProvider } from "../../domain/ports/youtube-studio.provider";
 import { YoutubeUrl } from "../../domain/value-objects/youtube-url";
 
 @Injectable()
 export class SourceService {
-  private readonly logger = new Logger(SourceService.name);
-
   constructor(
     @Inject(PROJECT_SOURCE_REPOSITORY) private readonly sourceRepo: ProjectSourceRepository,
     private readonly access: ProjectAccessService,
-    private readonly ytdlpService: YtdlpService,
+    @Inject(YOUTUBE_STUDIO_PROVIDER) private readonly youtube: YoutubeStudioProvider,
     private readonly audit: AuditService,
   ) {}
 
@@ -38,19 +36,20 @@ export class SourceService {
     if (existing) return existing.toRaw();
 
     const canonicalUrl = `https://www.youtube.com/watch?v=${videoId}`;
-    const metadata = await this.ytdlpService.extractMetadata(canonicalUrl);
-    const durationSeconds = parseSourceDuration(metadata.duration) ?? 0;
+    const metadata = await this.youtube.getPublicVideo(videoId);
+    const durationSeconds = parseSourceDuration(metadata.duration);
+    if (durationSeconds === null || durationSeconds <= 0) throw new BadRequestException("YouTube did not provide a valid video duration.");
     this.assertSourceDurationWithinLimit(durationSeconds);
     const source = await this.sourceRepo.create({
       projectId,
       youtubeVideoId: videoId,
       youtubeUrl: canonicalUrl,
       title: metadata.title,
-      thumbnailUrl: metadata.thumbnail,
+      thumbnailUrl: metadata.thumbnailUrl,
       duration: durationSeconds,
-      publishedAt: metadata.uploadDate,
-      viewCount: metadata.viewCount ?? 0,
-      metadataJson: { channelName: metadata.channelName },
+      publishedAt: metadata.publishedAt,
+      viewCount: Number(metadata.viewCount) || 0,
+      metadataJson: { channelName: metadata.channelTitle },
     });
     return source.toRaw();
   }
@@ -68,8 +67,9 @@ export class SourceService {
     if (existing) return existing.toRaw();
 
     const canonicalUrl = `https://www.youtube.com/watch?v=${videoId}`;
-    const metadata = await this.ytdlpService.extractMetadata(canonicalUrl);
-    const durationSeconds = parseSourceDuration(metadata.duration) ?? 0;
+    const metadata = await this.youtube.getPublicVideo(videoId);
+    const durationSeconds = parseSourceDuration(metadata.duration);
+    if (durationSeconds === null || durationSeconds <= 0) throw new BadRequestException("YouTube did not provide a valid video duration.");
     this.assertSourceDurationWithinLimit(durationSeconds);
 
     const source = await this.sourceRepo.create({
@@ -77,11 +77,11 @@ export class SourceService {
       youtubeVideoId: videoId,
       youtubeUrl: canonicalUrl,
       title: metadata.title,
-      thumbnailUrl: metadata.thumbnail,
+      thumbnailUrl: metadata.thumbnailUrl,
       duration: durationSeconds,
-      publishedAt: metadata.uploadDate,
-      viewCount: metadata.viewCount ?? 0,
-      metadataJson: { channelName: metadata.channelName },
+      publishedAt: metadata.publishedAt,
+      viewCount: Number(metadata.viewCount) || 0,
+      metadataJson: { channelName: metadata.channelTitle },
     });
     return source.toRaw();
   }
