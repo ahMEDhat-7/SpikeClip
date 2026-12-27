@@ -3,7 +3,7 @@
  *
  * Source durations arrive in two shapes and both must be handled:
  *  - YouTube Data API `contentDetails.duration` → ISO 8601 ("PT1H2M30S");
- *  - yt-dlp `-j` `duration` → seconds (number or numeric string).
+ *  - internal persisted duration values → seconds (number or numeric string).
  *
  * The parser is pure domain logic (no provider imports) so validation,
  * acquisition and tests share exactly one interpretation of "how long is
