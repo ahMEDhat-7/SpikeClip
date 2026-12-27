@@ -168,19 +168,18 @@ function scheduleReconnect(
   prisma: PrismaService,
   authService: AuthService,
   storage: StorageService,
-  ffmpeg?: FfmpegService,
-  ytdlp?: YtdlpService
+  ffmpeg?: FfmpegService
 ): void {
   if (isShuttingDown) return;
 
   reconnectTimer = setTimeout(() => {
     if (isShuttingDown) return;
     logger.warn("Attempting worker reconnect...");
-    if (tryStartWorkers(prisma, authService, storage, ffmpeg, ytdlp)) {
+    if (tryStartWorkers(prisma, authService, storage, ffmpeg)) {
       logger.log("Workers reconnected successfully");
       if (enabledClasses.includes("render")) tryStartRenderWorker(prisma, storage);
     } else {
-      scheduleReconnect(prisma, authService, storage, ffmpeg, ytdlp);
+      scheduleReconnect(prisma, authService, storage, ffmpeg);
     }
   }, 10_000);
 }
