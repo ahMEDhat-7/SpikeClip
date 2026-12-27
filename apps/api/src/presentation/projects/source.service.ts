@@ -140,26 +140,23 @@ export class SourceService {
         throw new BadRequestException("A non-empty video file is required.");
       }
 
-      // Never derive a filesystem or object-storage path segment from the
-      // client filename. Select a fixed extension from the accepted media type.
-      const extension = (() => {
-        switch (file.mimetype) {
-          case "video/mp4": return "mp4";
-          case "video/quicktime": return "mov";
-          case "video/x-m4v": return "m4v";
-          case "video/webm": return "webm";
-          case "video/x-matroska": return "mkv";
-          default: return null;
-        }
-      })();
-      if (extension === null) {
+      // Validate the declared media type, but never use client-supplied
+      // filename or MIME data in a filesystem/object-storage path.
+      const supportedMimeTypes = new Set([
+        "video/mp4",
+        "video/quicktime",
+        "video/x-m4v",
+        "video/webm",
+        "video/x-matroska",
+      ]);
+      if (!supportedMimeTypes.has(file.mimetype)) {
         throw new BadRequestException("Unsupported video format. Upload MP4, MOV, M4V, WebM, or MKV media.");
       }
       if (file.size > 2 * 1024 * 1024 * 1024) {
         throw new BadRequestException("Video file exceeds the 2 GiB upload limit.");
       }
 
-      const storageKey = `sources/${projectId}/${sourceId}/authorized-original.${extension}`;
+      const storageKey = `sources/${source.projectId}/${source.id}/authorized-original`;
       try {
         await this.storage.uploadFromFile(file.path, storageKey, file.mimetype);
         const updated = await this.sourceRepo.update(sourceId, {
