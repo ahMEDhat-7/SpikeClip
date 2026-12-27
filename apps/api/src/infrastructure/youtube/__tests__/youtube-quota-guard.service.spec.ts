@@ -23,7 +23,7 @@ describe("YouTubeQuotaGuard", () => {
   it("reserves the correct cost atomically in the shared store", async () => {
     await guard.reserveCall("youtube.search.list");
     expect(redis.reserveCounter).toHaveBeenCalledWith(
-      expect.stringMatching(/^spikeclip:youtube:quota:\\d{4}-\\d{2}-\\d{2}$/),
+      expect.stringMatching(/^spikeclip:youtube:quota:\d{4}-\d{2}-\d{2}$/),
       100,
       10000,
       48 * 60 * 60,
