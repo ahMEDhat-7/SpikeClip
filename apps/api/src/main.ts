@@ -17,7 +17,6 @@ import { startWorkers, stopWorkers } from "./infrastructure/workers";
 import { PrismaService } from "./infrastructure/database/prisma.service";
 import { AuthService } from "./infrastructure/auth/auth.service";
 import { FFMPEG_SERVICE } from "./infrastructure/external/external.module";
-import { YtdlpService } from "./infrastructure/external/ytdlp.service";
 
 const logger = new Logger("Bootstrap");
 
@@ -110,8 +109,7 @@ async function bootstrap() {
     const authService = app.get(AuthService);
     const storage = app.get("STORAGE_SERVICE");
     const ffmpeg = app.get(FFMPEG_SERVICE);
-    const ytdlp = app.get(YtdlpService);
-    startWorkers(prisma, authService, storage, ffmpeg, ytdlp);
+    startWorkers(prisma, authService, storage, ffmpeg);
   } catch (err) {
     // Covers Redis unavailability AND an invalid WORKER_CLASSES selection
     // (parseWorkerClasses throws with a message naming the bad token).
