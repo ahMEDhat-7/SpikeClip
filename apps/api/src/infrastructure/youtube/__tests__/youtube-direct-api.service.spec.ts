@@ -14,7 +14,7 @@ const mockPrisma = {
     }),
   },
 };
-const mockQuota = { rejectIfExhausted: jest.fn(), recordCall: jest.fn() };
+const mockQuota = { reserveCall: jest.fn().mockResolvedValue(undefined) };
 const mockFetch = jest.fn();
 global.fetch = mockFetch as any;
 
@@ -65,7 +65,7 @@ describe("YoutubeDirectApiService", () => {
     expect(mockFetch.mock.calls[2][0]).toContain("videos?");
     expect(result.items[0].title).toBe("Upload");
     expect(result.nextPageToken).toBe("next");
-    expect(mockQuota.recordCall).toHaveBeenCalledWith("youtube.playlistItems.list");
+    expect(mockQuota.reserveCall).toHaveBeenCalledWith("youtube.playlistItems.list");
   });
 
   it("refreshes once after YouTube rejects an otherwise valid access token", async () => {
