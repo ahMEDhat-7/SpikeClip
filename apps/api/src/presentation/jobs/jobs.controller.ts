@@ -73,14 +73,26 @@ export class JobsController {
     } catch {
       throw new ServiceUnavailableException("Service temporarily unavailable. Please try again in a moment.");
     }
-    const job = await this.createJobUseCase.execute(dto.url, req.user.userId);
-    const incremented = await this.authService.incrementAnalyses(req.user.userId);
-    if (!incremented) {
-      await this.jobRepository.findById(job.id);
-      await this.jobRepository.softDelete(job.id).catch(() => {});
+
+    // Reserve quota atomically BEFORE creating/enqueueing work. The previous
+    // order could enqueue two concurrent jobs, then soft-delete one when its
+    // post-enqueue quota increment lost the race; the worker could still run
+    // that deleted, unbilled job.
+    const reserved = await this.authService.incrementAnalyses(req.user.userId);
+    if (!reserved) {
       throw new ForbiddenException("Analysis quota exceeded. Upgrade your plan for unlimited analyses.");
     }
-    return job;
+
+    try {
+      return await this.createJobUseCase.execute(dto.url, req.user.userId);
+    } catch (error) {
+      await this.authService.decrementAnalyses(req.user.userId).catch((refundError) => {
+        // Do not hide the original failure; billing reconciliation can alert
+        // on the failed refund from the API logs.
+        console.error("Failed to release analysis quota reservation", refundError);
+      });
+      throw error;
+    }
   }
 
   @Get(":id")
