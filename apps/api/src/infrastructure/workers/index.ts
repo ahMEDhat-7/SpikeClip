@@ -81,7 +81,6 @@ function tryStartWorkers(
         prisma,
         provider: new OpenAiCompatibleTranscriptionProvider(),
         ffmpeg: ffmpeg ?? new FfmpegService(),
-        ytdlp,
         storage,
       });
     }
@@ -93,7 +92,6 @@ function tryStartWorkers(
         prisma,
         storage,
         ffmpeg: ffmpeg ?? new FfmpegService(),
-        ytdlp,
         transcription: new OpenAiCompatibleTranscriptionProvider(),
         sceneGeneration: createSceneGenerationServiceForWorker(prisma),
       });
