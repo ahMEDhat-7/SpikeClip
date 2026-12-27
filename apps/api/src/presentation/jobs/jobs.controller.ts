@@ -194,42 +194,50 @@ export class JobsController {
     @Param("id", ParseUUIDPipe) id: string,
     @Req() req: Request & { user: { userId: string } }
   ): Observable<{ data: any }> {
-    const job$ = new Observable<{ data: any }>((observer) => {
-      // Validate ownership before subscribing
-      this.jobRepository.findById(id).then((job) => {
+    return new Observable<{ data: any }>((observer) => {
+      let unsubscribe = () => undefined;
+      let cancelled = false;
+
+      // Authorization MUST finish before opening the Redis subscription. The
+      // old ordering subscribed immediately and could deliver another user's
+      // progress events during the ownership-check race.
+      void this.jobRepository.findById(id).then((job) => {
         if (!job || job.userId !== req.user.userId) {
           observer.error(new ForbiddenException("Job not found or unauthorized"));
           return;
         }
 
-        // If job is already terminal, send final event immediately
         if (job.status === JobStatus.COMPLETED || job.status === JobStatus.FAILED) {
-          observer.next({ data: { jobId: id, progress: job.status === JobStatus.COMPLETED ? 100 : 0, step: job.status } });
+          observer.next({
+            data: {
+              jobId: id,
+              progress: job.status === JobStatus.COMPLETED ? 100 : 0,
+              step: job.status,
+            },
+          });
           observer.complete();
           return;
         }
 
-        // Send initial state
+        if (cancelled) return;
         observer.next({ data: { jobId: id, progress: (job as any).progress ?? 0, step: "subscribed" } });
-      }).catch(() => {
-        observer.error(new NotFoundException("Job not found"));
-      });
-
-      const { unsubscribe } = subscribeToJobProgress(id, (event) => {
-        observer.next({ data: event });
-        if (event.step === "completed" || event.step === "failed") {
-          observer.complete();
-        }
-      }, (err) => {
-        observer.error(err);
-      });
+        const subscription = subscribeToJobProgress(
+          id,
+          (event) => {
+            observer.next({ data: event });
+            if (event.step === "completed" || event.step === "failed") observer.complete();
+          },
+          (err) => observer.error(err),
+        );
+        unsubscribe = subscription.unsubscribe;
+        if (cancelled) unsubscribe();
+      }).catch(() => observer.error(new NotFoundException("Job not found")));
 
       return () => {
+        cancelled = true;
         unsubscribe();
       };
     });
-
-    return job$;
   }
 
   @Post(":id/export")
