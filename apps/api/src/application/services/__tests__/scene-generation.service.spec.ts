@@ -273,9 +273,9 @@ describe("SceneGenerationService", () => {
       startTime: 200,
       endTime: 240,
       duration: 40,
-      rank: 2,
+      rank: 4,
     });
-    // Ranking score is stored on the same 0…1 scale as fallback scores.
+    // Semantic candidates share one global score order with duration fallbacks.
     expect(semantic?.score).toBeCloseTo(0.62, 5);
     expect(semantic?.analysisJson).toMatchObject({
       objective: "general",
