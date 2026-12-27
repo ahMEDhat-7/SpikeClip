@@ -68,7 +68,7 @@ function tryStartWorkers(
     if (isEnabled("clip")) clipWorker = createClipWorker(prisma, storage, ffmpeg, ytdlp);
     if (isEnabled("source")) sourceWorker = createSourceWorker(prisma, ytdlp, storage);
     if (isEnabled("sceneGeneration")) {
-      sceneGenerationWorker = createSceneGenerationWorker(prisma, ytdlp);
+      sceneGenerationWorker = createSceneGenerationWorker(prisma);
     }
     if (isEnabled("projectExport")) {
       projectExportWorker = createProjectExportWorker(prisma, storage, ytdlp);
@@ -94,7 +94,7 @@ function tryStartWorkers(
         storage,
         ffmpeg: ffmpeg ?? new FfmpegService(),
         transcription: new OpenAiCompatibleTranscriptionProvider(),
-        sceneGeneration: createSceneGenerationServiceForWorker(prisma, ytdlp),
+        sceneGeneration: createSceneGenerationServiceForWorker(prisma),
       });
       // AC-15 recovery: fire-and-forget so a Redis/DB blip during recovery
       // cannot block the other workers — a failure is logged and retried by
