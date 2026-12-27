@@ -25,6 +25,7 @@ function isPublicRoute(pathname: string): boolean {
 async function proxyRequest(req: NextRequest) {
   const url = new URL(req.url);
   const pathname = url.pathname;
+  const isSourceMediaUpload = /^\\/api\\/projects\\/[^/]+\\/sources\\/[^/]+\\/media$/.test(pathname);
   const targetUrl = `${API_BASE}${pathname}${url.search}`;
 
   const headers = new Headers();
@@ -50,7 +51,8 @@ async function proxyRequest(req: NextRequest) {
   }
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), PROXY_TIMEOUT_MS);
+  const timeoutMs = isSourceMediaUpload ? 30 * 60 * 1000 : PROXY_TIMEOUT_MS;
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const init: RequestInit = {
