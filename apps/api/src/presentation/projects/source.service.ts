@@ -1,4 +1,5 @@
 import { Injectable, Inject, NotFoundException, BadRequestException } from "@nestjs/common";
+import { unlink } from "node:fs/promises";
 import {
   MAX_SOURCE_DURATION_SECONDS,
   formatDurationHuman,
@@ -9,6 +10,7 @@ import { ProjectAccessService } from "../../application/services/project-access.
 import { AuditService } from "../../application/services/audit.service";
 import { YOUTUBE_STUDIO_PROVIDER, type YoutubeStudioProvider } from "../../domain/ports/youtube-studio.provider";
 import { YoutubeUrl } from "../../domain/value-objects/youtube-url";
+import { STORAGE_SERVICE, type StorageService } from "../../infrastructure/storage/storage.interface";
 
 @Injectable()
 export class SourceService {
@@ -17,6 +19,7 @@ export class SourceService {
     private readonly access: ProjectAccessService,
     @Inject(YOUTUBE_STUDIO_PROVIDER) private readonly youtube: YoutubeStudioProvider,
     private readonly audit: AuditService,
+    @Inject(STORAGE_SERVICE) private readonly storage: StorageService,
   ) {}
 
   async list(userId: string, projectId: string) {
@@ -108,6 +111,58 @@ export class SourceService {
     const source = await this.sourceRepo.findById(sourceId);
     if (!source || source.projectId !== projectId) throw new NotFoundException("Source not found");
     return this.sourceRepo.update(sourceId, { mediaStatus: status, storageKey, errorMessage });
+  }
+
+
+  /**
+   * Persist a user-supplied, rights-authorized source file. YouTube's Data API
+   * exposes metadata, not downloadable media streams; this is the supported
+   * media hand-off for creator-owned and third-party sources.
+   */
+  async uploadAuthorizedMedia(
+    userId: string,
+    projectId: string,
+    sourceId: string,
+    file: { path: string; size: number; mimetype: string; originalname: string },
+  ) {
+    await this.access.requireEdit(projectId, userId);
+    const source = await this.sourceRepo.findById(sourceId);
+    if (!source || source.projectId !== projectId) throw new NotFoundException("Source not found");
+    if (!source.rightsConfirmed) {
+      throw new BadRequestException("Confirm that you have the rights to process this video before uploading its media.");
+    }
+    if (!file?.path || !Number.isFinite(file.size) || file.size <= 0) {
+      throw new BadRequestException("A non-empty video file is required.");
+    }
+    const extension = file.originalname.split(".").pop()?.toLowerCase();
+    const allowed = new Set(["mp4", "mov", "m4v", "webm", "mkv"]);
+    const mimeTypes = new Set(["video/mp4", "video/quicktime", "video/webm", "video/x-matroska", "application/octet-stream"]);
+    if (!extension || !allowed.has(extension) || !mimeTypes.has(file.mimetype)) {
+      throw new BadRequestException("Unsupported video format. Upload MP4, MOV, M4V, WebM, or MKV media.");
+    }
+    if (file.size > 2 * 1024 * 1024 * 1024) {
+      throw new BadRequestException("Video file exceeds the 2 GiB upload limit.");
+    }
+
+    const storageKey = `sources/${projectId}/${sourceId}/authorized-original.${extension}`;
+    try {
+      await this.storage.uploadFromFile(file.path, storageKey, file.mimetype);
+      const updated = await this.sourceRepo.update(sourceId, {
+        mediaStatus: "available",
+        storageKey,
+        errorMessage: null,
+      });
+      return updated.toRaw();
+    } catch (error) {
+      await this.storage.delete(storageKey).catch(() => undefined);
+      await this.sourceRepo.update(sourceId, {
+        mediaStatus: "error",
+        errorMessage: "The uploaded video could not be persisted. Please retry.",
+      }).catch(() => undefined);
+      throw new BadRequestException("The uploaded video could not be saved to storage. Please retry.");
+    } finally {
+      await unlink(file.path).catch(() => undefined);
+    }
   }
 
   async confirmRights(userId: string, projectId: string, sourceId: string) {
