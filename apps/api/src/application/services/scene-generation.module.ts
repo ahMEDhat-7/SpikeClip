@@ -6,6 +6,7 @@ import { YoutubeDirectApiService } from "../../infrastructure/youtube/youtube-di
 import { YouTubeQuotaGuard } from "../../infrastructure/youtube/youtube-quota-guard.service";
 import { YOUTUBE_STUDIO_PROVIDER } from "../../domain/ports/youtube-studio.provider";
 import { PrismaService } from "../../infrastructure/database/prisma.service";
+import { RedisService } from "../../infrastructure/redis/redis.service";
 import { PrismaProjectSourceRepository } from "../../infrastructure/database/repositories/prisma-project-source.repository";
 import { PrismaProjectSceneRepository } from "../../infrastructure/database/repositories/prisma-project-scene.repository";
 import { PrismaContentMapRepository } from "../../infrastructure/database/repositories/prisma-content-map.repository";
@@ -45,11 +46,12 @@ export class SceneGenerationModule {}
  */
 export function createSceneGenerationServiceForWorker(
   prisma: PrismaService,
+  redis: RedisService,
 ): SceneGenerationService {
   return new SceneGenerationService(
     new PrismaProjectSourceRepository(prisma),
     new PrismaProjectSceneRepository(prisma),
-    new YoutubeDirectApiService(prisma, new YouTubeQuotaGuard()),
+    new YoutubeDirectApiService(prisma, new YouTubeQuotaGuard(redis)),
     new SemanticMomentsService(new PrismaContentMapRepository(prisma)),
   );
 }
