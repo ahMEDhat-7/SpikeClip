@@ -22,6 +22,7 @@ describe("YoutubeDirectApiService", () => {
   let service: YoutubeDirectApiService;
   beforeEach(() => {
     jest.clearAllMocks();
+    mockFetch.mockReset();
     (auth.api.getAccessToken as unknown as jest.Mock).mockResolvedValue({ accessToken: "test-token" });
     (auth.api.refreshToken as unknown as jest.Mock).mockResolvedValue({ accessToken: "fresh-token" });
     mockPrisma.account.findFirst.mockResolvedValue({
@@ -56,7 +57,7 @@ describe("YoutubeDirectApiService", () => {
   it("enumerates the uploads playlist instead of using expensive search.list", async () => {
     mockFetch
       .mockResolvedValueOnce({ ok: true, json: async () => ({ items: [{ contentDetails: { relatedPlaylists: { uploads: "UU123" } } }] }) })
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ items: [{ contentDetails: { videoId: "dQw4w9WgXcQ" } }], nextPageToken: "next" }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ items: [{ contentDetails: { resourceId: { videoId: "dQw4w9WgXcQ" } } }], nextPageToken: "next" }) })
       .mockResolvedValueOnce({ ok: true, json: async () => ({ items: [{ id: "dQw4w9WgXcQ", snippet: { title: "Upload" }, contentDetails: { duration: "PT1M" } }] }) });
     const result = await service.listVideos("user-1", { maxResults: 12 });
     expect(mockFetch.mock.calls[0][0]).toContain("channels?part=contentDetails&mine=true");
