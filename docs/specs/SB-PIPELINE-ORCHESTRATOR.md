@@ -124,12 +124,12 @@ settingsJson   Json?   // ProjectSettings (mutable default; snapshot onto each r
 
 ## Worker wiring
 
-- **B3 — acquisition → `MediaAsset kind:"source"`**: the `content-understanding` / a new
-  `acquisition` worker path downloads (or reuses) the source and, in one transaction, upserts
+- **B3 — acquisition → `MediaAsset kind:"source"`**: the `acquisition` stage validates rights and the uploaded object; the following
+  preparation stage materializes that object and creates
   `MediaAsset { kind:"source", projectId, bucket, storageKey, sha256, bytes, contentType,
-probeJson }`. `probeJson` matches the v1 `ProbeSummary` shape
-  (`durationMs,width,height,fps,hasAudio,rotation,sampleAspectRatio,pixelFormat,audioSampleRate,audioChannels`).
-  Idempotent: a source that already has a `MediaAsset kind:"source"` is not re-downloaded.
+probeJson }`. No worker downloads a YouTube watch URL. `probeJson` matches the v1
+  `ProbeSummary` shape (`durationMs,width,height,fps,hasAudio,rotation,sampleAspectRatio,pixelFormat,audioSampleRate,audioChannels`).
+  Idempotent: an existing source asset is reused without downloading external media.
 - **B4 — discovery delegation**: `createSceneGenerationWorker(prisma, deps)` calls
   `SceneGenerationService.generateScenes(projectId, sourceId)` (which already runs heatmap +
   fallback + semantic, persists `ProjectScene`, and consolidates ≥60% overlaps). The worker
@@ -175,8 +175,8 @@ joins `WORKER_CLASS_PROFILES.network.queues/workers`. Unknown-class guard untouc
 - **orchestrator**: idempotent create (same key → same run), cross-tenant 404, stage chaining
   advances `currentStage`, bounded retry → `failed`, cancellation is cooperative, recovery
   resumes from last completed stage, settings snapshot is frozen onto the run.
-- **acquisition→MediaAsset**: downloads once, upserts `MediaAsset kind:"source"` with
-  probeJson, idempotent on re-run (no second download), checksum recorded.
+- **acquisition→MediaAsset**: rejects URL-only/missing media; preparation adopts the uploaded
+  object and persists `MediaAsset kind:"source"` with probeJson and checksum, idempotently.
 - **discovery delegation**: worker calls `SceneGenerationService`; semantic candidates are
   persisted (`ProjectScene.analysisJson.discovery == "semantic"`); source-scoped idempotency.
 - **boundary optimization**: sentence snap moves to transcript boundary; clamps to profile
