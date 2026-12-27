@@ -1,14 +1,7 @@
-import { BadRequestException, Controller, Get, Post, Delete, Param, Req, Res, ServiceUnavailableException } from "@nestjs/common";
+import { BadRequestException, Controller, Get, Post, Delete, Param, Req, Res } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiBearerAuth } from "@nestjs/swagger";
 import { Request, Response } from "express";
-import { fromNodeHeaders } from "better-auth/node";
-import { auth } from "../../infrastructure/auth/better-auth.config";
 import { YoutubeService } from "./youtube.service";
-
-const YOUTUBE_SCOPES = [
-  "https://www.googleapis.com/auth/youtube.readonly",
-  "https://www.googleapis.com/auth/yt-analytics.readonly",
-];
 
 @ApiTags("YouTube")
 @ApiBearerAuth()
@@ -20,28 +13,6 @@ export class YoutubeController {
   @ApiOperation({ summary: "Get YouTube connection status" })
   getStatus(@Req() req: Request & { user: { userId: string } }) {
     return this.youtubeService.getStatus(req.user.userId);
-  }
-
-  @Post("connect")
-  @ApiOperation({ summary: "Start incremental Google OAuth consent for YouTube" })
-  async connect(@Req() req: Request & { user: { userId: string } }) {
-    if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
-      throw new ServiceUnavailableException("YouTube connection is not configured. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.");
-    }
-    const frontend = process.env.FRONTEND_URL || "http://localhost:3000";
-    const callbackURL = `${frontend.replace(/\/$/, "")}/api/youtube/connect/complete`;
-    const result = await auth.api.linkSocialAccount({
-      body: {
-        provider: "google",
-        scopes: YOUTUBE_SCOPES,
-        callbackURL,
-        errorCallbackURL: `${frontend.replace(/\/$/, "")}/projects?youtube=error`,
-        additionalParams: { access_type: "offline", prompt: "consent" },
-      },
-      headers: fromNodeHeaders(req.headers),
-    });
-    if (!result?.url) throw new ServiceUnavailableException("Google did not return an authorization URL. Please retry.");
-    return { url: result.url };
   }
 
   @Get("connect/complete")

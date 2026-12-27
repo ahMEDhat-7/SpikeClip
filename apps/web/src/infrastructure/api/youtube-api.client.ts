@@ -20,9 +20,26 @@ export class YoutubeApiClient implements YoutubeApiPort {
   }
 
   async connect(): Promise<void> {
-    const result = await fetchJson<{ url: string }>("/api/youtube/connect", { method: "POST" });
-    if (!result.url) throw new Error("Google did not return an authorization URL.");
-    window.location.assign(result.url);
+    // Start OAuth in the browser so Better Auth can set its signed state cookies.
+    const res = await fetch("/api/auth/link-social", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        provider: "google",
+        scopes: [
+          "https://www.googleapis.com/auth/youtube.readonly",
+          "https://www.googleapis.com/auth/yt-analytics.readonly",
+        ],
+        callbackURL: `${window.location.origin}/api/youtube/connect/complete`,
+        errorCallbackURL: `${window.location.origin}/projects?youtube=error`,
+        additionalParams: { access_type: "offline", prompt: "consent" },
+      }),
+    });
+    const body = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(body?.message ?? "Could not start Google YouTube authorization.");
+    if (!body?.url) throw new Error("Google did not return an authorization URL.");
+    window.location.assign(body.url);
   }
 
   async getChannel(): Promise<YoutubeChannel> {
