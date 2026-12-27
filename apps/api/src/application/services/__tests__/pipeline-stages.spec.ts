@@ -15,7 +15,6 @@ import {
 } from "../pipeline-stages";
 import type { PrismaService } from "../../../infrastructure/database/prisma.service";
 import type { FfmpegService } from "../../../infrastructure/external/ffmpeg.service";
-import type { YtdlpService } from "../../../infrastructure/external/ytdlp.service";
 import type { StorageService } from "../../../infrastructure/storage/storage.interface";
 import type { TranscriptionProvider } from "../../../infrastructure/external/transcription/transcription-provider.interface";
 import type { SceneGenerationService } from "../scene-generation.service";
@@ -110,10 +109,6 @@ function depsWith(
   };
 }
 
-function ytdlpMock(): YtdlpService {
-  return { downloadSection: jest.fn().mockResolvedValue(undefined) } as unknown as YtdlpService;
-}
-
 function storageMock(): StorageService {
   return {
     uploadFromFile: jest.fn().mockResolvedValue(FULL_KEY),
@@ -126,129 +121,55 @@ beforeEach(() => {
 });
 
 describe("executeAcquisition (stage 02)", () => {
-  it("refuses to acquire without a recorded rights assertion (FR-004)", async () => {
+  it("refuses acquisition without a recorded rights assertion", async () => {
     const prisma = createPrismaMock();
     prisma.projectSource.findFirst.mockResolvedValue({ ...SOURCE_ROW, rightsConfirmed: false });
-
-    await expect(executeAcquisition(depsWith(prisma), ctx)).rejects.toBeInstanceOf(
-      PermanentStageError,
-    );
-    await expect(
-      executeAcquisition(depsWith(prisma), ctx),
-    ).rejects.toThrow(/Rights are not confirmed/);
+    await expect(executeAcquisition(depsWith(prisma), ctx)).rejects.toThrow(/Rights are not confirmed/);
   });
 
-  it("rejects sources above the 3-hour platform cap with an actionable message", async () => {
+  it("rejects sources above the 3-hour platform cap", async () => {
     const prisma = createPrismaMock();
     prisma.projectSource.findFirst.mockResolvedValue({
       ...SOURCE_ROW,
       duration: MAX_SOURCE_DURATION_SECONDS + 1,
     });
-
-    await expect(executeAcquisition(depsWith(prisma), ctx)).rejects.toThrow(
-      /maximum supported source duration/,
-    );
+    await expect(executeAcquisition(depsWith(prisma), ctx)).rejects.toThrow(/maximum supported source duration/);
   });
 
-  it("short-circuits when the full source is already in storage", async () => {
+  it("adopts a rights-confirmed uploaded media object without downloading from YouTube", async () => {
     const prisma = createPrismaMock();
+    const storageKey = `sources/${PROJECT_ID}/${SOURCE_ID}/authorized-original.mp4`;
     prisma.projectSource.findFirst.mockResolvedValue({
       ...SOURCE_ROW,
       mediaStatus: "available",
-      storageKey: FULL_KEY,
+      storageKey,
     });
-    const ytdlp = ytdlpMock();
-    const storage = storageMock();
 
-    const result = await executeAcquisition(depsWith(prisma, { ytdlp, storage }), ctx);
+    const result = await executeAcquisition(depsWith(prisma), ctx);
 
-    expect(result).toEqual({ reused: true, storageKey: FULL_KEY, durationSec: 600 });
-    expect(ytdlp.downloadSection).not.toHaveBeenCalled();
-    expect(storage.uploadFromFile).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      reused: true,
+      storageKey,
+      durationSec: 600,
+      acquisition: "authorized-upload",
+    });
+    expect(prisma.projectSource.update).not.toHaveBeenCalled();
   });
 
-  it("re-acquires when a legacy scoped key is present (render needs the full object)", async () => {
+  it("rejects pending media and never manufactures a storage key", async () => {
+    const prisma = createPrismaMock();
+    await expect(executeAcquisition(depsWith(prisma), ctx)).rejects.toThrow(/upload the original video file/);
+    expect(prisma.projectSource.update).not.toHaveBeenCalled();
+  });
+
+  it("rejects legacy scoped media markers", async () => {
     const prisma = createPrismaMock();
     prisma.projectSource.findFirst.mockResolvedValue({
       ...SOURCE_ROW,
       mediaStatus: "available",
       storageKey: "sources/scoped/legacy-section.mp4",
     });
-    const ytdlp = ytdlpMock();
-    const storage = storageMock();
-
-    const result = await executeAcquisition(depsWith(prisma, { ytdlp, storage }), ctx);
-
-    expect(result).toMatchObject({ reused: false, storageKey: FULL_KEY });
-    expect(ytdlp.downloadSection).toHaveBeenCalledTimes(1);
-  });
-
-  it("fails permanently when yt-dlp is not configured", async () => {
-    const prisma = createPrismaMock();
-    await expect(executeAcquisition(depsWith(prisma), ctx)).rejects.toThrow(
-      /yt-dlp is not configured/,
-    );
-  });
-
-  it("resolves a missing duration before acquisition and persists the real duration", async () => {
-    const prisma = createPrismaMock();
-    prisma.projectSource.findFirst.mockResolvedValue({ ...SOURCE_ROW, duration: 0 });
-    const ytdlp = {
-      downloadSection: jest.fn().mockResolvedValue(undefined),
-      extractMetadata: jest.fn().mockResolvedValue({ duration: 900 }),
-    } as unknown as YtdlpService;
-    const storage = storageMock();
-
-    const result = await executeAcquisition(depsWith(prisma, { ytdlp, storage }), ctx);
-
-    expect(result).toMatchObject({ durationSec: 900 });
-    expect(ytdlp.downloadSection).toHaveBeenCalledWith(
-      SOURCE_ROW.youtubeUrl,
-      0,
-      900,
-      expect.any(String),
-    );
-    expect(prisma.projectSource.update).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ duration: 900, mediaStatus: "available" }),
-    }));
-  });
-
-  it("refuses to acquire when the provider cannot determine a safe duration", async () => {
-    const prisma = createPrismaMock();
-    prisma.projectSource.findFirst.mockResolvedValue({ ...SOURCE_ROW, duration: null });
-    const ytdlp = {
-      downloadSection: jest.fn(),
-      extractMetadata: jest.fn().mockResolvedValue({ duration: undefined }),
-    } as unknown as YtdlpService;
-
-    await expect(executeAcquisition(depsWith(prisma, { ytdlp, storage: storageMock() }), ctx))
-      .rejects.toBeInstanceOf(PermanentStageError);
-    expect(ytdlp.downloadSection).not.toHaveBeenCalled();
-  });
-
-  it("downloads the whole source and records availability", async () => {
-    const prisma = createPrismaMock();
-    const ytdlp = ytdlpMock();
-    const storage = storageMock();
-
-    const result = await executeAcquisition(depsWith(prisma, { ytdlp, storage }), ctx);
-
-    expect(result).toMatchObject({ reused: false, storageKey: FULL_KEY });
-    expect(ytdlp.downloadSection).toHaveBeenCalledWith(
-      SOURCE_ROW.youtubeUrl,
-      0,
-      600,
-      expect.stringContaining(`acq-${SOURCE_ID}`),
-    );
-    expect(storage.uploadFromFile).toHaveBeenCalledWith(
-      expect.stringContaining(`acq-${SOURCE_ID}`),
-      FULL_KEY,
-      "video/mp4",
-    );
-    expect(prisma.projectSource.update).toHaveBeenCalledWith({
-      where: { id: SOURCE_ID },
-      data: { mediaStatus: "available", storageKey: FULL_KEY, errorMessage: null },
-    });
+    await expect(executeAcquisition(depsWith(prisma), ctx)).rejects.toThrow(/upload the original video file/);
   });
 });
 
