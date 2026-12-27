@@ -120,15 +120,14 @@ export class YoutubeMediaService {
   }
 
   private async markReadyForScopedDownload(
-    sourceId: string,
-    source: { duration: number | null },
+    _sourceId: string,
+    _source: { duration: number | null },
   ): Promise<{ storageKey: string; duration: number }> {
-    await this.sourceRepo.update(sourceId, {
-      mediaStatus: "available",
-      storageKey: `sources/scoped/${sourceId}`,
-    });
-
-    return { storageKey: `sources/scoped/${sourceId}`, duration: source.duration ?? 0 };
+    // Never advertise a synthetic storage key as an available media object.
+    // Long-form acquisition must wait for an authorized media upload/source.
+    throw new Error(
+      "This source is too long for the current acquisition path. Upload an authorized video file to continue; media has not been marked available.",
+    );
   }
 
   async downloadSceneSection(
