@@ -5,7 +5,6 @@ import {
   parseSourceDuration,
 } from "@spikeclip/shared";
 import { PROJECT_SOURCE_REPOSITORY, type ProjectSourceRepository } from "../../domain/repositories/project-source.repository";
-import { YOUTUBE_STUDIO_PROVIDER, type YoutubeStudioProvider } from "../../domain/ports/youtube-studio.provider";
 import { ProjectAccessService } from "../../application/services/project-access.service";
 import { AuditService } from "../../application/services/audit.service";
 import { YtdlpService } from "../../infrastructure/external/ytdlp.service";
@@ -17,7 +16,6 @@ export class SourceService {
 
   constructor(
     @Inject(PROJECT_SOURCE_REPOSITORY) private readonly sourceRepo: ProjectSourceRepository,
-    @Inject(YOUTUBE_STUDIO_PROVIDER) private readonly youtubeProvider: YoutubeStudioProvider,
     private readonly access: ProjectAccessService,
     private readonly ytdlpService: YtdlpService,
     private readonly audit: AuditService,
@@ -39,23 +37,20 @@ export class SourceService {
     const existing = await this.sourceRepo.findByProjectIdAndVideoId(projectId, videoId);
     if (existing) return existing.toRaw();
 
-    const video = await this.youtubeProvider.getVideo(userId, videoId);
-    const durationSeconds = parseSourceDuration(video.duration) ?? 0;
+    const canonicalUrl = `https://www.youtube.com/watch?v=${videoId}`;
+    const metadata = await this.ytdlpService.extractMetadata(canonicalUrl);
+    const durationSeconds = parseSourceDuration(metadata.duration) ?? 0;
     this.assertSourceDurationWithinLimit(durationSeconds);
     const source = await this.sourceRepo.create({
       projectId,
       youtubeVideoId: videoId,
-      youtubeUrl: `https://www.youtube.com/watch?v=${videoId}`,
-      title: video.title,
-      description: video.description,
-      thumbnailUrl: video.thumbnailUrl,
+      youtubeUrl: canonicalUrl,
+      title: metadata.title,
+      thumbnailUrl: metadata.thumbnail,
       duration: durationSeconds,
-      publishedAt: video.publishedAt,
-      viewCount: parseInt(video.viewCount) || 0,
-      likeCount: parseInt(video.likeCount) || 0,
-      commentCount: parseInt(video.commentCount) || 0,
-      privacyStatus: video.privacyStatus,
-      metadataJson: { tags: video.tags, categoryId: video.categoryId, defaultLanguage: video.defaultLanguage },
+      publishedAt: metadata.uploadDate,
+      viewCount: metadata.viewCount ?? 0,
+      metadataJson: { channelName: metadata.channelName },
     });
     return source.toRaw();
   }

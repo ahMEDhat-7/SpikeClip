@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, Logger, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
 import { PrismaService } from "../database/prisma.service";
 import { YouTubeQuotaGuard } from "./youtube-quota-guard.service";
 import { auth } from "../auth/better-auth.config";
@@ -9,14 +9,13 @@ const DATA_API = "https://www.googleapis.com/youtube/v3";
 const ANALYTICS_API = "https://youtubeanalytics.googleapis.com/v2";
 const MAX_RESULTS = 50;
 const YOUTUBE_SCOPE = "https://www.googleapis.com/auth/youtube.readonly";
-const ANALYTICS_SCOPE = "https://www.googleapis.com/auth/yt-analytics.readonly";
 
 type DataResponse = {
   items?: Array<{
     id?: string | { videoId?: string };
     snippet?: { title?: string; description?: string; thumbnails?: { default?: { url?: string }; medium?: { url?: string } }; publishedAt?: string; tags?: string[]; categoryId?: string; defaultLanguage?: string; resourceId?: { videoId?: string } };
     statistics?: { viewCount?: string; likeCount?: string; commentCount?: string; subscriberCount?: string; videoCount?: string };
-    contentDetails?: { duration?: string; relatedPlaylists?: { uploads?: string } };
+    contentDetails?: { duration?: string; relatedPlaylists?: { uploads?: string }; resourceId?: { videoId?: string } };
     status?: { privacyStatus?: string };
   }>;
   nextPageToken?: string;
@@ -67,6 +66,11 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
     }
     if (!response.ok) {
       const body = await response.text();
+      let reason = "";
+      try { reason = JSON.parse(body)?.error?.errors?.[0]?.reason ?? ""; } catch { /* non-JSON provider response */ }
+      if (reason === "quotaExceeded" || reason === "dailyLimitExceeded") {
+        throw new ServiceUnavailableException("YouTube API quota has been reached. Please retry after Google's quota reset.");
+      }
       if (response.status === 401 || response.status === 403) {
         throw new ForbiddenException("Google denied this YouTube request. Check the granted permissions and channel access.");
       }
@@ -102,7 +106,7 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
     if (!ids.length) return { items: [], nextPageToken: page.nextPageToken };
     const details = await this.apiGet<DataResponse>(userId,
       `${DATA_API}/videos?part=snippet,statistics,contentDetails,status&id=${encodeURIComponent(ids.join(","))}`, "youtube.videos.list");
-    const byId = new Map((details.items ?? []).map(item => [typeof item.id === "string" ? item.id : item.id?.videoId ?? "", item]));
+    const byId = new Map<string, NonNullable<DataResponse["items"]>[number]>((details.items ?? []).map(item => [typeof item.id === "string" ? item.id : item.id?.videoId ?? "", item] as const));
     const items = ids.flatMap(id => {
       const item = byId.get(id);
       return item ? [this.toVideo(item, id)] : [];
@@ -111,11 +115,11 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
   }
 
   async getVideo(userId: string, videoId: string): Promise<YoutubeVideo> {
-    if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) throw new ForbiddenException("Invalid YouTube video ID.");
+    if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) throw new BadRequestException("Invalid YouTube video ID.");
     const params = new URLSearchParams({ part: "snippet,statistics,contentDetails,status", id: videoId });
     const data = await this.apiGet<DataResponse>(userId, `${DATA_API}/videos?${params}`, "youtube.videos.list");
     const item = data.items?.[0];
-    if (!item) throw new UnauthorizedException("This video is unavailable to the connected account.");
+    if (!item) throw new NotFoundException("YouTube video not found or unavailable.");
     return this.toVideo(item, videoId);
   }
 
@@ -152,7 +156,7 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
 
   private validateDates(start: string, end: string): void {
     const valid = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
-    if (!valid(start) || !valid(end) || start > end) throw new ForbiddenException("Analytics dates must be valid YYYY-MM-DD dates with startDate no later than endDate.");
+    if (!valid(start) || !valid(end) || start > end) throw new BadRequestException("Analytics dates must be valid YYYY-MM-DD dates with startDate no later than endDate.");
   }
 
   private toVideo(item: NonNullable<DataResponse["items"]>[number], fallbackId: string): YoutubeVideo {

@@ -35,7 +35,7 @@ export class YoutubeController {
         provider: "google",
         scopes: YOUTUBE_SCOPES,
         callbackURL,
-        errorCallbackURL: `${frontend.replace(/\/$/, "")}/settings/integrations?youtube=error`,
+        errorCallbackURL: `${frontend.replace(/\/$/, "")}/projects?youtube=error`,
         additionalParams: { access_type: "offline", prompt: "consent" },
       },
       headers: fromNodeHeaders(req.headers),
@@ -53,10 +53,10 @@ export class YoutubeController {
     const frontend = process.env.FRONTEND_URL || "http://localhost:3000";
     try {
       await this.youtubeService.connect(req.user.userId);
-      return res.redirect(302, `${frontend.replace(/\/$/, "")}/settings/integrations?youtube=connected`);
+      return res.redirect(302, `${frontend.replace(/\/$/, "")}/projects?youtube=connected`);
     } catch (error) {
       const reason = error instanceof Error ? error.message : "Google did not grant the required YouTube permissions.";
-      const target = new URL("/settings/integrations", frontend);
+      const target = new URL("/projects", frontend);
       target.searchParams.set("youtube", "error");
       target.searchParams.set("reason", reason.slice(0, 180));
       return res.redirect(302, target.toString());
