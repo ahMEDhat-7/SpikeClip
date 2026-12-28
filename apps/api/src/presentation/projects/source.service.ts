@@ -208,10 +208,10 @@ export class SourceService {
       }
 
       const storageKey = `sources/${source.projectId}/${source.id}/original-${randomUUID()}`;
-      let uploaded = false;
+      let uploadAttempted = false;
       try {
+        uploadAttempted = true;
         await this.storage.uploadFromFile(file.path, storageKey, file.mimetype);
-        uploaded = true;
 
         let updated: Awaited<ReturnType<ProjectSourceRepository["update"]>>;
         try {
@@ -248,19 +248,23 @@ export class SourceService {
         }
         return updated.toRaw();
       } catch (error) {
-        if (uploaded) {
-          // Never remove an uploaded object unless a successful read proves
-          // that the database does not point at it.
+        let databaseStateVerified = false;
+        let databaseReferencesUpload = false;
+        if (uploadAttempted) {
+          // Even an upload call that rejects may have committed remotely.
+          // Never delete the key unless a successful DB read proves it unused.
           try {
             const persisted = await this.sourceRepo.findById(sourceId);
-            if (persisted?.storageKey !== storageKey) {
+            databaseStateVerified = true;
+            databaseReferencesUpload = persisted?.storageKey === storageKey;
+            if (!databaseReferencesUpload) {
               await this.storage.delete(storageKey).catch(() => undefined);
             }
           } catch {
             this.logger.error(`Could not verify source upload reference for ${source.id}; preserving ${storageKey}`);
           }
         }
-        if (source.mediaStatus !== "available" || !source.storageKey) {
+        if (databaseStateVerified && !databaseReferencesUpload && (source.mediaStatus !== "available" || !source.storageKey)) {
           await this.sourceRepo.update(sourceId, {
             mediaStatus: "error",
             errorMessage: "The uploaded video could not be persisted. Please retry.",
