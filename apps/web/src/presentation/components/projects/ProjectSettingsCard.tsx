@@ -8,7 +8,7 @@
  * current stored settings after zod validation, so partial edits are safe and
  * invalid payloads come back as 400 toasts — never silent corruption.
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Loader2, Settings, Save, Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -35,8 +35,11 @@ export function ProjectSettingsCard({
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [values, setValues] = useState<ProjectSettingsValues>(() => toSettingsValues(settings));
+  const savingRef = useRef(false);
 
   const handleSave = async () => {
+    if (savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     try {
       await projectApi.update(projectId, { settings: { ...values } });
@@ -45,6 +48,7 @@ export function ProjectSettingsCard({
     } catch (err) {
       toastError(err instanceof Error ? err.message : t("toastSaveFailed"));
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
