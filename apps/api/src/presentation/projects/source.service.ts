@@ -223,7 +223,7 @@ export class SourceService {
         } catch (updateError) {
           // The database may have committed even when the client lost its
           // response. Read the pointer before deciding whether cleanup is safe.
-          let persisted;
+          let persisted: Awaited<ReturnType<ProjectSourceRepository["findById"]>>;
           try {
             persisted = await this.sourceRepo.findById(sourceId);
           } catch {
