@@ -118,7 +118,7 @@ export const authApi: AuthApiPort = {
       body: JSON.stringify(data),
     });
 
-    if (!res.ok) await throwApiError(res, "Could not update your profile.");
+    if (!res.ok) await throwApiError(res, "Could not update your profile.", { redirectOnUnauthorized: true });
 
     return parseJson<UserResponse>(res);
   },
