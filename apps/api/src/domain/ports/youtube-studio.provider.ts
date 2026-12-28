@@ -1,4 +1,4 @@
-import type { YoutubeChannel, YoutubeVideo, YoutubeChannelAnalytics, YoutubeVideoAnalytics, YoutubeVideoRetentionPoint, ListVideosOptions } from "../../infrastructure/youtube/types";
+import type { YoutubeChannel, YoutubeVideo, YoutubeChannelAnalytics, YoutubeVideoAnalytics, YoutubeVideoRetentionPoint, ListVideosOptions } from "./youtube.types";
 
 export const YOUTUBE_STUDIO_PROVIDER = "YOUTUBE_STUDIO_PROVIDER";
 
