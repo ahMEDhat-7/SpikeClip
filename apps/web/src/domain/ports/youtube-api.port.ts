@@ -33,11 +33,11 @@ export interface YoutubeConnection {
 }
 
 export interface YoutubeApiPort {
-  getStatus(): Promise<{ connected: boolean; connections: YoutubeConnection[] }>;
+  getStatus(signal?: AbortSignal): Promise<{ connected: boolean; connections: YoutubeConnection[] }>;
   connect(): Promise<void>;
-  getChannel(): Promise<YoutubeChannel>;
-  listVideos(options?: { maxResults?: number; pageToken?: string }): Promise<{ items: YoutubeVideo[]; nextPageToken?: string }>;
-  getVideo(videoId: string): Promise<YoutubeVideo>;
+  getChannel(signal?: AbortSignal): Promise<YoutubeChannel>;
+  listVideos(options?: { maxResults?: number; pageToken?: string }, signal?: AbortSignal): Promise<{ items: YoutubeVideo[]; nextPageToken?: string }>;
+  getVideo(videoId: string, signal?: AbortSignal): Promise<YoutubeVideo>;
   sync(connectionId: string): Promise<{ synced: boolean }>;
   disconnect(connectionId: string): Promise<void>;
 }
