@@ -129,6 +129,7 @@ describe("useAnalyzeVideo reliability", () => {
     expect(result.current.job).toBeNull();
     expect(result.current.error).toBeNull();
     expect(result.current.isLoading).toBe(false);
+    expect(mockJobApi.createJob.mock.calls[0]?.[1]?.aborted).toBe(true);
   });
 
   it("uses the latest requested job when earlier loads resolve later", async () => {
@@ -155,6 +156,7 @@ describe("useAnalyzeVideo reliability", () => {
     });
 
     expect(result.current.job?.id).toBe("second");
+    expect(mockJobApi.getJob.mock.calls[0]?.[1]?.aborted).toBe(true);
   });
 
   it("continues polling after a transient status request failure", async () => {
