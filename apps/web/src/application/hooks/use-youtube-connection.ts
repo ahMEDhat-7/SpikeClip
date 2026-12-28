@@ -43,13 +43,13 @@ export function useYoutubeConnection(): UseYoutubeConnectionReturn {
       if (requestId === requestSequenceRef.current) {
         setError(err instanceof Error ? err.message : "Failed to load YouTube status");
       }
+    } finally {
+      if (requestId === requestSequenceRef.current) setLoading(false);
     }
   }, [youtubeApi]);
 
   useEffect(() => {
-    void loadStatus().finally(() => {
-      if (requestSequenceRef.current > 0) setLoading(false);
-    });
+    void loadStatus();
     return () => {
       requestSequenceRef.current += 1;
     };
@@ -91,11 +91,7 @@ export function useYoutubeConnection(): UseYoutubeConnectionReturn {
 
   const refresh = useCallback(async () => {
     setLoading(true);
-    try {
-      await loadStatus();
-    } finally {
-      setLoading(false);
-    }
+    await loadStatus();
   }, [loadStatus]);
 
   return { connected, connections, channel, loading, error, connect, disconnect, refresh };
