@@ -23,6 +23,36 @@ type DataResponse = {
 };
 type AnalyticsResponse = { rows?: Array<(string | number)[]> };
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function validateYouTubePayload(value: unknown, analytics: boolean): asserts value is DataResponse | AnalyticsResponse {
+  if (!isRecord(value)) {
+    throw new ServiceUnavailableException("YouTube returned an unreadable response. Please retry later.");
+  }
+  const collection = analytics ? value.rows : value.items;
+  if (collection !== undefined && !Array.isArray(collection)) {
+    throw new ServiceUnavailableException("YouTube returned an unexpected response. Please retry later.");
+  }
+  if (Array.isArray(collection)) {
+    const validRows = analytics
+      ? collection.every((row) => Array.isArray(row) && row.every((cell) => typeof cell === "string" || typeof cell === "number"))
+      : collection.every((item) => isRecord(item));
+    if (!validRows) {
+      throw new ServiceUnavailableException("YouTube returned an unexpected response. Please retry later.");
+    }
+  }
+}
+
+function parseMetric(value: string | number | undefined): number {
+  const parsed = Number(value ?? 0);
+  if (!Number.isFinite(parsed)) {
+    throw new ServiceUnavailableException("YouTube returned invalid analytics data. Please retry later.");
+  }
+  return parsed;
+}
+
 @Injectable()
 export class YoutubeDirectApiService implements YoutubeStudioProvider {
   private readonly logger = new Logger(YoutubeDirectApiService.name);
@@ -86,7 +116,15 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
       }
       throw new ServiceUnavailableException(`YouTube API request failed (${response.status}). Please retry shortly.`);
     }
-    return response.json() as Promise<T>;
+    let payload: unknown;
+    try {
+      payload = await response.json();
+    } catch {
+      throw new ServiceUnavailableException("YouTube returned an unreadable response. Please retry later.");
+    }
+    const isAnalyticsResponse = method.startsWith("youtubeAnalytics.");
+    validateYouTubePayload(payload, isAnalyticsResponse);
+    return payload as T;
   }
 
   async getChannel(userId: string): Promise<YoutubeChannel> {
@@ -138,7 +176,15 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
       if (response.status === 403) throw new ServiceUnavailableException("YouTube denied public metadata access. Check the API key and YouTube Data API v3 configuration.");
       throw new ServiceUnavailableException(`YouTube metadata request failed (${response.status}). Please retry shortly.`);
     }
-    const data = await response.json() as DataResponse; const item = data.items?.[0];
+    let payload: unknown;
+    try {
+      payload = await response.json();
+    } catch {
+      throw new ServiceUnavailableException("YouTube returned an unreadable response. Please retry later.");
+    }
+    validateYouTubePayload(payload, false);
+    const data = payload as DataResponse;
+    const item = data.items?.[0];
     if (!item) throw new NotFoundException("YouTube video not found or unavailable.");
     return this.toVideo(item, videoId);
   }
@@ -161,9 +207,9 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
     const data = await this.apiGet<AnalyticsResponse>(userId, `${ANALYTICS_API}/reports?${params}`, "youtubeAnalytics.reports.query");
     const row = data.rows?.[0];
     return {
-      views: Number(row?.[0] ?? 0), estimatedMinutesWatched: Number(row?.[1] ?? 0), averageViewDuration: Number(row?.[2] ?? 0),
-      averageViewPercentage: Number(row?.[3] ?? 0), likes: Number(row?.[4] ?? 0), comments: Number(row?.[5] ?? 0),
-      shares: Number(row?.[6] ?? 0), subscribersGained: Number(row?.[7] ?? 0), subscribersLost: Number(row?.[8] ?? 0),
+      views: parseMetric(row?.[0]), estimatedMinutesWatched: parseMetric(row?.[1]), averageViewDuration: parseMetric(row?.[2]),
+      averageViewPercentage: parseMetric(row?.[3]), likes: parseMetric(row?.[4]), comments: parseMetric(row?.[5]),
+      shares: parseMetric(row?.[6]), subscribersGained: parseMetric(row?.[7]), subscribersLost: parseMetric(row?.[8]),
     };
   }
 
@@ -177,9 +223,9 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
     });
     const data = await this.apiGet<AnalyticsResponse>(userId, `${ANALYTICS_API}/reports?${params}`, "youtubeAnalytics.reports.query");
     return (data.rows ?? []).map(row => ({
-      date: String(row[0] ?? ""), views: Number(row[1] ?? 0), estimatedMinutesWatched: Number(row[2] ?? 0),
-      averageViewDuration: Number(row[3] ?? 0), likes: Number(row[4] ?? 0), comments: Number(row[5] ?? 0),
-      shares: Number(row[6] ?? 0), subscribersGained: Number(row[7] ?? 0),
+      date: String(row[0] ?? ""), views: parseMetric(row[1]), estimatedMinutesWatched: parseMetric(row[2]),
+      averageViewDuration: parseMetric(row[3]), likes: parseMetric(row[4]), comments: parseMetric(row[5]),
+      shares: parseMetric(row[6]), subscribersGained: parseMetric(row[7]),
     }));
   }
 
@@ -195,7 +241,7 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
     });
     const data = await this.apiGet<AnalyticsResponse>(userId, `${ANALYTICS_API}/reports?${params}`, "youtubeAnalytics.reports.query");
     return (data.rows ?? []).map(row => ({
-      elapsedVideoTimeRatio: Number(row[0] ?? 0),
+      elapsedVideoTimeRatio: parseMetric(row[0]),
       audienceWatchRatio: Number(row[1] ?? 0),
       relativeRetentionPerformance: Number(row[2] ?? 0),
     })).filter(point => Number.isFinite(point.elapsedVideoTimeRatio)
