@@ -116,7 +116,7 @@ export function useExportClips(jobId: string | null) {
       scenes: Array<{ start_time: number; end_time: number; peak_intensity?: number }>,
       studioConfig?: StudioExportConfig
     ) => {
-      if (!jobId || exportingRef.current) return;
+      if (!jobId || exportingRef.current || isExporting) return;
       exportingRef.current = true;
       setIsExporting(true);
       setError(null);
@@ -143,7 +143,7 @@ export function useExportClips(jobId: string | null) {
         exportingRef.current = false;
       }
     },
-    [jobId, startSSE]
+    [jobId, startSSE, isExporting]
   );
 
   const loadClips = useCallback(async () => {
