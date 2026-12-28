@@ -18,19 +18,33 @@ export function useProjects(): UseProjectsReturn {
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const requestSequenceRef = useRef(0);
+  const mountedRef = useRef(false);
 
   const loadProjects = useCallback(async () => {
+    const requestId = ++requestSequenceRef.current;
     try {
       const list = await projectApi.list();
-      setProjects(list);
-      setError(null);
+      if (mountedRef.current && requestId === requestSequenceRef.current) {
+        setProjects(list);
+        setError(null);
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load projects");
+      if (mountedRef.current && requestId === requestSequenceRef.current) {
+        setError(err instanceof Error ? err.message : "Failed to load projects");
+      }
+    } finally {
+      if (mountedRef.current && requestId === requestSequenceRef.current) setLoading(false);
     }
   }, [projectApi]);
 
   useEffect(() => {
-    loadProjects().finally(() => setLoading(false));
+    mountedRef.current = true;
+    void loadProjects();
+    return () => {
+      mountedRef.current = false;
+      requestSequenceRef.current += 1;
+    };
   }, [loadProjects]);
 
   const create = useCallback(async (data: { name: string; description?: string; youtubeConnectionId?: string; settings?: Record<string, unknown> }) => {
@@ -46,11 +60,7 @@ export function useProjects(): UseProjectsReturn {
 
   const refresh = useCallback(async () => {
     setLoading(true);
-    try {
-      await loadProjects();
-    } finally {
-      setLoading(false);
-    }
+    await loadProjects();
   }, [loadProjects]);
 
   return { projects, loading, error, create, remove, refresh };
