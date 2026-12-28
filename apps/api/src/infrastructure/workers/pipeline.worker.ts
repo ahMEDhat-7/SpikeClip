@@ -96,6 +96,7 @@ export async function processStageJob(
       status: true,
       projectId: true,
       sourceId: true,
+      project: { select: { userId: true } },
       settingsJson: true,
       stageExecutions: { select: { stage: true, status: true } },
     },
@@ -129,6 +130,7 @@ export async function processStageJob(
     runId,
     projectId: run.projectId,
     sourceId: run.sourceId,
+    userId: run.project.userId,
     settings,
   };
 
