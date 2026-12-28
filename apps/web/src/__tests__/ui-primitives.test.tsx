@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Sheet } from "@/components/ui/sheet";
 
 describe("Skeleton", () => {
   it("renders a decorative shimmer placeholder", () => {
@@ -176,5 +177,42 @@ describe("Button (Replay Heat §5.1 / D5)", () => {
     for (const variant of ["pill", "ghost-primary", "outline-hairline", "download"]) {
       expect(source).not.toContain(`${variant}:`);
     }
+  });
+});
+
+
+describe("Sheet", () => {
+  it("traps keyboard focus, closes on Escape and restores the trigger focus", async () => {
+    function Harness() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>Open settings</button>
+          <Sheet open={open} title="Project settings" description="Update project preferences" onClose={() => setOpen(false)}>
+            <button type="button">Save settings</button>
+          </Sheet>
+        </>
+      );
+    }
+
+    render(<Harness />);
+    const trigger = screen.getByRole("button", { name: "Open settings" });
+    trigger.focus();
+    fireEvent.click(trigger);
+
+    const dialog = screen.getByRole("dialog", { name: "Project settings" });
+    expect(dialog.getAttribute("aria-describedby")).toBeTruthy();
+    const close = screen.getByRole("button", { name: "Close" });
+    const save = screen.getByRole("button", { name: "Save settings" });
+    expect(close).toBe(document.activeElement);
+
+    fireEvent.keyDown(close, { key: "Tab", shiftKey: true });
+    expect(save).toBe(document.activeElement);
+    fireEvent.keyDown(save, { key: "Tab" });
+    expect(close).toBe(document.activeElement);
+
+    fireEvent.keyDown(close, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(trigger).toBe(document.activeElement);
   });
 });
