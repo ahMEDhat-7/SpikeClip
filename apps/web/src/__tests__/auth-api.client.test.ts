@@ -150,11 +150,21 @@ describe("authApi", () => {
       );
     });
 
-    it("returns null on non-ok response", async () => {
-      mockFetch.mockResolvedValue({ ok: false });
+    it("returns null only when the session is unauthorized", async () => {
+      mockFetch.mockResolvedValue({ ok: false, status: 401 });
 
       const result = await authApi.getProfile();
       expect(result).toBeNull();
+    });
+
+    it("surfaces profile service failures instead of treating them as sign-out", async () => {
+      mockFetch.mockResolvedValue({
+        ok: false,
+        status: 503,
+        json: async () => ({ message: "Profile service unavailable" }),
+      });
+
+      await expect(authApi.getProfile()).rejects.toThrow("Profile service unavailable");
     });
   });
 
