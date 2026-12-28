@@ -233,7 +233,11 @@ export async function stopWorkers(): Promise<void> {
       logger.warn(`${name} worker close failed (continuing shutdown): ${error instanceof Error ? error.message : String(error)}`);
     }
   }
-  await closeProgressPublisher();
+  try {
+    await closeProgressPublisher();
+  } catch (error) {
+    logger.warn(`Progress publisher close failed (continuing shutdown): ${error instanceof Error ? error.message : String(error)}`);
+  }
   if (youtubeQuotaRedis) {
     await youtubeQuotaRedis.disconnect().catch((error: unknown) => logger.warn(`YouTube quota Redis close failed: ${error}`));
     youtubeQuotaRedis = null;
