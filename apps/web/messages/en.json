@@ -46,15 +46,15 @@
     "taglineMeta": "Data-driven vertical clip extraction"
   },
   "meta": {
-    "title": "SpikeClip — Find what viewers actually rewatch",
-    "description": "Turn long videos into ready-to-post vertical clips with Arabic and English captions. SpikeClip finds the moments viewers actually rewatch, then frames, captions and packages them for Shorts, Reels and TikTok.",
+    "title": "SpikeClip — Discover promising moments in long videos",
+    "description": "Turn authorized original videos into ready-to-post vertical clips with Arabic and English captions. SpikeClip combines available creator-authorized audience-retention reports with audio, visual and semantic signals to surface reviewable moments.",
     "ogAlt": "SpikeClip — heat-guided vertical clips"
   },
   "home": {
     "hero": {
       "overline": "Audience Retention · YouTube Analytics",
-      "titleLead": "Find what viewers",
-      "titleAccent": "actually rewatch",
+      "titleLead": "Find the moments",
+      "titleAccent": "worth clipping",
       "subtitle": "SpikeClip uses creator-authorized YouTube audience-retention reports when available, combines them with audio, visual and semantic signals, then helps frame, caption and export vertical clips.",
       "primaryCta": "Start for free",
       "secondaryCta": "See how it works",
@@ -657,7 +657,7 @@
       "newProject": "New project",
       "loading": "Loading projects…",
       "emptyTitle": "Start your first project",
-      "emptyBody": "Add a long video and SpikeClip finds the moments viewers rewatch, then turns them into vertical clips.",
+      "emptyBody": "Add an authorized original video and SpikeClip will surface candidate moments using available retention and content signals, then help turn them into vertical clips.",
       "createProject": "Create project",
       "createdOn": "Created {date}",
       "deleteAria": "Delete project {name}",
@@ -756,7 +756,7 @@
     },
     "moments": {
       "emptyTitle": "Moments will appear here",
-      "emptyBody": "Add a source and press Make clips. SpikeClip reads where viewers rewatch, then picks and ranks the strongest moments.",
+      "emptyBody": "Add a source and press Make clips. SpikeClip combines available retention and transcript signals to propose and rank reviewable moments.",
       "title": "Moments",
       "subtitle": "Ranked by heat. Pick the ones you want as clips.",
       "filterAria": "Filter moments by source",
