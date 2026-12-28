@@ -7,7 +7,7 @@
  * on document validity (PROP-06), but the client never sends a full document.
  */
 import type { EditCommand, EditDocumentV1 } from "@spikeclip/shared";
-import { redirectToLoginOnUnauthorized } from "@/lib/callback-url";
+import { throwApiError } from "@/lib/api-error";
 
 export interface EditRevisionResponse {
   readonly id: string;
@@ -35,25 +35,9 @@ export interface EditRevisionSummary {
 
 export type SeedCaptionsMode = "append" | "replace";
 
-interface ProblemBody {
-  readonly detail?: string;
-  readonly message?: string;
-  readonly code?: string;
-}
-
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, { credentials: "include", ...init });
-  if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as ProblemBody | null;
-    // S-C (C3): expired session → back to login with this location as callback.
-    if (res.status === 401 && typeof window !== "undefined") {
-      redirectToLoginOnUnauthorized(window.location.pathname);
-    }
-    const detail = body?.detail ?? body?.message ?? `HTTP ${res.status}`;
-    const error = new Error(detail) as Error & { code?: string };
-    if (body?.code !== undefined) error.code = body.code;
-    throw error;
-  }
+  if (!res.ok) await throwApiError(res, "The editing request could not be completed.", { redirectOnUnauthorized: true });
   return (await res.json()) as T;
 }
 
