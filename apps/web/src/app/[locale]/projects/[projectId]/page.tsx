@@ -89,6 +89,7 @@ function ProjectDetailContent() {
   const [generatingSourceId, setGeneratingSourceId] = useState<string | null>(null);
   const [confirmingRightsSourceId, setConfirmingRightsSourceId] = useState<string | null>(null);
   const [uploadingSourceId, setUploadingSourceId] = useState<string | null>(null);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [selectedSceneIds, setSelectedSceneIds] = useState<Set<string>>(new Set());
   const [exporting, setExporting] = useState(false);
   const [platform, setPlatform] = useState<PlatformId>("youtube-shorts");
@@ -164,14 +165,25 @@ function ProjectDetailContent() {
   };
 
   const handleUploadSourceMedia = async (sourceId: string, file: File) => {
+    const maxBytes = 2 * 1024 * 1024 * 1024;
+    if (file.size <= 0 || file.size > maxBytes) {
+      toastError(file.size > maxBytes ? t("toastMediaUploadTooLarge") : t("toastMediaUploadFailed"));
+      return;
+    }
+    if (!file.type.startsWith("video/")) {
+      toastError(t("toastMediaUploadInvalidType"));
+      return;
+    }
     setUploadingSourceId(sourceId);
+    setUploadProgress(0);
     try {
-      await uploadSourceMedia(sourceId, file);
+      await uploadSourceMedia(sourceId, file, setUploadProgress);
       toastSuccess(t("toastMediaUploaded"));
     } catch (err) {
       toastError(err instanceof Error ? err.message : t("toastMediaUploadFailed"));
     } finally {
       setUploadingSourceId(null);
+      setUploadProgress(0);
     }
   };
 
@@ -331,6 +343,7 @@ function ProjectDetailContent() {
               generatingSourceId={generatingSourceId}
               confirmingRightsSourceId={confirmingRightsSourceId}
               uploadingSourceId={uploadingSourceId}
+              uploadProgress={uploadProgress}
             />
           </Panel>
 
