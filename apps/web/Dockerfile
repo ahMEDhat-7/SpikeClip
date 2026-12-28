@@ -17,6 +17,9 @@ RUN pnpm install --frozen-lockfile
 COPY packages/shared ./packages/shared
 RUN pnpm --filter @spikeclip/shared build
 COPY apps/web ./apps/web
+# next/font/local resolves font files at build time; include the shared font assets
+# referenced by the web app even though the API image owns their canonical source.
+COPY apps/api/assets/fonts ./apps/api/assets/fonts
 RUN pnpm --filter @spikeclip/web build
 
 # ─── Production (prod deps only) ───
