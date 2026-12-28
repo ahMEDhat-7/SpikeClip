@@ -216,7 +216,7 @@ are pending:
 ## 7. Stage 05 — Moment discovery
 
 Independent strategies:
-1. Retention/replay signal, when available and authorized.
+1. Creator-authorized YouTube Analytics audience-retention signal, when available. This is not a public replay-heatmap API or a direct copy of the YouTube Studio graph.
 2. Semantic statement discovery.
 3. Narrative arc discovery.
 4. Audio event/delivery discovery.
@@ -255,7 +255,7 @@ Strategy coverage today:
 
 | Strategy | Status |
 |---|---|
-| Retention/replay (heatmap) | implemented — `extractTopScenes` |
+| Creator-authorized Analytics retention | partially implemented in the legacy retention route; project-pipeline integration is tracked in PR #47 |
 | Duration fallback | implemented — `generateFallbackScenes` |
 | Semantic (transcript) | implemented — `discoverSemanticMoments` |
 | Narrative arc | partially (narrative signal inside the semantic window) |
