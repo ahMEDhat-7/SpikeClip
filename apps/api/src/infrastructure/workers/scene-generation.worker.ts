@@ -49,7 +49,7 @@ export function createSceneGenerationWorker(
 
       try {
         publishProgress(progressChannel, { jobId: sourceId, progress: 5, step: "fetching_metadata" });
-        publishProgress(progressChannel, { jobId: sourceId, progress: 50, step: "parsing_heatmap" });
+        publishProgress(progressChannel, { jobId: sourceId, progress: 50, step: "analyzing_retention" });
 
         const result = await service.generateScenes(projectId, sourceId, userId);
 
