@@ -21,6 +21,8 @@ export function useExportClips(jobId: string | null) {
   const pollingRef = useRef<NodeJS.Timeout | null>(null);
   const pollCountRef = useRef(0);
   const exportingRef = useRef(false);
+  const lifecycleRef = useRef(0);
+  const mountedRef = useRef(false);
 
   const cleanup = useCallback(() => {
     if (eventSourceRef.current) {
@@ -35,7 +37,7 @@ export function useExportClips(jobId: string | null) {
   }, []);
 
   const startSSE = useCallback(
-    (jid: string) => {
+    (jid: string, lifecycle: number) => {
       cleanup();
 
       const es = new EventSource(`/api/clips/job/${jid}/progress`, {
@@ -44,12 +46,14 @@ export function useExportClips(jobId: string | null) {
       eventSourceRef.current = es;
 
       es.onmessage = (event) => {
+        if (lifecycle !== lifecycleRef.current) return;
         try {
           const data = JSON.parse(event.data) as ProgressEvent;
 
           // Refresh clip list when a clip completes or fails
           if (data.step === "completed" || data.step === "failed") {
             jobApi.getClips(jid).then((currentClips) => {
+              if (lifecycle !== lifecycleRef.current) return;
               setClips(currentClips);
               const allDone = currentClips.every(
                 (c) => c.status === CLIP_STATUS.COMPLETED || c.status === CLIP_STATUS.FAILED
@@ -57,7 +61,7 @@ export function useExportClips(jobId: string | null) {
               if (allDone && currentClips.length > 0) {
                 setIsExporting(false);
                 es.close();
-                eventSourceRef.current = null;
+                if (eventSourceRef.current === es) eventSourceRef.current = null;
               }
             }).catch(() => {});
           }
@@ -78,6 +82,7 @@ export function useExportClips(jobId: string | null) {
       };
 
       es.onerror = () => {
+        if (lifecycle !== lifecycleRef.current) return;
         // SSE connection lost — fall back to polling
         es.close();
         eventSourceRef.current = null;
@@ -94,6 +99,7 @@ export function useExportClips(jobId: string | null) {
           }
           try {
             const currentClips = await jobApi.getClips(jid);
+            if (lifecycle !== lifecycleRef.current) return;
             setClips(currentClips);
             const allDone = currentClips.every(
               (c) => c.status === CLIP_STATUS.COMPLETED || c.status === CLIP_STATUS.FAILED
@@ -117,12 +123,14 @@ export function useExportClips(jobId: string | null) {
       studioConfig?: StudioExportConfig
     ) => {
       if (!jobId || exportingRef.current || isExporting) return;
+      const lifecycle = lifecycleRef.current;
       exportingRef.current = true;
       setIsExporting(true);
       setError(null);
 
       try {
         const result = await jobApi.exportClips(jobId, scenes, studioConfig);
+        if (lifecycle !== lifecycleRef.current) return;
         setClips(
           result.clipJobIds.map((id, i) => ({
             id,
@@ -134,8 +142,9 @@ export function useExportClips(jobId: string | null) {
             createdAt: new Date().toISOString(),
           }))
         );
-        startSSE(jobId);
+        startSSE(jobId, lifecycle);
       } catch (err) {
+        if (lifecycle !== lifecycleRef.current) return;
         const message = err instanceof Error ? err.message : "Export failed";
         setError(message);
         setIsExporting(false);
@@ -153,18 +162,28 @@ export function useExportClips(jobId: string | null) {
       setClips(currentClips);
       if (currentClips.some((c) => c.status === CLIP_STATUS.PENDING || c.status === CLIP_STATUS.PROCESSING)) {
         setIsExporting(true);
-        startSSE(jobId);
+        startSSE(jobId, lifecycle);
       }
     } catch {
-      setError("Failed to load existing clips.");
+      if (lifecycle === lifecycleRef.current) setError("Failed to load existing clips.");
     }
   }, [jobId, startSSE]);
 
   useEffect(() => {
+    mountedRef.current = true;
+    lifecycleRef.current += 1;
+    setClips([]);
+    setIsExporting(false);
+    setError(null);
+    exportingRef.current = false;
+    cleanup();
     return () => {
+      mountedRef.current = false;
+      lifecycleRef.current += 1;
+      exportingRef.current = false;
       cleanup();
     };
-  }, [cleanup]);
+  }, [cleanup, jobId]);
 
   return {
     clips,
