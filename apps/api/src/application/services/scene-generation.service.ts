@@ -51,9 +51,10 @@ function buildRetentionSpikes(points: RetentionPoint[], durationSec: number): He
 }
 
 function validReportDate(value: string | null | undefined): string | null {
-  if (typeof value !== "string" || !/^\\d{4}-\\d{2}-\\d{2}/.test(value)) return null;
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(value)) return null;
   const date = value.slice(0, 10);
-  return Number.isNaN(Date.parse(date)) ? null : date;
+  const parsed = new Date(date + "T00:00:00.000Z");
+  return Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date ? null : date;
 }
 
 @Injectable()
