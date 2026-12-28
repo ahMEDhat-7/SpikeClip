@@ -208,29 +208,65 @@ export class SourceService {
       }
 
       const storageKey = `sources/${source.projectId}/${source.id}/original-${randomUUID()}`;
+      let uploaded = false;
       try {
         await this.storage.uploadFromFile(file.path, storageKey, file.mimetype);
-        const updated = await this.sourceRepo.update(sourceId, {
-          mediaStatus: "available",
-          storageKey,
-          errorMessage: null,
-        });
-        // Swap the database pointer only after the new object is durable, then
-        // best-effort remove the previous version without risking data loss.
+        uploaded = true;
+
+        let updated: Awaited<ReturnType<ProjectSourceRepository["update"]>>;
+        try {
+          updated = await this.sourceRepo.update(sourceId, {
+            mediaStatus: "available",
+            storageKey,
+            errorMessage: null,
+          });
+        } catch (updateError) {
+          // The database may have committed even when the client lost its
+          // response. Read the pointer before deciding whether cleanup is safe.
+          let persisted;
+          try {
+            persisted = await this.sourceRepo.findById(sourceId);
+          } catch {
+            this.logger.error(`Could not verify source upload commit for ${source.id}; preserving uploaded object ${storageKey}`);
+            throw updateError;
+          }
+          if (persisted?.storageKey === storageKey && persisted.mediaStatus === "available") {
+            updated = persisted;
+            this.logger.warn(`Recovered ambiguous source upload commit for ${source.id}`);
+          } else {
+            await this.storage.delete(storageKey).catch((cleanupError: unknown) => {
+              this.logger.warn(`Unreferenced source upload cleanup failed for ${source.id}: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`);
+            });
+            throw updateError;
+          }
+        }
+
         if (source.storageKey && source.storageKey !== storageKey) {
           await this.storage.delete(source.storageKey).catch((error: unknown) => {
             this.logger.warn(`Previous source media cleanup failed for ${source.id}: ${error instanceof Error ? error.message : String(error)}`);
           });
         }
         return updated.toRaw();
-      } catch {
-        await this.storage.delete(storageKey).catch(() => undefined);
+      } catch (error) {
+        if (uploaded) {
+          // Never remove an uploaded object unless a successful read proves
+          // that the database does not point at it.
+          try {
+            const persisted = await this.sourceRepo.findById(sourceId);
+            if (persisted?.storageKey !== storageKey) {
+              await this.storage.delete(storageKey).catch(() => undefined);
+            }
+          } catch {
+            this.logger.error(`Could not verify source upload reference for ${source.id}; preserving ${storageKey}`);
+          }
+        }
         if (source.mediaStatus !== "available" || !source.storageKey) {
           await this.sourceRepo.update(sourceId, {
             mediaStatus: "error",
             errorMessage: "The uploaded video could not be persisted. Please retry.",
           }).catch(() => undefined);
         }
+        if (error instanceof BadRequestException || error instanceof NotFoundException) throw error;
         throw new BadRequestException("The uploaded video could not be saved to storage. Please retry.");
       }
     } finally {
