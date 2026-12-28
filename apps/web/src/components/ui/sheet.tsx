@@ -4,7 +4,7 @@ import { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
-/** Side sheet for secondary forms (settings, new project). Escape closes. */
+/** Side sheet with modal keyboard behavior, focus containment and restoration. */
 export function Sheet({
   open,
   title,
@@ -21,20 +21,47 @@ export function Sheet({
   readonly children: React.ReactNode;
 }) {
   const titleId = useId();
+  const descriptionId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const restoreRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
     restoreRef.current = document.activeElement as HTMLElement | null;
     closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+      if (event.key !== "Tab" || !panelRef.current) return;
+
+      const focusable = panelRef.current.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      );
+      const first = focusable.item(0);
+      const last = focusable.item(focusable.length - 1);
+      if (!first || !last) {
+        event.preventDefault();
+        closeRef.current?.focus();
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", onKeyDown);
+    const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
       restoreRef.current?.focus?.();
     };
   }, [open, onClose]);
@@ -45,9 +72,11 @@ export function Sheet({
     <div className="fixed inset-0 z-[90]">
       <div className="absolute inset-0 bg-black/45" aria-hidden onClick={onClose} />
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        aria-describedby={description ? descriptionId : undefined}
         className="absolute inset-y-0 end-0 flex w-full max-w-lg flex-col border-s border-hairline bg-background shadow-2xl"
       >
         <div className="flex items-start justify-between gap-4 border-b border-hairline px-5 py-4">
@@ -55,7 +84,7 @@ export function Sheet({
             <h2 id={titleId} className="text-lg font-semibold tracking-tight">
               {title}
             </h2>
-            {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
+            {description && <p id={descriptionId} className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
           </div>
           <button
             ref={closeRef}
