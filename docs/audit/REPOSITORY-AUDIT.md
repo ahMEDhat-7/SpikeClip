@@ -1,13 +1,10 @@
-# Repository Audit — SpikeClip
+# Historical Repository Audit — SpikeClip
 
-**Required by:** `docs/REPOSITORY-BASELINE.md` §4 (mandatory initial audit)
-**Audited at:** `develop` @ `454a3f0` (Tier A + Tier B complete, pushed to origin)
-**Method:** direct source inspection (no README claims taken at face value); every
-section below states the file paths that back it.
+**Original audit baseline:** `develop` @ `454a3f0` (Tier A + Tier B)
+**Status:** Historical snapshot; not a current audit of `main`.
+**Method at the time:** direct source inspection, with source paths recorded in each section.
 
-This audit is the readiness gate for the Tier C production track: no Tier C task
-was planned before the relevant section below identified the existing code and
-migration impact.
+> **Current-state warning:** This document records the repository at its original audit commit. The repository has since moved to a main-centered workflow and gained additional migrations, modules, workers, tests, and CI/CD changes. Do not use the inventories or findings below as proof of current behavior. For current implementation status, use `docs/BACKEND-READINESS-MATRIX.md`; for the required current audit and acceptance work, use `docs/MASTER-ENGINEERING-ROADMAP.md`. Refresh this audit against an exact `main` SHA before treating it as a current architecture or release gate.
 
 ---
 
