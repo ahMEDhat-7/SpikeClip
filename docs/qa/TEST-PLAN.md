@@ -120,10 +120,10 @@ For every command record exit code, duration, test count, skipped/pending tests,
 - Invalid, unsupported, malformed and hostile URLs.
 - Rights confirmation and persistence of the user's assertion.
 - YouTube URL variants, playlist/channel URLs, private/deleted/age-restricted/region-blocked videos, unavailable captions and provider throttling.
-- yt-dlp errors are actionable but sanitized; no signed URL, token, local path or provider payload leaks.
+- YouTube Data API and Analytics API errors are actionable and sanitized; no signed URL, token, local path or provider payload leaks.
 - Upload size boundaries, MIME spoofing, truncated uploads, zero-byte files and interrupted transfers.
 - Storage keys are generated server-side; traversal and arbitrary bucket/key access are rejected.
-- Source acquisition, metadata extraction, ffprobe, proxy/audio/thumbnail generation and status transitions.
+- Authorized original-media upload/acquisition, official API metadata/eligible analytics retrieval, ffprobe, proxy/audio/thumbnail generation and status transitions.
 - Retry, duplicate queue delivery, worker restart, stale lock/lease and partial artifact cleanup.
 - Idempotency: repeated requests must not create duplicate jobs, assets, usage events or billable actions.
 - Validate queue payloads at runtime; malformed payloads must fail safely.
