@@ -78,7 +78,7 @@ export function createSceneGenerationWorker(
     },
     {
       connection: connectionOptions,
-      concurrency: parseInt(process.env.SCENE_WORKER_CONCURRENCY || "3"),
+      concurrency: Math.max(1, Number.parseInt(process.env.SCENE_WORKER_CONCURRENCY || "3", 10) || 3),
     }
   );
 
