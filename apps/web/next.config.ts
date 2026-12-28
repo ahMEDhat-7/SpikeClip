@@ -13,7 +13,6 @@ const cspDirectives = [
   "font-src 'self' https://fonts.gstatic.com data:",
   `connect-src 'self'${isDev ? " ws: wss:" : ""} https://*.sentry.io https://vitals.vercel-insights.com https://va.vercel-scripts.com`,
   "frame-src 'self' https://www.youtube.com http://www.youtube.com",
-  "media-src 'self' blob:",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
