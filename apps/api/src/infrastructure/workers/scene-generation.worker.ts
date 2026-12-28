@@ -43,7 +43,7 @@ export function createSceneGenerationWorker(
   const worker = new Worker(
     "scene-generation",
     async (bullJob: BullMQJob<SceneGenerationJobData>) => {
-      const { sourceId, projectId } = bullJob.data;
+      const { sourceId, projectId, userId } = bullJob.data;
       const progressChannel = `progress:scene:${sourceId}`;
       logger.log(`Processing scene generation for source ${sourceId}`);
 
@@ -51,7 +51,7 @@ export function createSceneGenerationWorker(
         publishProgress(progressChannel, { jobId: sourceId, progress: 5, step: "fetching_metadata" });
         publishProgress(progressChannel, { jobId: sourceId, progress: 50, step: "parsing_heatmap" });
 
-        const result = await service.generateScenes(projectId, sourceId);
+        const result = await service.generateScenes(projectId, sourceId, userId);
 
         if (result.sourceStatus === "error") {
           // No discovery strategy produced candidates — already recorded on
