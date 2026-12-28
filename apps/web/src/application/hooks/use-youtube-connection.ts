@@ -23,28 +23,33 @@ export function useYoutubeConnection(): UseYoutubeConnectionReturn {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const requestSequenceRef = useRef(0);
+  const requestControllerRef = useRef<AbortController | null>(null);
 
   const loadStatus = useCallback(async () => {
+    requestControllerRef.current?.abort();
+    const controller = new AbortController();
+    requestControllerRef.current = controller;
     const requestId = ++requestSequenceRef.current;
     try {
-      const status = await youtubeApi.getStatus();
+      const status = await youtubeApi.getStatus(controller.signal);
       if (requestId !== requestSequenceRef.current) return;
       setConnected(status.connected);
       setConnections(status.connections);
       setError(null);
 
       if (status.connected) {
-        const ch = await youtubeApi.getChannel();
+        const ch = await youtubeApi.getChannel(controller.signal);
         if (requestId === requestSequenceRef.current) setChannel(ch);
       } else {
         setChannel(null);
       }
     } catch (err) {
-      if (requestId === requestSequenceRef.current) {
+      if (requestId === requestSequenceRef.current && !controller.signal.aborted) {
         setError(err instanceof Error ? err.message : "Failed to load YouTube status");
       }
     } finally {
       if (requestId === requestSequenceRef.current) setLoading(false);
+      if (requestControllerRef.current === controller) requestControllerRef.current = null;
     }
   }, [youtubeApi]);
 
@@ -52,6 +57,8 @@ export function useYoutubeConnection(): UseYoutubeConnectionReturn {
     void loadStatus();
     return () => {
       requestSequenceRef.current += 1;
+      requestControllerRef.current?.abort();
+      requestControllerRef.current = null;
     };
   }, [loadStatus]);
 
