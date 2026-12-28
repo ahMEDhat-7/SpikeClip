@@ -5,7 +5,7 @@
  * delivery underneath; sources, production status and usage in the rail.
  * Settings live in a side sheet so they no longer push the work down.
  */
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { useRouter } from "@/i18n/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -90,6 +90,7 @@ function ProjectDetailContent() {
   const [confirmingRightsSourceId, setConfirmingRightsSourceId] = useState<string | null>(null);
   const [uploadingSourceId, setUploadingSourceId] = useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = useState(0);
+  const uploadControllerRef = useRef<AbortController | null>(null);
   const [selectedSceneIds, setSelectedSceneIds] = useState<Set<string>>(new Set());
   const [exporting, setExporting] = useState(false);
   const [platform, setPlatform] = useState<PlatformId>("youtube-shorts");
@@ -176,17 +177,26 @@ function ProjectDetailContent() {
       toastError(t("toastMediaUploadInvalidType"));
       return;
     }
+    const controller = new AbortController();
+    uploadControllerRef.current = controller;
     setUploadingSourceId(sourceId);
     setUploadProgress(0);
     try {
-      await uploadSourceMedia(sourceId, file, setUploadProgress);
+      await uploadSourceMedia(sourceId, file, setUploadProgress, controller.signal);
       toastSuccess(t("toastMediaUploaded"));
     } catch (err) {
-      toastError(err instanceof Error ? err.message : t("toastMediaUploadFailed"));
+      if (!(err instanceof DOMException && err.name === "AbortError")) {
+        toastError(err instanceof Error ? err.message : t("toastMediaUploadFailed"));
+      }
     } finally {
+      if (uploadControllerRef.current === controller) uploadControllerRef.current = null;
       setUploadingSourceId(null);
       setUploadProgress(0);
     }
+  };
+
+  const handleCancelUpload = () => {
+    uploadControllerRef.current?.abort();
   };
 
   const handleRemove = async () => {
@@ -346,6 +356,7 @@ function ProjectDetailContent() {
               confirmingRightsSourceId={confirmingRightsSourceId}
               uploadingSourceId={uploadingSourceId}
               uploadProgress={uploadProgress}
+              onCancelUpload={handleCancelUpload}
             />
           </Panel>
 
