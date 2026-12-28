@@ -45,6 +45,7 @@ const ctx: StageContext = {
   runId: RUN_ID,
   projectId: PROJECT_ID,
   sourceId: SOURCE_ID,
+  userId: "owner-1",
   settings: {
     mode: "assisted",
     language: "auto",
