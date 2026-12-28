@@ -79,6 +79,7 @@ export function useProjectDetails(projectId: string): UseProjectDetailsReturn {
   const [queuedSceneSources, setQueuedSceneSources] = useState<
     Map<string, { updatedAt: string; sceneCount: number; requestedAt: number }>
   >(() => new Map());
+  const [queuedClipIds, setQueuedClipIds] = useState<Map<string, number>>(() => new Map());
   const requestSequence = useRef(0);
 
   const loadDetails = useCallback(async () => {
@@ -100,6 +101,7 @@ export function useProjectDetails(projectId: string): UseProjectDetailsReturn {
     requestSequence.current += 1;
     setData(null);
     setQueuedSceneSources(new Map());
+    setQueuedClipIds(new Map());
     setLoading(true);
     setError(null);
     if (!projectId) {
@@ -121,6 +123,7 @@ export function useProjectDetails(projectId: string): UseProjectDetailsReturn {
   useEffect(() => {
     const hasActiveWork =
       queuedSceneSources.size > 0 ||
+      queuedClipIds.size > 0 ||
       data?.sources.some((source) =>
         source.sourceStatus === "analyzing" || source.mediaStatus === "pending",
       ) === true ||
@@ -159,7 +162,7 @@ export function useProjectDetails(projectId: string): UseProjectDetailsReturn {
       clearTimer();
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [data, loadDetails, queuedSceneSources]);
+  }, [data, loadDetails, queuedSceneSources, queuedClipIds]);
 
   // A scene-generation POST only confirms that a job was queued. Keep polling
   // even if the worker has not yet changed sourceStatus to "analyzing"; finish
@@ -189,6 +192,26 @@ export function useProjectDetails(projectId: string): UseProjectDetailsReturn {
       return changed ? next : current;
     });
   }, [data, queuedSceneSources]);
+
+  // Export requests return clip IDs before workers necessarily move those
+  // records out of their initial draft state. Track accepted IDs until the API
+  // reports a terminal clip status so a fast worker start cannot be missed.
+  useEffect(() => {
+    if (data === null || queuedClipIds.size === 0) return;
+    setQueuedClipIds((current) => {
+      let changed = false;
+      const next = new Map(current);
+      for (const [clipId, requestedAt] of current) {
+        const clip = data.clips.find((item) => item.id === clipId);
+        const terminal = clip?.status === "completed" || clip?.status === "failed";
+        if (terminal || Date.now() - requestedAt >= 10 * 60 * 1000) {
+          next.delete(clipId);
+          changed = true;
+        }
+      }
+      return changed ? next : current;
+    });
+  }, [data, queuedClipIds]);
 
   const addSource = useCallback(async (videoId: string) => {
     const source = await projectApi.addSource(projectId, videoId);
@@ -251,7 +274,15 @@ export function useProjectDetails(projectId: string): UseProjectDetailsReturn {
   }, [loadDetails]);
 
   const exportClips = useCallback(async (sceneIds: string[], config?: { platform?: string; quality?: string; format?: string }) => {
-    return projectApi.exportClips(projectId, sceneIds, config);
+    const result = await projectApi.exportClips(projectId, sceneIds, config);
+    if (result.clipIds.length > 0) {
+      setQueuedClipIds((current) => {
+        const next = new Map(current);
+        for (const clipId of result.clipIds) next.set(clipId, Date.now());
+        return next;
+      });
+    }
+    return result;
   }, [projectApi, projectId]);
 
   return { data, loading, error, addSource, addSourceByUrl, confirmSourceRights, uploadSourceMedia, removeSource, generateScenes, updateScene, exportClips, refresh };
