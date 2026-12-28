@@ -21,7 +21,7 @@ This is a living audit register. Statuses must be updated only with evidence. Th
 | Redis/BullMQ workers | IMPLEMENTED | Audit every worker's idempotency and recovery |
 | Private object storage | IMPLEMENTED | Verify production policy, durability, and failure recovery |
 | Shared editing document | IMPLEMENTED | Audit API persistence and renderer integration |
-| CI quality gates | TESTED | PR #41, #43, #44, #45, #46, and #47 merged. PR #44 makes CD call the same reusable CI workflow before any Docker build, publication, or deployment and removes the duplicate main-push CI run. Main CD run 52315085518 passed all CI gates and image builds; the container connectivity steps passed, but the workflow was cancelled by a subsequent main push before publication/deployment. VPS deployment remains blocked because VPS secrets are not configured. Architecture gate remains warn-only at 136 warnings/5 cycles. |
+| CI quality gates | TESTED | PR #41, #43, #44, #45, #46, and #47 merged. PR #44 makes CD call the same reusable CI workflow before any Docker build, publication, or deployment and removes the duplicate main-push CI run. Main CD run 52315085518 passed all CI gates and image builds; the container connectivity steps passed, but the workflow was cancelled by a subsequent main push before publication/deployment. VPS deployment remains blocked because VPS secrets are not configured. Architecture gate remains warn-only at 136 warnings/7 cycles. |
 | Browser/API E2E | TESTED | PR #41 run includes successful API and browser E2E jobs; staging behavior remains separate |
 | Security workflow | TESTED | PR #41 CodeQL and security audit passed; findings still require ongoing review |
 | Live Google OAuth | BLOCKED | Requires configured staging app and real authorized account |
@@ -34,7 +34,7 @@ This is a living audit register. Statuses must be updated only with evidence. Th
 | Domain | Required audit/implementation | Status | Acceptance evidence |
 |---|---|---|---|
 | API contracts | DTOs, response mapping, pagination, errors | IN_PROGRESS | Contract tests and OpenAPI review |
-| Domain boundaries | No framework/provider leakage | IN_PROGRESS | PR #43 moved YouTube contracts into the domain and removed orphan adapters; latest architecture baseline is 136 warnings/5 cycles. Continue resolving cycles and dependency violations before making the gate blocking. |
+| Domain boundaries | No framework/provider leakage | IN_PROGRESS | PR #43 moved YouTube contracts into the domain and removed orphan adapters; latest architecture baseline is 136 warnings/7 cycles. Continue resolving cycles and dependency violations before making the gate blocking. |
 | Ownership | Project/source/clip/export/account checks | IN_PROGRESS | Cross-user and cross-tenant denial tests |
 | OAuth lifecycle | Scopes, state, refresh, revoke, reconnect, disconnect | IN_PROGRESS | Token lifecycle tests + staging OAuth |
 | Token authority | Reconcile Better Auth and token vault | IMPLEMENTED | Better Auth is the sole active token authority; encryptOAuthTokens is enabled and production requires TOKEN_ENCRYPTION_KEY. PR #43 removed the unused vault path; token rotation/concurrency and live OAuth still require staging verification. |
