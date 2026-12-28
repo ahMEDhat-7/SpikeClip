@@ -736,7 +736,8 @@
       "quickScan": "Quick scan",
       "quickScanTitle": "Retention-signal scan: finds candidate moments without rendering. Full processing can add other configured signals.",
       "uploadOriginal": "Upload original",
-      "uploadingOriginal": "Uploading original video"
+      "uploadingOriginal": "Uploading original video",
+      "cancelUpload": "Cancel upload"
     },
     "urlInput": {
       "invalidUrl": "Enter a valid YouTube watch, youtu.be, or embed URL.",
