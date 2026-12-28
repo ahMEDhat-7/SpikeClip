@@ -2,6 +2,7 @@ import { renderHook, act } from "@testing-library/react";
 import { useAnalyzeVideo } from "@/application/hooks/use-analyze-video";
 import { ApiProvider } from "@/application/providers/api-provider";
 import { jobApi } from "@/infrastructure/api/job-api.client";
+import { ANALYSIS_POLL_INTERVAL_MS } from "@/lib/constants";
 
 jest.mock("@/infrastructure/api/job-api.client", () => ({
   jobApi: {
@@ -83,3 +84,51 @@ describe("useAnalyzeVideo", () => {
     expect(result.current.error).toBeNull();
   });
 });
+
+
+  it("deduplicates simultaneous analysis submissions", async () => {
+    let resolveCreate!: (value: unknown) => void;
+    mockJobApi.createJob.mockReturnValue(new Promise((resolve) => { resolveCreate = resolve; }) as any);
+    const { result } = renderHook(() => useAnalyzeVideo(), { wrapper });
+
+    act(() => {
+      void result.current.analyze("https://youtube.com/watch?v=test1234567");
+      void result.current.analyze("https://youtube.com/watch?v=test1234567");
+    });
+    expect(mockJobApi.createJob).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveCreate({ id: "job-once", status: "completed" });
+    });
+    expect(result.current.job?.id).toBe("job-once");
+  });
+
+  it("continues polling after a transient status request failure", async () => {
+    jest.useFakeTimers();
+    const onComplete = jest.fn();
+    mockJobApi.createJob.mockResolvedValue({ id: "job-retry", status: "pending" } as any);
+    mockJobApi.getJob
+      .mockRejectedValueOnce(new Error("Temporary network error"))
+      .mockResolvedValueOnce({ id: "job-retry", status: "completed" } as any);
+    const { result, unmount } = renderHook(() => useAnalyzeVideo(onComplete), { wrapper });
+
+    await act(async () => {
+      await result.current.analyze("https://youtube.com/watch?v=test1234567");
+    });
+    expect(result.current.isLoading).toBe(true);
+
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(ANALYSIS_POLL_INTERVAL_MS);
+    });
+    expect(result.current.error).toBe("Temporary network error");
+    expect(result.current.isLoading).toBe(true);
+
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(ANALYSIS_POLL_INTERVAL_MS);
+    });
+    expect(result.current.job?.status).toBe("completed");
+    expect(result.current.isLoading).toBe(false);
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    unmount();
+    jest.useRealTimers();
+  });
