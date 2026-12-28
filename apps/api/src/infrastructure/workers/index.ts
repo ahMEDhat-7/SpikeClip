@@ -198,62 +198,40 @@ export async function stopWorkers(): Promise<void> {
     reconnectTimer = null;
   }
 
-  if (heatmapWorker) {
-    await heatmapWorker.close();
-    heatmapWorker = null;
-  }
-  if (clipWorker) {
-    await clipWorker.close();
-    clipWorker = null;
-  }
-  if (sourceWorker) {
-    await sourceWorker.close();
-    sourceWorker = null;
-  }
-  if (sceneGenerationWorker) {
-    await sceneGenerationWorker.close();
-    sceneGenerationWorker = null;
-  }
-  if (projectExportWorker) {
-    await projectExportWorker.close();
-    projectExportWorker = null;
-  }
-  if (contentUnderstandingWorker) {
-    await contentUnderstandingWorker.close();
-    contentUnderstandingWorker = null;
-  }
-  if (exportPackageWorker) {
-    await exportPackageWorker.close();
-    exportPackageWorker = null;
-  }
-  if (pipelineWorker) {
+  // Detach each handle before awaiting close. A rejected close must not
+  // prevent later workers and shared clients from being shut down, and a
+  // repeated shutdown signal must not attempt to close the same handle twice.
+  const workers = [
+    ["Heatmap", heatmapWorker],
+    ["Clip", clipWorker],
+    ["Source", sourceWorker],
+    ["Scene generation", sceneGenerationWorker],
+    ["Project export", projectExportWorker],
+    ["Content understanding", contentUnderstandingWorker],
+    ["Export package", exportPackageWorker],
+    ["Pipeline", pipelineWorker],
+    ["Retention", retentionWorker],
+    ["Render", renderWorker],
+  ] as const;
+
+  heatmapWorker = null;
+  clipWorker = null;
+  sourceWorker = null;
+  sceneGenerationWorker = null;
+  projectExportWorker = null;
+  contentUnderstandingWorker = null;
+  exportPackageWorker = null;
+  pipelineWorker = null;
+  retentionWorker = null;
+  renderWorker = null;
+
+  for (const [name, worker] of workers) {
+    if (!worker) continue;
     try {
-      await pipelineWorker.close();
+      await worker.close();
     } catch (error) {
-      logger.warn("Pipeline worker close error (continuing shutdown):", error);
+      logger.warn(`${name} worker close failed (continuing shutdown): ${error instanceof Error ? error.message : String(error)}`);
     }
-    pipelineWorker = null;
-  }
-  if (retentionWorker) {
-    // Best-effort per handle (mirrors render): one close failure must not
-    // block the rest of the shutdown.
-    try {
-      await retentionWorker.close();
-    } catch (error) {
-      logger.warn("Retention worker close error (continuing shutdown):", error);
-    }
-    retentionWorker = null;
-  }
-  if (renderWorker) {
-    // Close the BullMQ worker + queue, then the slot client's dedicated
-    // DB pool (D-R03). Best-effort per handle so one failure cannot
-    // block the rest of the shutdown.
-    try {
-      await renderWorker.close();
-    } catch (error) {
-      logger.warn("Render worker close error (continuing shutdown):", error);
-    }
-    renderWorker = null;
   }
   await closeProgressPublisher();
   if (youtubeQuotaRedis) {
