@@ -21,7 +21,7 @@ This is a living audit register. Statuses must be updated only with evidence. Th
 | Redis/BullMQ workers | IMPLEMENTED | Audit every worker's idempotency and recovery |
 | Private object storage | IMPLEMENTED | Verify production policy, durability, and failure recovery |
 | Shared editing document | IMPLEMENTED | Audit API persistence and renderer integration |
-| CI quality gates | TESTED | PR #41 CI passed. Main CI passed on merge SHA dcc79e9; Docker image builds and container connectivity passed, while the VPS deploy step was skipped because VPS secrets are not configured. PR #43 reduced repo-map findings from 137 warnings/7 cycles to 136 warnings/5 cycles; the architecture gate remains warn-only. PR #44 proposes making CD depend on reusable CI. |
+| CI quality gates | TESTED | PR #41 CI passed. PR #43 merged (a688871) and PR #44 merged (8688deb). PR #44 makes CD call the same reusable CI workflow before any Docker build, publication, or deployment and removes the duplicate main-push CI run. The merged CD workflow is currently exercising this dependency on main. Previous VPS deployment step was skipped because VPS secrets are not configured. Architecture gate remains warn-only at 136 warnings/5 cycles. |
 | Browser/API E2E | TESTED | PR #41 run includes successful API and browser E2E jobs; staging behavior remains separate |
 | Security workflow | TESTED | PR #41 CodeQL and security audit passed; findings still require ongoing review |
 | Live Google OAuth | BLOCKED | Requires configured staging app and real authorized account |
