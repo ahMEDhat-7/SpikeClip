@@ -73,7 +73,7 @@ interface UseProjectDetailsReturn {
   addSource: (videoId: string) => Promise<ProjectSource>;
   addSourceByUrl: (url: string) => Promise<ProjectSource>;
   confirmSourceRights: (sourceId: string) => Promise<void>;
-  uploadSourceMedia: (sourceId: string, file: File, onProgress?: (progress: number) => void) => Promise<void>;
+  uploadSourceMedia: (sourceId: string, file: File, onProgress?: (progress: number) => void, signal?: AbortSignal) => Promise<void>;
   removeSource: (sourceId: string) => Promise<void>;
   generateScenes: (sourceId: string) => Promise<{ status: string; message?: string; sceneCount?: number }>;
   updateScene: (sceneId: string, data: { startTime?: number; endTime?: number; status?: string }) => Promise<void>;
@@ -244,8 +244,9 @@ export function useProjectDetails(projectId: string): UseProjectDetailsReturn {
     sourceId: string,
     file: File,
     onProgress?: (progress: number) => void,
+    signal?: AbortSignal,
   ) => {
-    await projectApi.uploadSourceMedia(projectId, sourceId, file, onProgress);
+    await projectApi.uploadSourceMedia(projectId, sourceId, file, onProgress, signal);
     await loadDetails();
   }, [projectApi, projectId, loadDetails]);
 
