@@ -52,3 +52,23 @@ describe("SourceList rights confirmation", () => {
     expect(screen.getByRole("button", { name: /confirm rights/i })).toBeDisabled();
   });
 });
+
+
+describe("SourceList original media upload", () => {
+  it("announces progress and exposes an accessible cancel action", () => {
+    const onCancelUpload = jest.fn();
+    renderWithIntl(
+      <SourceList
+        sources={[{ ...mockSource, rightsConfirmed: true, mediaStatus: "pending" }]}
+        onUploadMedia={jest.fn()}
+        uploadingSourceId="source-1"
+        uploadProgress={45}
+        onCancelUpload={onCancelUpload}
+      />,
+    );
+
+    expect(screen.getByRole("progressbar", { name: "Uploading original video" })).toHaveAttribute("aria-valuenow", "45");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel upload" }));
+    expect(onCancelUpload).toHaveBeenCalledTimes(1);
+  });
+});
