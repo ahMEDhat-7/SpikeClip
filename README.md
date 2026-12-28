@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="media/readme-hero.svg" alt="SpikeClip — Find the moments worth replaying" width="100%" />
+<img src="media/readme-hero.svg" alt="SpikeClip — Find the moments worth clipping" width="100%" />
 
 # SpikeClip
 
