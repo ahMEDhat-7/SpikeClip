@@ -6,6 +6,7 @@ function createMockSourceRepo(overrides: { source?: Record<string, unknown> | nu
     projectId: "project-1",
     youtubeVideoId: "abc123",
     youtubeUrl: "https://youtube.com/watch?v=abc123",
+    publishedAt: "2026-01-01T00:00:00Z",
     sourceStatus: "ready",
   };
   return {
@@ -51,6 +52,7 @@ function createMockYtdlp(
       privacyStatus: "public",
       channelTitle: "Test Channel",
     }),
+    getVideoRetention: jest.fn().mockResolvedValue([]),
   };
 }
 
@@ -123,6 +125,87 @@ describe("SceneGenerationService", () => {
         sourceId: "source-1",
         rank: 1,
         analysisJson: expect.objectContaining({ confidence: "fallback_uniform" }),
+      }),
+    );
+  });
+
+  it("uses creator-authorized Analytics retention candidates before duration fallback", async () => {
+    const sourceRepo = createMockSourceRepo();
+    const sceneRepo = createMockSceneRepo();
+    const youtube = createMockYtdlp([], 180);
+    youtube.getVideoRetention.mockResolvedValue([
+      { elapsedVideoTimeRatio: 0.0, audienceWatchRatio: 0.1, relativeRetentionPerformance: 0.2 },
+      { elapsedVideoTimeRatio: 0.1, audienceWatchRatio: 0.1, relativeRetentionPerformance: 0.2 },
+      { elapsedVideoTimeRatio: 0.2, audienceWatchRatio: 1.2, relativeRetentionPerformance: 0.9 },
+      { elapsedVideoTimeRatio: 0.3, audienceWatchRatio: 1.1, relativeRetentionPerformance: 0.8 },
+      { elapsedVideoTimeRatio: 0.4, audienceWatchRatio: 0.1, relativeRetentionPerformance: 0.2 },
+      { elapsedVideoTimeRatio: 0.5, audienceWatchRatio: 0.1, relativeRetentionPerformance: 0.2 },
+      { elapsedVideoTimeRatio: 0.6, audienceWatchRatio: 0.1, relativeRetentionPerformance: 0.2 },
+      { elapsedVideoTimeRatio: 0.7, audienceWatchRatio: 0.1, relativeRetentionPerformance: 0.2 },
+      { elapsedVideoTimeRatio: 0.8, audienceWatchRatio: 0.1, relativeRetentionPerformance: 0.2 },
+      { elapsedVideoTimeRatio: 0.9, audienceWatchRatio: 0.1, relativeRetentionPerformance: 0.2 },
+    ]);
+
+    const service = new SceneGenerationService(
+      sourceRepo as any,
+      sceneRepo as any,
+      youtube as any,
+    );
+
+    const result = await service.generateScenes("project-1", "source-1", "owner-1");
+
+    expect(youtube.getVideoRetention).toHaveBeenCalledWith(
+      "owner-1",
+      "abc123",
+      "2026-01-01",
+      expect.any(String),
+    );
+    expect(result.sourceStatus).toBe("completed");
+    const created = sceneRepo.create.mock.calls.map(
+      (call: unknown[]) => call[0] as { analysisJson: Record<string, unknown> },
+    );
+    expect(created.some((scene) => scene.analysisJson.discovery === "youtube_analytics_retention")).toBe(true);
+    expect(created.some((scene) => scene.analysisJson.discovery === "fallback")).toBe(false);
+    expect(sourceRepo.update).toHaveBeenCalledWith(
+      "source-1",
+      expect.objectContaining({
+        analyticsJson: expect.objectContaining({
+          retention: expect.objectContaining({
+            status: "available",
+            provider: "youtube-analytics",
+            sampleCount: 10,
+          }),
+        }),
+      }),
+    );
+  });
+
+  it("continues with explicitly labelled fallback when creator retention is unavailable", async () => {
+    const sourceRepo = createMockSourceRepo();
+    const sceneRepo = createMockSceneRepo();
+    const youtube = createMockYtdlp([], 180);
+    youtube.getVideoRetention.mockRejectedValue(new Error("Forbidden: analytics scope unavailable"));
+
+    const service = new SceneGenerationService(
+      sourceRepo as any,
+      sceneRepo as any,
+      youtube as any,
+    );
+
+    const result = await service.generateScenes("project-1", "source-1", "owner-1");
+
+    expect(result.sourceStatus).toBe("completed");
+    expect(sceneRepo.create).toHaveBeenCalled();
+    const created = sceneRepo.create.mock.calls.map(
+      (call: unknown[]) => call[0] as { analysisJson: Record<string, unknown> },
+    );
+    expect(created.every((scene) => scene.analysisJson.discovery === "fallback")).toBe(true);
+    expect(sourceRepo.update).toHaveBeenCalledWith(
+      "source-1",
+      expect.objectContaining({
+        analyticsJson: expect.objectContaining({
+          retention: expect.objectContaining({ status: "unavailable", sampleCount: 0 }),
+        }),
       }),
     );
   });
