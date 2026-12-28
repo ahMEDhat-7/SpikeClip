@@ -97,8 +97,8 @@ export class ProjectApiClient implements ProjectApiPort {
         `/api/projects/${encodeURIComponent(projectId)}/sources/${encodeURIComponent(sourceId)}/media`,
       );
       request.withCredentials = true;
-      const cleanup = () => signal?.removeEventListener("abort", abortRequest);
       const abortRequest = () => request.abort();
+      const cleanup = () => signal?.removeEventListener("abort", abortRequest);
       if (signal?.aborted) {
         reject(new DOMException("Upload was cancelled.", "AbortError"));
         return;
