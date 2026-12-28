@@ -1,3 +1,9 @@
+import type {
+  PipelineRunStatus as SharedPipelineRunStatus,
+  PipelineStage,
+  StageExecutionStatus,
+} from "@spikeclip/shared";
+
 export interface Project {
   id: string;
   userId: string;
@@ -80,23 +86,12 @@ export interface ProjectWithDetails {
   clips: GeneratedClip[];
 }
 
-/** S-C (C5) — pipeline run views (mirrors `PipelineRunView` from the API). */
-export type PipelineRunStatusValue =
-  | "pending"
-  | "running"
-  | "completed"
-  | "failed"
-  | "cancelled";
-
-export type PipelineStageStatusValue =
-  | "pending"
-  | "running"
-  | "completed"
-  | "failed"
-  | "skipped";
+/** Lifecycle values are owned by the shared pipeline contract. */
+export type PipelineRunStatusValue = SharedPipelineRunStatus;
+export type PipelineStageStatusValue = StageExecutionStatus;
 
 export interface PipelineStageView {
-  stage: string;
+  stage: PipelineStage;
   order: number;
   status: PipelineStageStatusValue;
   attempts: number;
