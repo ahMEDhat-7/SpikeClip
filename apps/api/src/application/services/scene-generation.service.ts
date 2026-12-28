@@ -8,12 +8,11 @@ import { SemanticMomentsService } from "./semantic-moments.service";
 /**
  * Stage 05 discovery orchestration (docs/PIPELINE-SPECIFICATION.md §7).
  *
- * Official YouTube Data API metadata is used for public video facts. The API
- * does not expose the Studio heatmap, so duration-based fallback is explicit;
- * when the source has been transcribed —
- * transcript-driven semantic candidates are appended so discovery is never
- * heatmap-only (FR-008). Semantic candidates that describe a moment already
- * persisted by a retention signal are dropped instead of duplicated.
+ * Official YouTube Data API metadata supplies public video facts. When the
+ * project owner has eligible creator authorization, YouTube Analytics
+ * audience-retention reports are used as a discovery signal. Missing or
+ * ineligible reports fall back explicitly to duration and transcript signals;
+ * no public Studio heatmap or synthetic retention data is claimed.
  */
 
 function parseIsoDurationSeconds(value: string): number {
@@ -113,12 +112,18 @@ export class SceneGenerationService {
       }
 
       const retentionSpikes = buildRetentionSpikes(retentionPoints, durationSec);
+      if (retentionStatus === "available" && retentionSpikes.length === 0) {
+        retentionStatus = "no_report";
+      }
       const retentionScenes = retentionSpikes.length > 0 ? extractTopScenes(retentionSpikes) : [];
       for (const scene of retentionScenes) {
         const samples = retentionPoints.filter((point) =>
           point.elapsedVideoTimeRatio >= scene.start_time / durationSec &&
           point.elapsedVideoTimeRatio <= scene.end_time / durationSec,
         );
+        const relativeSamples = samples
+          .map((point) => point.relativeRetentionPerformance)
+          .filter(Number.isFinite);
         persist.push({
           startTime: scene.start_time,
           endTime: scene.end_time,
@@ -132,8 +137,8 @@ export class SceneGenerationService {
             peakIntensity: scene.peak_intensity,
             avgIntensity: scene.avg_intensity,
             sampleCount: samples.length,
-            relativeRetentionPerformance: samples.length > 0
-              ? samples.reduce((sum, point) => sum + point.relativeRetentionPerformance, 0) / samples.length
+            relativeRetentionPerformance: relativeSamples.length > 0
+              ? relativeSamples.reduce((sum, value) => sum + value, 0) / relativeSamples.length
               : null,
           },
         });
