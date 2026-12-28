@@ -242,8 +242,8 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
     const data = await this.apiGet<AnalyticsResponse>(userId, `${ANALYTICS_API}/reports?${params}`, "youtubeAnalytics.reports.query");
     return (data.rows ?? []).map(row => ({
       elapsedVideoTimeRatio: parseMetric(row[0]),
-      audienceWatchRatio: Number(row[1] ?? 0),
-      relativeRetentionPerformance: Number(row[2] ?? 0),
+      audienceWatchRatio: parseMetric(row[1]),
+      relativeRetentionPerformance: parseMetric(row[2]),
     })).filter(point => Number.isFinite(point.elapsedVideoTimeRatio)
       && Number.isFinite(point.audienceWatchRatio)
       && Number.isFinite(point.relativeRetentionPerformance));
