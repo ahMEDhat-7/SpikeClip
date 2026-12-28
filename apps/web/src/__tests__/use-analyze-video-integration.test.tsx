@@ -86,6 +86,10 @@ describe("useAnalyzeVideo", () => {
 });
 
 
+describe("useAnalyzeVideo reliability", () => {
+  beforeEach(() => jest.clearAllMocks());
+  afterEach(() => jest.useRealTimers());
+
   it("deduplicates simultaneous analysis submissions", async () => {
     let resolveCreate!: (value: unknown) => void;
     mockJobApi.createJob.mockReturnValue(new Promise((resolve) => { resolveCreate = resolve; }) as any);
@@ -130,5 +134,5 @@ describe("useAnalyzeVideo", () => {
     expect(result.current.isLoading).toBe(false);
     expect(onComplete).toHaveBeenCalledTimes(1);
     unmount();
-    jest.useRealTimers();
   });
+});
