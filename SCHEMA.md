@@ -48,7 +48,7 @@ PostgreSQL 18 with Prisma ORM.
 | `status` | String | `pending` / `processing` / `completed` / `failed` |
 | `progress` | Int | Progress percentage (default: 0) |
 | `scenes` | Json? | `ScoredBlock[]` from algorithm |
-| `heatmapData` | Json? | `HeatmapSpike[]` from yt-dlp |
+| `heatmapData` | Json? | Legacy `HeatmapSpike[]` derived from creator-authorized YouTube Analytics retention samples; not a direct Studio heatmap |
 | `studioEdits` | Json? | Legacy StudioAction[] for prompt translation |
 | `project` | Json? | Legacy OpenReel project JSON |
 | `sourceKey` | String? | Storage key for shared source media |
