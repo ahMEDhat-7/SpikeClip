@@ -14,6 +14,7 @@ export function useAnalyzeVideo(onComplete?: () => void) {
   const attemptRef = useRef(0);
   const sequenceRef = useRef(0);
   const mountedRef = useRef(true);
+  const startingRef = useRef(false);
 
   const stopPolling = useCallback(() => {
     sequenceRef.current += 1;
@@ -72,7 +73,8 @@ export function useAnalyzeVideo(onComplete?: () => void) {
   }, [jobApi, onComplete, stopPolling]);
 
   const analyze = useCallback(async (url: string) => {
-    if (isLoading) return;
+    if (startingRef.current) return;
+    startingRef.current = true;
     setIsLoading(true);
     setError(null);
     stopPolling();
@@ -95,8 +97,10 @@ export function useAnalyzeVideo(onComplete?: () => void) {
       if (!mountedRef.current) return;
       setError(err instanceof Error ? err.message : "Something went wrong");
       setIsLoading(false);
+    } finally {
+      startingRef.current = false;
     }
-  }, [isLoading, jobApi, onComplete, pollJobStatus, stopPolling]);
+  }, [jobApi, onComplete, pollJobStatus, stopPolling]);
 
   const reset = useCallback(() => {
     stopPolling();
