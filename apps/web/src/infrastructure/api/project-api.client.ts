@@ -83,6 +83,7 @@ export class ProjectApiClient implements ProjectApiPort {
     sourceId: string,
     file: File,
     onProgress?: (progress: number) => void,
+    signal?: AbortSignal,
   ): Promise<ProjectSource> {
     const form = new FormData();
     form.append("file", file);
@@ -96,12 +97,20 @@ export class ProjectApiClient implements ProjectApiPort {
         `/api/projects/${encodeURIComponent(projectId)}/sources/${encodeURIComponent(sourceId)}/media`,
       );
       request.withCredentials = true;
+      const cleanup = () => signal?.removeEventListener("abort", abortRequest);
+      const abortRequest = () => request.abort();
+      if (signal?.aborted) {
+        reject(new DOMException("Upload was cancelled.", "AbortError"));
+        return;
+      }
+      signal?.addEventListener("abort", abortRequest, { once: true });
       request.upload.addEventListener("progress", (event) => {
         if (event.lengthComputable && event.total > 0) {
           onProgress?.(Math.min(100, Math.round((event.loaded / event.total) * 100)));
         }
       });
       request.addEventListener("load", () => {
+        cleanup();
         const response = new Response(request.responseText, {
           status: request.status,
           statusText: request.statusText,
@@ -118,8 +127,14 @@ export class ProjectApiClient implements ProjectApiPort {
           reject(new Error("The server returned an invalid upload response."));
         }
       });
-      request.addEventListener("error", () => reject(new Error("Upload connection failed. Check your network and try again.")));
-      request.addEventListener("abort", () => reject(new Error("Upload was cancelled.")));
+      request.addEventListener("error", () => {
+        cleanup();
+        reject(new Error("Upload connection failed. Check your network and try again."));
+      });
+      request.addEventListener("abort", () => {
+        cleanup();
+        reject(new DOMException("Upload was cancelled.", "AbortError"));
+      });
       request.send(form);
     });
   }
