@@ -12,7 +12,7 @@ html {
   --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
   /* Display resolves to Inter until a display family is licensed (D2). */
   --font-display: var(--font-sans);
-  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --font-arabic: var(--font-noto-arabic), var(--font-inter), "Segoe UI", Tahoma, sans-serif;
 
   /* ── Radius (§4.5) ──────────────────────────────────────────────────── */
