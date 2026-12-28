@@ -107,6 +107,54 @@ describe("useAnalyzeVideo reliability", () => {
     expect(result.current.job?.id).toBe("job-once");
   });
 
+  it("ignores an analysis response that arrives after reset", async () => {
+    let resolveCreate!: (value: unknown) => void;
+    mockJobApi.createJob.mockReturnValue(new Promise((resolve) => { resolveCreate = resolve; }) as any);
+    const { result } = renderHook(() => useAnalyzeVideo(), { wrapper });
+    let analysisPromise!: Promise<void>;
+
+    act(() => {
+      analysisPromise = result.current.analyze("https://youtube.com/watch?v=test1234567");
+    });
+    act(() => {
+      result.current.reset();
+    });
+    await act(async () => {
+      resolveCreate({ id: "stale-job", status: "completed" });
+      await analysisPromise;
+    });
+
+    expect(result.current.job).toBeNull();
+    expect(result.current.error).toBeNull();
+    expect(result.current.isLoading).toBe(false);
+  });
+
+  it("uses the latest requested job when earlier loads resolve later", async () => {
+    let resolveFirst!: (value: unknown) => void;
+    let resolveSecond!: (value: unknown) => void;
+    mockJobApi.getJob
+      .mockReturnValueOnce(new Promise((resolve) => { resolveFirst = resolve; }) as any)
+      .mockReturnValueOnce(new Promise((resolve) => { resolveSecond = resolve; }) as any);
+    const { result } = renderHook(() => useAnalyzeVideo(), { wrapper });
+    let firstLoad!: Promise<void>;
+    let secondLoad!: Promise<void>;
+
+    act(() => {
+      firstLoad = result.current.loadJob("first");
+      secondLoad = result.current.loadJob("second");
+    });
+    await act(async () => {
+      resolveSecond({ id: "second", status: "completed" });
+      await secondLoad;
+    });
+    await act(async () => {
+      resolveFirst({ id: "first", status: "completed" });
+      await firstLoad;
+    });
+
+    expect(result.current.job?.id).toBe("second");
+  });
+
   it("continues polling after a transient status request failure", async () => {
     jest.useFakeTimers();
     const onComplete = jest.fn();
