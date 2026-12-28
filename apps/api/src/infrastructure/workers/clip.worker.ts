@@ -264,6 +264,23 @@ export function createClipWorker(
 
         logger.log(`Completed clip ${clipId}: ${fileUrl}`);
       } catch (error) {
+        if (uploadedStorageKey) {
+          try {
+            const persisted = await prisma.clip.findUnique({
+              where: { id: clipId },
+              select: { fileUrl: true, status: true },
+            });
+            if (persisted?.fileUrl === uploadedStorageKey && persisted.status === ClipStatus.COMPLETED) {
+              completionCommitted = true;
+              logger.warn(`Recovered ambiguous clip completion commit for ${clipId}`);
+              return;
+            }
+          } catch {
+            // Do not overwrite a possibly committed completion with FAILED.
+            logger.error(`Could not verify clip completion for ${clipId}; leaving database state unchanged`);
+            throw error;
+          }
+        }
         const raw = error instanceof Error ? error.message : "Unknown error";
         const message = raw
           .replace(/\/[^\s:]+/g, "[path]")
