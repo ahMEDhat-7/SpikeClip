@@ -5,6 +5,7 @@ import {
   UserResponse,
 } from "../../domain/ports/auth-api.port";
 import { getApiBase } from "../../lib/api-base";
+import { throwApiError } from "@/lib/api-error";
 
 const API_BASE = getApiBase();
 
@@ -104,7 +105,8 @@ export const authApi: AuthApiPort = {
       credentials: "include",
     });
 
-    if (!res.ok) return null;
+    if (res.status === 401) return null;
+    if (!res.ok) await throwApiError(res, "Could not load your account profile.");
     return parseJson<UserResponse>(res);
   },
 
@@ -116,10 +118,7 @@ export const authApi: AuthApiPort = {
       body: JSON.stringify(data),
     });
 
-    if (!res.ok) {
-      const error = await parseJson<{ message: string }>(res).catch(() => ({ message: "Update failed" }));
-      throw new Error(error.message || `HTTP ${res.status}`);
-    }
+    if (!res.ok) await throwApiError(res, "Could not update your profile.");
 
     return parseJson<UserResponse>(res);
   },
