@@ -22,7 +22,6 @@ export function useExportClips(jobId: string | null) {
   const pollCountRef = useRef(0);
   const exportingRef = useRef(false);
   const lifecycleRef = useRef(0);
-  const mountedRef = useRef(false);
 
   const cleanup = useCallback(() => {
     if (eventSourceRef.current) {
@@ -67,7 +66,7 @@ export function useExportClips(jobId: string | null) {
           }
 
           // Update individual clip progress if clipId is present
-          if (data.clipId) {
+          if (data.clipId && lifecycle === lifecycleRef.current) {
             setClips((prev) =>
               prev.map((c) =>
                 c.id === data.clipId
@@ -149,7 +148,7 @@ export function useExportClips(jobId: string | null) {
         setError(message);
         setIsExporting(false);
       } finally {
-        exportingRef.current = false;
+        if (lifecycle === lifecycleRef.current) exportingRef.current = false;
       }
     },
     [jobId, startSSE, isExporting]
@@ -157,8 +156,10 @@ export function useExportClips(jobId: string | null) {
 
   const loadClips = useCallback(async () => {
     if (!jobId) return;
+    const lifecycle = lifecycleRef.current;
     try {
       const currentClips = await jobApi.getClips(jobId);
+      if (lifecycle !== lifecycleRef.current) return;
       setClips(currentClips);
       if (currentClips.some((c) => c.status === CLIP_STATUS.PENDING || c.status === CLIP_STATUS.PROCESSING)) {
         setIsExporting(true);
@@ -170,7 +171,6 @@ export function useExportClips(jobId: string | null) {
   }, [jobId, startSSE]);
 
   useEffect(() => {
-    mountedRef.current = true;
     lifecycleRef.current += 1;
     setClips([]);
     setIsExporting(false);
@@ -178,7 +178,6 @@ export function useExportClips(jobId: string | null) {
     exportingRef.current = false;
     cleanup();
     return () => {
-      mountedRef.current = false;
       lifecycleRef.current += 1;
       exportingRef.current = false;
       cleanup();
