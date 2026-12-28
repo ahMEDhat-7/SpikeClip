@@ -170,6 +170,11 @@ describe("processStageJob", () => {
     const deps = depsWith(prisma);
 
     await expect(processStageJob(deps, JOB)).resolves.toBe(true);
+    expect(deps.sceneGeneration.generateScenes).toHaveBeenCalledWith(
+      PROJECT_ID,
+      SOURCE_ID,
+      "owner-1",
+    );
 
     // pending → running on first pickup (status-guarded, idempotent).
     expect(prisma.pipelineRun.updateMany).toHaveBeenCalledWith({
