@@ -114,8 +114,10 @@ export function createProjectExportWorker(
 
         // Step 4: Upload to storage
         const storageKey = `${CLIPS_STORAGE_PREFIX}${projectId}/${clipId}-${randomUUID()}.mp4`;
-        await storage.uploadFromFile(tmpOutput, storageKey, MimeTypes.VIDEO_MP4);
+        // Set before the request: object storage may commit even if its
+        // acknowledgement is lost or the client connection fails.
         uploadedStorageKey = storageKey;
+        await storage.uploadFromFile(tmpOutput, storageKey, MimeTypes.VIDEO_MP4);
         const fileSize = (await stat(tmpOutput)).size;
 
         // Step 5: Persist the object reference. If this rejects, the finally
@@ -135,12 +137,39 @@ export function createProjectExportWorker(
         completionCommitted = true;
         logger.log(`Completed project export clip ${clipId}: ${storageKey}`);
       } catch (error) {
+        if (uploadedStorageKey) {
+          try {
+            const persisted = await prisma.generatedClip.findUnique({
+              where: { id: clipId },
+              select: { outputStorageKey: true, fileUrl: true, status: true },
+            });
+            if (
+              persisted?.status === ClipStatus.COMPLETED &&
+              (persisted.outputStorageKey === uploadedStorageKey || persisted.fileUrl === uploadedStorageKey)
+            ) {
+              // The completion transaction committed but its acknowledgement
+              // was lost. Preserve the completed state and report queue success.
+              completionCommitted = true;
+              logger.warn("Recovered ambiguous project-export completion for clip " + clipId);
+              return;
+            }
+          } catch (verificationError) {
+            // A failed read cannot prove the output is unreferenced. Do not
+            // overwrite a possibly committed completion with FAILED.
+            logger.error(
+              "Could not verify project-export completion for clip " + clipId + "; preserving state: " +
+              (verificationError instanceof Error ? verificationError.message : "unknown error"),
+            );
+            throw error;
+          }
+        }
+
         const raw = error instanceof Error ? error.message : "Unknown error";
         const message = raw
           .replace(/\/[^\s:]+/g, "[path]")
           .replace(/(?:password|secret|token|key)[=:]\S+/gi, "[redacted]")
           .slice(0, 200);
-        logger.error(`Project export clip ${clipId} failed: ${message}`);
+        logger.error("Project export clip " + clipId + " failed: " + message);
 
         const finalAttempt = bullJob.attemptsMade + 1 >= (bullJob.opts.attempts ?? 1);
         await prisma.generatedClip.update({
@@ -168,7 +197,10 @@ export function createProjectExportWorker(
               where: { id: clipId },
               select: { outputStorageKey: true },
             });
-            if (persisted && persisted.outputStorageKey !== uploadedStorageKey) {
+            if (
+              persisted === null ||
+              (persisted.outputStorageKey !== uploadedStorageKey && persisted.fileUrl !== uploadedStorageKey)
+            ) {
               await storage.delete(uploadedStorageKey);
             }
           } catch (cleanupError) {
