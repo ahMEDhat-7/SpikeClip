@@ -70,8 +70,8 @@ export interface PreviewResponse {
 }
 
 export interface JobApiPort {
-  createJob(url: string): Promise<JobResponse>;
-  getJob(id: string): Promise<JobResponse>;
+  createJob(url: string, signal?: AbortSignal): Promise<JobResponse>;
+  getJob(id: string, signal?: AbortSignal): Promise<JobResponse>;
   getJobs(): Promise<JobResponse[]>;
   processJob(id: string): Promise<JobResponse>;
   exportClips(
