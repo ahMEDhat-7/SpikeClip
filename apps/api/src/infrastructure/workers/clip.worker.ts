@@ -82,6 +82,8 @@ export function createClipWorker(
       await mkdir(TMP_DIR, { recursive: true });
       // Each attempt gets isolated files so retries cannot collide.
       const workDir = await mkdtemp(join(TMP_DIR, `clip-${clipId}-`));
+      let uploadedStorageKey: string | null = null;
+      let completionCommitted = false;
 
       try {
         await prisma.clip.update({
@@ -221,6 +223,8 @@ export function createClipWorker(
 
         // Step 7: Upload to storage
         const storageKey = `${CLIPS_STORAGE_PREFIX}${jobId}/${sceneIndex}-${randomUUID().slice(0, 8)}.mp4`;
+        // Track before the call: object storage may commit even if its response is lost.
+        uploadedStorageKey = storageKey;
         await storage.uploadFromFile(tmpOutput, storageKey, MimeTypes.VIDEO_MP4);
         const fileUrl = storageKey;
         const fileSize = (await stat(tmpOutput)).size;
@@ -239,6 +243,7 @@ export function createClipWorker(
             completedAt: new Date(),
           },
         });
+        completionCommitted = true;
 
         publishClipProgress(jobId, clipId, 100, "completed");
 
@@ -283,6 +288,22 @@ export function createClipWorker(
         await rm(workDir, { recursive: true, force: true }).catch((cleanupError: unknown) => {
           logger.warn(`Temporary clip workspace cleanup failed for ${clipId}: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`);
         });
+        if (uploadedStorageKey && !completionCommitted) {
+          try {
+            const persisted = await prisma.clip.findUnique({
+              where: { id: clipId },
+              select: { fileUrl: true },
+            });
+            if (persisted?.fileUrl !== uploadedStorageKey) {
+              await storage.delete(uploadedStorageKey).catch((cleanupError: unknown) => {
+                logger.warn(`Unreferenced clip output cleanup failed for ${clipId}: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`);
+              });
+            }
+          } catch {
+            // An unavailable DB read is not proof that the object is unused.
+            logger.error(`Could not verify clip output reference for ${clipId}; preserving ${uploadedStorageKey}`);
+          }
+        }
       }
     },
     {
