@@ -6,8 +6,8 @@ export type WorkerCloseHandle = {
  * Close worker handles sequentially so one failed close never prevents the
  * remaining workers from releasing their resources.
  */
-export async function closeWorkerHandles<T extends WorkerCloseHandle>(
-  handles: readonly (readonly [string, T | null])[],
+export async function closeWorkerHandles(
+  handles: readonly (readonly [string, WorkerCloseHandle | null])[],
   onError: (name: string, error: unknown) => void,
 ): Promise<void> {
   for (const [name, worker] of handles) {
