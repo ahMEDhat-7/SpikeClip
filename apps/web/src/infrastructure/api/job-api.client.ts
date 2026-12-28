@@ -20,11 +20,12 @@ async function parseJson<T>(res: Response): Promise<T> {
 }
 
 export class JobApiClient implements JobApiPort {
-  async createJob(url: string): Promise<JobResponse> {
+  async createJob(url: string, signal?: AbortSignal): Promise<JobResponse> {
     const res = await fetch(`${API_BASE}/jobs`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
+      signal,
       body: JSON.stringify({ url }),
     });
 
@@ -33,9 +34,10 @@ export class JobApiClient implements JobApiPort {
     return parseJson<JobResponse>(res);
   }
 
-  async getJob(id: string): Promise<JobResponse> {
+  async getJob(id: string, signal?: AbortSignal): Promise<JobResponse> {
     const res = await fetch(`${API_BASE}/jobs/${id}`, {
       credentials: "include",
+      signal,
     });
 
     if (!res.ok) await throwApiError(res, "Failed to get job", { redirectOnUnauthorized: true });
