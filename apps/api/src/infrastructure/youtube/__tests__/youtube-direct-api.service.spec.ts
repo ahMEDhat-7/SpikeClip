@@ -44,6 +44,10 @@ describe("YoutubeDirectApiService", () => {
     }));
   });
 
+  it("classifies YouTube network failures as retryable provider unavailability", async () => {
+    mockFetch.mockRejectedValue(new Error("network timeout"));
+    await expect(service.getChannel("user-1")).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
   it("rejects malformed YouTube Data API payloads", async () => {
     mockFetch.mockResolvedValue({ ok: true, json: async () => ({ items: "not-an-array" }) });
     await expect(service.getChannel("user-1")).rejects.toBeInstanceOf(ServiceUnavailableException);
