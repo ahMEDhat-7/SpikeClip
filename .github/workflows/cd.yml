@@ -2,7 +2,7 @@ name: CD
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -12,6 +12,7 @@ concurrency:
 permissions:
   contents: read
   packages: write
+  security-events: write
 
 env:
   NODE_VERSION: "22"
@@ -20,11 +21,23 @@ env:
   WEB_PORT: "3000"
 
 jobs:
+  # The exact same quality workflow required for PRs runs before any image
+  # build, publication, or deployment on main. CI is reusable so main pushes
+  # do not launch a parallel, un-gated CI workflow.
+  ci:
+    name: Required CI quality gates
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+      packages: read
+      security-events: write
+
   # ─────────────────────────────────────────────────────────────────────────
   # PHASE 1: Build Docker Images (needs CI to pass)
   # ─────────────────────────────────────────────────────────────────────────
   docker-base:
     name: Build Base Image
+    needs: [ci]
     runs-on: ubuntu-latest
     permissions:
       contents: read
