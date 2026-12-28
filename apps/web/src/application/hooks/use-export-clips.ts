@@ -20,6 +20,7 @@ export function useExportClips(jobId: string | null) {
   const eventSourceRef = useRef<EventSource | null>(null);
   const pollingRef = useRef<NodeJS.Timeout | null>(null);
   const pollCountRef = useRef(0);
+  const exportingRef = useRef(false);
 
   const cleanup = useCallback(() => {
     if (eventSourceRef.current) {
@@ -115,7 +116,8 @@ export function useExportClips(jobId: string | null) {
       scenes: Array<{ start_time: number; end_time: number; peak_intensity?: number }>,
       studioConfig?: StudioExportConfig
     ) => {
-      if (!jobId) return;
+      if (!jobId || exportingRef.current) return;
+      exportingRef.current = true;
       setIsExporting(true);
       setError(null);
 
@@ -137,6 +139,8 @@ export function useExportClips(jobId: string | null) {
         const message = err instanceof Error ? err.message : "Export failed";
         setError(message);
         setIsExporting(false);
+      } finally {
+        exportingRef.current = false;
       }
     },
     [jobId, startSSE]
