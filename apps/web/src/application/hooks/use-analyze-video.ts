@@ -46,7 +46,7 @@ export function useAnalyzeVideo(onComplete?: () => void) {
     const poll = async () => {
       if (!mountedRef.current || sequence !== sequenceRef.current) return;
       attemptRef.current += 1;
-      if (attemptRef.current >= ANALYSIS_MAX_POLL_ATTEMPTS) {
+      if (attemptRef.current > ANALYSIS_MAX_POLL_ATTEMPTS) {
         if (sequence === sequenceRef.current) {
           pollingRef.current = null;
           setError("Analysis is taking longer than expected. Refresh the project to check its latest status.");
