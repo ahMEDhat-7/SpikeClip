@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,9 +17,11 @@ export function UrlSourceInput({ onAddUrl, disabled }: UrlSourceInputProps) {
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const submittingRef = useRef(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingRef.current) return;
     setError(null);
 
     if (!isValidYoutubeUrl(url.trim())) {
@@ -27,6 +29,7 @@ export function UrlSourceInput({ onAddUrl, disabled }: UrlSourceInputProps) {
       return;
     }
 
+    submittingRef.current = true;
     setLoading(true);
     try {
       await onAddUrl(url.trim());
@@ -34,6 +37,7 @@ export function UrlSourceInput({ onAddUrl, disabled }: UrlSourceInputProps) {
     } catch (err) {
       setError(err instanceof Error ? err.message : t("addFailed"));
     } finally {
+      submittingRef.current = false;
       setLoading(false);
     }
   };
