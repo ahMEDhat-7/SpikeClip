@@ -42,7 +42,7 @@ describe("Phase 2 — public surface refresh", () => {
       </NextIntlClientProvider>
     );
     expect(
-      screen.getByRole("img", { name: /Viewer replay intensity curve/i })
+      screen.getByRole("img", { name: /Illustrative audience-retention curve/i })
     ).toBeTruthy();
     expect(screen.getByText(/Source timeline/)).toBeTruthy();
     expect(container.querySelector("path.heat-draw")).toBeTruthy();
@@ -55,7 +55,7 @@ describe("Phase 2 — public surface refresh", () => {
         <HeroHeatCurve />
       </NextIntlClientProvider>
     );
-    expect(screen.getByRole("img", { name: /منحنى كثافة إعادة المشاهدة/ })).toBeTruthy();
+    expect(screen.getByRole("img", { name: /منحنى توضيحي للاحتفاظ بالجمهور/ })).toBeTruthy();
   });
 
   it("drives FAQ quota copy from plan limits", () => {
@@ -68,7 +68,7 @@ describe("Phase 2 — public surface refresh", () => {
       name: /Can I try before upgrading/i,
     });
     fireEvent.click(question);
-    const answer = screen.getByText(/The Free plan includes 3 heatmap analyses/);
+    const answer = screen.getByText(/The Free plan includes 3 discovery analyses/);
     expect(answer.textContent).toContain("up to 3 scenes per video");
     expect(answer.textContent).toContain("2 clip exports");
   });

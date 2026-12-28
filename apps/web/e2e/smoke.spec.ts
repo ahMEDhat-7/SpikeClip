@@ -10,7 +10,7 @@ import { test, expect } from "@playwright/test";
 test("landing page renders its headline", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveTitle(/SpikeClip/);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("actually rewatch");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("worth clipping");
   await expect(page.getByRole("link", { name: "Sign In" }).first()).toBeVisible();
 });
 
