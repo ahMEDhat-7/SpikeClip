@@ -31,7 +31,7 @@ function createMockSceneRepo() {
   };
 }
 
-function createMockYtdlp(
+function createMockYouTube(
   _legacyHeatmap: Array<{ start_time: number; end_time: number; value: number }> = [],
   durationSeconds?: number,
 ) {
@@ -60,7 +60,7 @@ describe("SceneGenerationService", () => {
   it("generates scenes from official metadata duration", async () => {
     const sourceRepo = createMockSourceRepo();
     const sceneRepo = createMockSceneRepo();
-    const ytdlp = createMockYtdlp([], 180);
+    const ytdlp = createMockYouTube([], 180);
 
     const service = new SceneGenerationService(
       sourceRepo as any,
@@ -80,7 +80,7 @@ describe("SceneGenerationService", () => {
   it("returns error status when no heatmap data and no duration for fallback", async () => {
     const sourceRepo = createMockSourceRepo();
     const sceneRepo = createMockSceneRepo();
-    const ytdlp = createMockYtdlp([], 0);
+    const ytdlp = createMockYouTube([], 0);
 
     const service = new SceneGenerationService(
       sourceRepo as any,
@@ -102,7 +102,7 @@ describe("SceneGenerationService", () => {
   it("falls back to duration-based scene discovery when no heatmap data", async () => {
     const sourceRepo = createMockSourceRepo();
     const sceneRepo = createMockSceneRepo();
-    const ytdlp = createMockYtdlp([], 180);
+    const ytdlp = createMockYouTube([], 180);
 
     const service = new SceneGenerationService(
       sourceRepo as any,
@@ -132,7 +132,7 @@ describe("SceneGenerationService", () => {
   it("uses creator-authorized Analytics retention candidates before duration fallback", async () => {
     const sourceRepo = createMockSourceRepo();
     const sceneRepo = createMockSceneRepo();
-    const youtube = createMockYtdlp([], 180);
+    const youtube = createMockYouTube([], 180);
     youtube.getVideoRetention.mockResolvedValue([
       { elapsedVideoTimeRatio: 0.0, audienceWatchRatio: 0.1, relativeRetentionPerformance: 0.2 },
       { elapsedVideoTimeRatio: 0.1, audienceWatchRatio: 0.1, relativeRetentionPerformance: 0.2 },
@@ -183,7 +183,7 @@ describe("SceneGenerationService", () => {
   it("continues with explicitly labelled fallback when creator retention is unavailable", async () => {
     const sourceRepo = createMockSourceRepo();
     const sceneRepo = createMockSceneRepo();
-    const youtube = createMockYtdlp([], 180);
+    const youtube = createMockYouTube([], 180);
     youtube.getVideoRetention.mockRejectedValue(new Error("Forbidden: analytics scope unavailable"));
 
     const service = new SceneGenerationService(
@@ -212,7 +212,7 @@ describe("SceneGenerationService", () => {
 
   it("throws when source not found", async () => {
     const sceneRepo = createMockSceneRepo();
-    const ytdlp = createMockYtdlp();
+    const ytdlp = createMockYouTube();
     const sourceRepo = {
       findById: jest.fn().mockResolvedValue(null),
       update: jest.fn().mockResolvedValue(undefined),
@@ -229,7 +229,7 @@ describe("SceneGenerationService", () => {
 
   it("throws when source belongs to different project", async () => {
     const sceneRepo = createMockSceneRepo();
-    const ytdlp = createMockYtdlp();
+    const ytdlp = createMockYouTube();
     const sourceRepo = {
       findById: jest.fn().mockResolvedValue({ id: "source-1", projectId: "other-project", youtubeUrl: "url" }),
       update: jest.fn().mockResolvedValue(undefined),
@@ -326,7 +326,7 @@ describe("SceneGenerationService", () => {
   it("appends semantic candidates that no retention signal already covers", async () => {
     const sourceRepo = createMockSourceRepo();
     const sceneRepo = createMockSceneRepo();
-    const ytdlp = createMockYtdlp([], 180);
+    const ytdlp = createMockYouTube([], 180);
     const moments = createMomentsService([
       rankedMoment("sem-a", 200, 240, 62),
       rankedMoment("sem-b", 10, 40, 40), // overlaps the duration fallback → dropped
@@ -373,7 +373,7 @@ describe("SceneGenerationService", () => {
   it("unified ranking (S-D D2): ranks are 1..n in non-increasing score order across strategies", async () => {
     const sourceRepo = createMockSourceRepo();
     const sceneRepo = createMockSceneRepo();
-    const ytdlp = createMockYtdlp([], 180);
+    const ytdlp = createMockYouTube([], 180);
     const moments = createMomentsService([rankedMoment("sem-a", 200, 240, 62)]);
 
     const service = new SceneGenerationService(
@@ -398,7 +398,7 @@ describe("SceneGenerationService", () => {
   it("keeps metadata fallback behaviour when transcript discovery finds nothing", async () => {
     const sourceRepo = createMockSourceRepo();
     const sceneRepo = createMockSceneRepo();
-    const ytdlp = createMockYtdlp([], 180);
+    const ytdlp = createMockYouTube([], 180);
     const moments = createMomentsService([], "no_transcript");
 
     const service = new SceneGenerationService(
@@ -420,7 +420,7 @@ describe("SceneGenerationService", () => {
   it("completes from semantic candidates alone when no retention signal exists", async () => {
     const sourceRepo = createMockSourceRepo();
     const sceneRepo = createMockSceneRepo();
-    const ytdlp = createMockYtdlp([], 0);
+    const ytdlp = createMockYouTube([], 0);
     const moments = createMomentsService([rankedMoment("sem-only", 30, 75, 71)]);
 
     const service = new SceneGenerationService(
@@ -448,7 +448,7 @@ describe("SceneGenerationService", () => {
   it("still errors when no strategy produces a candidate", async () => {
     const sourceRepo = createMockSourceRepo();
     const sceneRepo = createMockSceneRepo();
-    const ytdlp = createMockYtdlp([], 0);
+    const ytdlp = createMockYouTube([], 0);
     const moments = createMomentsService([], "no_transcript");
 
     const service = new SceneGenerationService(
