@@ -255,7 +255,7 @@ Strategy coverage today:
 
 | Strategy | Status |
 |---|---|
-| Creator-authorized Analytics retention | partially implemented in the legacy retention route; project-pipeline integration is tracked in PR #47 |
+| Creator-authorized Analytics retention | implemented in project scene discovery via YouTube Analytics and the shared scoring algorithm (PR #47 merged) |
 | Duration fallback | implemented — `generateFallbackScenes` |
 | Semantic (transcript) | implemented — `discoverSemanticMoments` |
 | Narrative arc | partially (narrative signal inside the semantic window) |
