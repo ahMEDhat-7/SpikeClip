@@ -110,17 +110,18 @@ export function usePipelineRuns(projectId: string): UsePipelineRunsReturn {
 
   const start = useCallback(async (body: StartPipelineRunBody): Promise<PipelineRunView> => {
     if (startingRef.current) throw new Error("A pipeline run is already being started.");
+    const requestId = requestSequenceRef.current;
     startingRef.current = true;
     setStarting(true);
     setError(null);
     try {
       const run = await projectApi.startRun(projectId, body);
-      if (mountedRef.current) {
+      if (mountedRef.current && requestId === requestSequenceRef.current) {
         setRuns((previous) => [run, ...previous.filter((existing) => existing.id !== run.id)]);
       }
       return run;
     } catch (err) {
-      if (mountedRef.current) {
+      if (mountedRef.current && requestId === requestSequenceRef.current) {
         setError(err instanceof Error ? err.message : "Failed to start pipeline run.");
       }
       throw err;
@@ -131,15 +132,16 @@ export function usePipelineRuns(projectId: string): UsePipelineRunsReturn {
   }, [projectApi, projectId]);
 
   const cancel = useCallback(async (runId: string): Promise<void> => {
+    const requestId = requestSequenceRef.current;
     setCancelling(true);
     setError(null);
     try {
       const updated = await projectApi.cancelRun(projectId, runId);
-      if (mountedRef.current) {
+      if (mountedRef.current && requestId === requestSequenceRef.current) {
         setRuns((previous) => previous.map((run) => (run.id === updated.id ? updated : run)));
       }
     } catch (err) {
-      if (mountedRef.current) {
+      if (mountedRef.current && requestId === requestSequenceRef.current) {
         setError(err instanceof Error ? err.message : "Failed to cancel pipeline run.");
       }
       throw err;
