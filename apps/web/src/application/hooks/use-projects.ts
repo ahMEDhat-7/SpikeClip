@@ -81,15 +81,72 @@ export function useProjectDetails(projectId: string): UseProjectDetailsReturn {
     try {
       const details = await projectApi.getDetails(projectId);
       setData(details);
+      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load project");
     }
   }, [projectApi, projectId]);
 
   useEffect(() => {
-    if (!projectId) { setLoading(false); return; }
-    loadDetails().finally(() => setLoading(false));
+    let active = true;
+    setLoading(true);
+    setError(null);
+    if (!projectId) {
+      setLoading(false);
+      return;
+    }
+    loadDetails().finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
   }, [loadDetails, projectId]);
+
+  // Keep the workspace aligned with worker state while work is active. Polling
+  // is per mounted project view, pauses in background tabs, and stops as soon
+  // as all source/media/clip work has reached a non-active state.
+  useEffect(() => {
+    const hasActiveWork =
+      data?.sources.some((source) =>
+        source.sourceStatus === "analyzing" || source.mediaStatus === "pending",
+      ) === true ||
+      data?.clips.some((clip) => clip.status === "pending" || clip.status === "processing") === true;
+    if (!hasActiveWork) return;
+
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let disposed = false;
+    const clearTimer = () => {
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    };
+    const schedule = () => {
+      clearTimer();
+      if (disposed || document.visibilityState !== "visible") return;
+      timer = setTimeout(async () => {
+        await loadDetails();
+        if (!disposed) schedule();
+      }, 2000);
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void loadDetails();
+        schedule();
+      } else {
+        clearTimer();
+      }
+    };
+
+    schedule();
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      disposed = true;
+      clearTimer();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [data, loadDetails]);
 
   const addSource = useCallback(async (videoId: string) => {
     const source = await projectApi.addSource(projectId, videoId);
@@ -120,32 +177,8 @@ export function useProjectDetails(projectId: string): UseProjectDetailsReturn {
 
   const generateScenes = useCallback(async (sourceId: string) => {
     const result = await projectApi.generateScenes(projectId, sourceId);
-
-    if (result.status === "already_running") {
-      return { status: "already_running" as const, message: result.message };
-    }
-
-    // Poll until scenes appear or source status changes from "analyzing"
-    const maxAttempts = 60;
-    const pollInterval = 2000;
-    for (let i = 0; i < maxAttempts; i++) {
-      await new Promise((resolve) => setTimeout(resolve, pollInterval));
-      await loadDetails();
-
-      // Check if scenes have been generated
-      const updated = await projectApi.getDetails(projectId);
-      const source = updated.sources.find((s) => s.id === sourceId);
-      if (source && source.sourceStatus !== "analyzing") {
-        const scenesForSource = updated.scenes.filter((s) => s.sourceId === sourceId);
-        return {
-          status: source.sourceStatus === "completed" ? "completed" : "error",
-          sceneCount: scenesForSource.length,
-          message: source.sourceStatus === "error" ? source.errorMessage ?? undefined : undefined,
-        };
-      }
-    }
-
-    return { status: "timeout" as const, message: "Generation is taking longer than expected. Check back later." };
+    await loadDetails();
+    return result;
   }, [projectApi, projectId, loadDetails]);
 
   const updateScene = useCallback(async (sceneId: string, updateData: { startTime?: number; endTime?: number; status?: string }) => {

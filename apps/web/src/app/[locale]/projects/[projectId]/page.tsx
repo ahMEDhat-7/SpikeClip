@@ -337,6 +337,7 @@ function ProjectDetailContent() {
           <Panel>
             <PipelineRunPanel
               projectId={projectId}
+              onRunSettled={refresh}
               sources={data.sources.map((source) => ({
                 id: source.id,
                 title: source.title,

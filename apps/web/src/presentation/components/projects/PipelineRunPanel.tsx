@@ -149,15 +149,28 @@ function RunCard({
 export function PipelineRunPanel({
   projectId,
   sources,
+  onRunSettled,
 }: {
   projectId: string;
   sources: ReadonlyArray<{ id: string; title: string | null; youtubeUrl: string; rightsConfirmed: boolean; mediaStatus: string }>;
+  onRunSettled?: () => void;
 }) {
   const t = useTranslations("workspace.pipeline");
   const locale = useLocale() as AppLocale;
   const { runs, loading, error, starting, cancelling, start, cancel, refresh } = usePipelineRuns(projectId);
   const [selectedSourceId, setSelectedSourceId] = useState<string>("");
   const userPicked = useRef(false);
+  const previousStatuses = useRef(new Map<string, PipelineRunView["status"]>());
+
+  useEffect(() => {
+    for (const run of runs) {
+      const previous = previousStatuses.current.get(run.id);
+      const wasActive = previous === "pending" || previous === "running";
+      const isTerminal = run.status !== "pending" && run.status !== "running";
+      if (wasActive && isTerminal) onRunSettled?.();
+      previousStatuses.current.set(run.id, run.status);
+    }
+  }, [runs, onRunSettled]);
 
   const startableSources = useMemo(
     () => sources.filter((source) => source.rightsConfirmed && source.mediaStatus === "available"),
