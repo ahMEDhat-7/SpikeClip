@@ -80,22 +80,8 @@ export class SceneGenerationService {
 
     try {
       const metadata = await this.youtube.getPublicVideo(source.youtubeVideoId);
-      // Public YouTube Data API metadata does not expose the Studio heatmap or
-      // creator retention report. Use a clearly labelled duration fallback;
-      // semantic transcript candidates are ranked alongside it below.
-      const analyticsJson = {
-        viewCount: Number(metadata.viewCount) || 0,
-        uploadDate: metadata.publishedAt,
-        channelName: metadata.channelTitle,
-        retention: {
-          status: retentionStatus,
-          provider: retentionStatus === "available" ? "youtube-analytics" : null,
-          sampleCount: retentionPoints.length,
-          startDate,
-          endDate,
-        },
-      };
-
+      // Public Data API metadata supplies video facts. Creator retention is
+      // queried separately through the authorized Analytics API when eligible.
       const durationSec = parseIsoDurationSeconds(metadata.duration);
       const persist: Array<{
         startTime: number;
@@ -176,6 +162,19 @@ export class SceneGenerationService {
           });
         }
       }
+
+      const analyticsJson = {
+        viewCount: Number(metadata.viewCount) || 0,
+        uploadDate: metadata.publishedAt,
+        channelName: metadata.channelTitle,
+        retention: {
+          status: retentionStatus,
+          provider: retentionStatus === "available" ? "youtube-analytics" : null,
+          sampleCount: retentionPoints.length,
+          startDate,
+          endDate,
+        },
+      };
 
       // Transcript-driven candidates (FR-008): appended only when they do not
       // restate a moment a retention signal already persisted.
