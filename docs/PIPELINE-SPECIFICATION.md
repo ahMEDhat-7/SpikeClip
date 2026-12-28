@@ -78,30 +78,36 @@ refuse to download an unconfirmed source with 403.
 ### Failure classes
 Invalid URL (permanent), unavailable source (permanent until source changes), metadata provider timeout (transient), rights not confirmed (policy blocked).
 
-## 4. Stage 02 — Media acquisition
+## 4. Stage 02 — Authorized media acquisition
 
 ### Responsibilities
-- Resolve authorized acquisition method.
-- Select quality profile.
-- Acquire video/audio streams.
-- Merge streams if required.
-- Verify file integrity/checksum.
-- Store private original asset.
-- Record acquisition provider and method.
+- Resolve the media source selected by the user and its approved acquisition path.
+- Accept an authorized original-media upload or another explicitly approved provider that is contractually and technically permitted to supply the media bytes.
+- Verify file integrity/checksum and inspect the actual media object.
+- Store the private original asset and record provenance, uploader, rights assertion, source reference, and acquisition method.
+- Link the verified media asset to the source/project before any downstream processing is queued.
+
+### YouTube API boundary
+YouTube Data API provides supported metadata and YouTube Analytics API provides eligible, authorized creator analytics. Neither API provides a general-purpose endpoint for downloading a video's media stream. A YouTube watch URL, video ID, metadata response, thumbnail, or analytics report is not a media file and must never be treated as one. The core product must not depend on yt-dlp or bypass YouTube access controls, DRM, or platform restrictions.
+
+When a user pastes a YouTube URL, Stage 01 may retrieve permitted metadata and create the source/project record. Stage 02 remains pending until the user supplies an authorized original media file or a separately approved acquisition integration completes. UI and API states must clearly communicate this distinction.
 
 ### Quality profiles
-- Analysis: cost/latency optimized.
+Quality profiles apply only after an authorized media object has been obtained:
+- Analysis: cost/latency optimized derivative generation.
 - Standard: normal production.
 - High quality: maximum supported source fidelity.
 
 ### Output
-`AcquiredMedia` with storage key, stream metadata, duration, byte size, checksum and provenance.
+`AcquiredMedia` with verified storage key, stream metadata, duration, byte size, checksum, uploader/rights context, and acquisition provenance.
 
 ### Invariants
-- Never bypass DRM or access controls.
-- Never infer rights from public visibility.
-- Preserve original acquired asset.
-- Use allowlisted providers and constrained network egress.
+- Never infer download permission or rights from public visibility, URL possession, or channel connection.
+- Never claim that official YouTube APIs supplied downloadable media bytes.
+- Never bypass DRM, access controls, or platform restrictions.
+- Never enqueue media processing for metadata-only, unverified, inaccessible, or unauthorized sources.
+- Preserve the original authorized asset and make storage private.
+- Use allowlisted providers and constrained network egress for any approved external acquisition integration.
 
 ## 5. Stage 03 — Media preparation
 
