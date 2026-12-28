@@ -736,7 +736,8 @@
       "quickScan": "فحص سريع",
       "quickScanTitle": "فحص إشارات الاحتفاظ: يقترح لحظات مرشحة دون تصيير. يمكن للمعالجة الكاملة إضافة إشارات أخرى.",
       "uploadOriginal": "رفع الفيديو الأصلي",
-      "uploadingOriginal": "جارٍ رفع الفيديو الأصلي"
+      "uploadingOriginal": "جارٍ رفع الفيديو الأصلي",
+      "cancelUpload": "إلغاء الرفع"
     },
     "urlInput": {
       "invalidUrl": "أدخل رابط YouTube صالحًا للمشاهدة أو youtu.be أو التضمين.",
