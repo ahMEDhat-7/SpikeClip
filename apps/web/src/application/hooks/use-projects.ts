@@ -23,6 +23,7 @@ export function useProjects(): UseProjectsReturn {
     try {
       const list = await projectApi.list();
       setProjects(list);
+      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load projects");
     }
