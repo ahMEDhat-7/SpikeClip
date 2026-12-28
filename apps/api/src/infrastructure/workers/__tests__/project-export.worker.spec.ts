@@ -1,6 +1,6 @@
 import { Readable } from "node:stream";
 import { writeFile } from "node:fs/promises";
-import { execFile } from "node:child_process";
+import { execFile } from "child_process";
 import { ClipStatus } from "@spikeclip/shared";
 import type { PrismaService } from "../../database/prisma.service";
 import type { StorageService } from "../../storage/storage.interface";
@@ -17,7 +17,7 @@ jest.mock("bullmq", () => ({
   },
 }));
 
-jest.mock("node:child_process", () => ({
+jest.mock("child_process", () => ({
   execFile: jest.fn(),
 }));
 
