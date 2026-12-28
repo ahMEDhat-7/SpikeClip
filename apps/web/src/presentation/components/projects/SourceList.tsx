@@ -34,6 +34,7 @@ interface SourceListProps {
   onGenerateScenes?: (sourceId: string) => void;
   onConfirmRights?: (sourceId: string) => void;
   onUploadMedia?: (sourceId: string, file: File) => void;
+  onCancelUpload?: () => void;
   generatingSourceId?: string | null;
   confirmingRightsSourceId?: string | null;
   uploadingSourceId?: string | null;
@@ -92,6 +93,7 @@ export function SourceList({
   onGenerateScenes,
   onConfirmRights,
   onUploadMedia,
+  onCancelUpload,
   generatingSourceId,
   confirmingRightsSourceId,
   uploadingSourceId,
@@ -226,6 +228,11 @@ export function SourceList({
                       style={{ width: `${Math.max(0, Math.min(100, uploadProgress))}%` }}
                     />
                   </div>
+                  {onCancelUpload && (
+                    <Button type="button" variant="ghost" size="sm" className="mt-1 h-8" onClick={onCancelUpload}>
+                      {t("cancelUpload")}
+                    </Button>
+                  )}
                 </div>
               )}
               {onGenerateScenes && !analyzing && !analyzed && (
