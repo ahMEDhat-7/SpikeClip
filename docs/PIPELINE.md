@@ -1,3 +1,11 @@
+> **SUPERSEDED — HISTORICAL DESIGN DOCUMENT**
+>
+> This file contains earlier architecture, GitFlow branch, YouTube Studio MCP, and media-acquisition assumptions. It is retained for historical context only and is not the current implementation specification. Do not use its old develop/release branch rules, MCP flow, yt-dlp references, or downloaded-stream assumptions as implementation instructions.
+>
+> Current sources of truth: [Master Engineering Roadmap](MASTER-ENGINEERING-ROADMAP.md), [Pipeline Specification](PIPELINE-SPECIFICATION.md), [Engineering Standards](ENGINEERING-STANDARDS.md), and [CONTRIBUTING.md](../CONTRIBUTING.md). Current media policy uses official YouTube APIs for supported metadata and authorized creator analytics; processing requires an authorized original upload or another explicitly approved acquisition source.
+>
+> ---
+>
 # SpikeClip — New End-to-End Pipeline
 
 > **Status**: ✅ Phase 0 (MCP/YouTube Connection) — **DONE** | ✅ Phase 1 (Project/Source Model) — **DONE** | ✅ Phase 2 (Extract/Source Discovery) — **DONE** | ✅ Phase 3 (Generate/Scene Generation) — **DONE** | ✅ Phase 4 (Editor/OpenReel Integration) — **DONE** | ✅ Phase 5 (Export/Download) — **DONE** | 🔄 Phase 6 (YouTube MCP/Account-First Architecture) — **PLANNED**
