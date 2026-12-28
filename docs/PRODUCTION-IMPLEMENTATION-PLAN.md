@@ -1,9 +1,9 @@
 # SpikeClip — Full Production Implementation Plan
 
 **Document type:** Product + Engineering execution specification  
-**Repository:** \`ahMEDhat-7/SpikeClip\`  
-**Baseline branch:** \`main\`  
-**Baseline commit audited:** \`c086f3e3fd9e1ced69b9528d08ebaef402be1fec\`  
+**Repository:** `ahMEDhat-7/SpikeClip`  
+**Baseline branch:** `main`  
+**Baseline commit audited:** `c086f3e3fd9e1ced69b9528d08ebaef402be1fec`  
 **Audit date:** 2026-12-28  
 **Status:** Proposed execution baseline — not a production sign-off  
 **Scope:** Frontend, backend, shared domain, data, media pipeline, infrastructure, security, quality, operations, and launch
@@ -54,14 +54,14 @@ The audited repository is a TypeScript monorepo with these primary workspaces:
 
 | Area | Current implementation |
 |---|---|
-| Web | \`apps/web\`: Next.js 16, React 19, TypeScript, Tailwind CSS |
-| API | \`apps/api\`: NestJS 11, TypeScript |
-| Shared | \`packages/shared\`: shared schemas, domain types, algorithms, editing document, export utilities |
+| Web | `apps/web`: Next.js 16, React 19, TypeScript, Tailwind CSS |
+| API | `apps/api`: NestJS 11, TypeScript |
+| Shared | `packages/shared`: shared schemas, domain types, algorithms, editing document, export utilities |
 | Persistence | PostgreSQL 18 and Prisma |
 | Jobs | Redis 8 and BullMQ |
 | Media | FFmpeg/FFprobe and private MinIO-compatible storage |
 | Deployment | Docker, Docker Compose, nginx, systemd and VPS scripts |
-| CI/CD | GitHub Actions workflows in \`.github/workflows/ci.yml\` and \`.github/workflows/cd.yml\` |
+| CI/CD | GitHub Actions workflows in `.github/workflows/ci.yml` and `.github/workflows/cd.yml` |
 | Quality | Jest, Playwright, TypeScript checks, dependency-cruiser, Prisma validation |
 
 The API has presentation, application, domain, and infrastructure areas. The web app has app routes, application hooks/providers, domain entities/ports, infrastructure API clients, and presentation components. The shared package contains the editing document model, discovery algorithms, pipeline utilities, organization roles, usage and export logic.
@@ -95,18 +95,18 @@ Existing readiness documents contain historical statuses and notes. Their status
 
 The implementation must reconcile and maintain these existing documents:
 
-- \`docs/PRD.md\`
-- \`docs/MASTER-ENGINEERING-ROADMAP.md\`
-- \`docs/PRODUCTION-READINESS.md\`
-- \`docs/BACKEND-READINESS-MATRIX.md\`
-- \`docs/GO-LIVE-CHECKLIST.md\`
-- \`docs/ENGINEERING-STANDARDS.md\`
-- \`docs/ARCHITECTURE.md\`
-- \`docs/PIPELINE-SPECIFICATION.md\`
-- \`docs/RUNBOOK.md\`
-- \`docs/SECURITY-AUTH.md\`
-- \`docs/qa/BUG-REGISTER.md\`
-- \`docs/qa/TEST-PLAN.md\`
+- `docs/PRD.md`
+- `docs/MASTER-ENGINEERING-ROADMAP.md`
+- `docs/PRODUCTION-READINESS.md`
+- `docs/BACKEND-READINESS-MATRIX.md`
+- `docs/GO-LIVE-CHECKLIST.md`
+- `docs/ENGINEERING-STANDARDS.md`
+- `docs/ARCHITECTURE.md`
+- `docs/PIPELINE-SPECIFICATION.md`
+- `docs/RUNBOOK.md`
+- `docs/SECURITY-AUTH.md`
+- `docs/qa/BUG-REGISTER.md`
+- `docs/qa/TEST-PLAN.md`
 
 This plan is the integrated execution view. It does not silently override legal, product, security, or operational sign-off requirements in those documents.
 
@@ -213,7 +213,7 @@ Acceptance:
 **Journey:** select a moment → open editor → preview → adjust framing/crop/captions/audio/timing → undo/redo → save revision.
 
 Requirements:
-- Use \`EditDocumentV1\` (or the current canonical version) as the authoritative editing state.
+- Use `EditDocumentV1` (or the current canonical version) as the authoritative editing state.
 - Validate every command at the boundary and enforce document invariants.
 - Persist immutable edit revisions with optimistic concurrency and content hashes.
 - Provide predictable undo/redo, dirty state, autosave/recovery behavior, and conflict handling.
@@ -275,13 +275,13 @@ Acceptance:
 ### 5.1 Architecture and boundaries
 
 Primary paths:
-- \`apps/web/src/app/\`
-- \`apps/web/src/application/\`
-- \`apps/web/src/domain/\`
-- \`apps/web/src/infrastructure/api/\`
-- \`apps/web/src/presentation/\`
-- \`apps/web/src/components/ui/\`
-- \`apps/web/src/i18n/\`
+- `apps/web/src/app/`
+- `apps/web/src/application/`
+- `apps/web/src/domain/`
+- `apps/web/src/infrastructure/api/`
+- `apps/web/src/presentation/`
+- `apps/web/src/components/ui/`
+- `apps/web/src/i18n/`
 
 Tasks:
 - **FE-001 — Route and page inventory (P1):** map every route, auth requirement, data dependency, error boundary, metadata rule, and navigation path. Identify stale, duplicate, unreachable, or incomplete pages.
@@ -327,7 +327,7 @@ Tasks:
 
 ### 5.4 Frontend data and realtime behavior
 
-- Use typed API clients under \`apps/web/src/infrastructure/api/\`; no ad-hoc fetch logic in leaf components.
+- Use typed API clients under `apps/web/src/infrastructure/api/`; no ad-hoc fetch logic in leaf components.
 - Use application hooks for project, source, analysis, pipeline, auth, YouTube, edit, render, and export workflows.
 - Treat API response data as untrusted until runtime-validated where it crosses a trust boundary.
 - Use SSE where implemented and reliable; retain polling/re-fetch fallback for reconnect, tab suspension, proxy interruption, and missed events.
@@ -357,12 +357,12 @@ Tasks:
 ### 6.1 Architecture and module boundaries
 
 Primary paths:
-- \`apps/api/src/presentation/\`
-- \`apps/api/src/application/\`
-- \`apps/api/src/domain/\`
-- \`apps/api/src/infrastructure/\`
-- \`apps/api/prisma/\`
-- \`packages/shared/src/\`
+- `apps/api/src/presentation/`
+- `apps/api/src/application/`
+- `apps/api/src/domain/`
+- `apps/api/src/infrastructure/`
+- `apps/api/prisma/`
+- `packages/shared/src/`
 
 - **BE-001 — Module inventory (P1):** map all Nest modules, controllers, services, providers, repositories, workers, queue registrations, and runtime entrypoints.
 - **BE-002 — Dependency direction (P0):** enforce Presentation → Application → Domain; Infrastructure implements inner-layer ports. Domain must not import Nest, Prisma, BullMQ, FFmpeg, provider SDKs, or storage implementations.
@@ -386,11 +386,11 @@ Primary paths:
 ### 6.3 YouTube API and creator analytics
 
 Relevant code includes:
-- \`apps/api/src/infrastructure/youtube/youtube-direct-api.service.ts\`
-- \`apps/api/src/infrastructure/youtube/youtube-quota-guard.service.ts\`
-- \`apps/api/src/domain/ports/youtube-studio.provider.ts\`
-- \`apps/api/src/presentation/youtube/\`
-- \`apps/api/src/presentation/projects/\`
+- `apps/api/src/infrastructure/youtube/youtube-direct-api.service.ts`
+- `apps/api/src/infrastructure/youtube/youtube-quota-guard.service.ts`
+- `apps/api/src/domain/ports/youtube-studio.provider.ts`
+- `apps/api/src/presentation/youtube/`
+- `apps/api/src/presentation/projects/`
 
 - **BE-016 — Data API contract (P0):** validate video/channel identifiers, metadata response schema, duration, thumbnails, statistics, visibility/availability, pagination, and provider error mapping.
 - **BE-017 — Quota accounting (P0):** account for endpoint cost, retries, cache hits, pagination, and concurrent requests; protect against quota exhaustion and retry storms.
@@ -478,7 +478,7 @@ Relevant code includes:
 
 ## 7. Shared package and contract plan
 
-Primary path: \`packages/shared/src/\`.
+Primary path: `packages/shared/src/`.
 
 - **SH-001 — Contract ownership (P0):** identify schemas/types that are truly shared by web/API/workers; keep server-only secrets and persistence types out.
 - **SH-002 — Runtime schemas (P0):** use Zod schemas for external and persisted JSON contracts; infer TypeScript types from schemas where practical.
@@ -496,9 +496,9 @@ Primary path: \`packages/shared/src/\`.
 ## 8. Database and data lifecycle plan
 
 Primary paths:
-- \`apps/api/prisma/schema.prisma\`
-- \`apps/api/prisma/migrations/\`
-- \`apps/api/src/infrastructure/database/\`
+- `apps/api/prisma/schema.prisma`
+- `apps/api/prisma/migrations/`
+- `apps/api/src/infrastructure/database/`
 
 - **DB-001 — Schema audit (P0):** verify every relation, FK, unique constraint, nullable field, enum, index, cascade, and ownership/tenant key against actual query patterns.
 - **DB-002 — Tenant constraints (P0):** enforce ownership and organization scoping in queries and where possible in relational constraints.
@@ -526,7 +526,7 @@ Expected services:
 - dedicated render worker pool
 - package/retention worker pool
 - PostgreSQL
-- Redis configured for BullMQ durability (including \`noeviction\`)
+- Redis configured for BullMQ durability (including `noeviction`)
 - private MinIO-compatible object storage
 - nginx/TLS edge
 - monitoring and alerting stack
@@ -587,9 +587,9 @@ For each SLO, define measurement window, exclusions, alert threshold, owner, and
 ## 11. CI/CD and engineering quality plan
 
 Primary paths:
-- \`.github/workflows/ci.yml\`
-- \`.github/workflows/cd.yml\`
-- \`.dependency-cruiser.cjs\`
+- `.github/workflows/ci.yml`
+- `.github/workflows/cd.yml`
+- `.dependency-cruiser.cjs`
 - root/workspace package manifests
 - Dockerfiles and deploy scripts
 
@@ -601,7 +601,7 @@ Primary paths:
 - **CI-004 — Static checks (P0):** formatting, lint, strict type-check, package build, and architecture rules.
 - **CI-005 — Tests (P0):** run shared, API, and web suites explicitly; run API/browser E2E with controlled services.
 - **CI-006 — Database checks (P0):** Prisma validation, client generation, migration consistency, and migration integration test.
-- **CI-007 — Security checks (P0):** dependency audit, CodeQL, secret scanning, container scan, and license policy as appropriate. No unconditional \`|| true\` on blocking checks.
+- **CI-007 — Security checks (P0):** dependency audit, CodeQL, secret scanning, container scan, and license policy as appropriate. No unconditional `|| true` on blocking checks.
 - **CI-008 — Architecture gate (P1):** fail on newly introduced dependency violations; maintain a reviewed baseline while removing legacy cycles. Promote to fully blocking after baseline is clean.
 - **CI-009 — Build once (P0):** build immutable web/API/worker images once, publish by digest, and promote the exact digest.
 - **CI-010 — Smoke and connectivity (P0):** test image startup, service connectivity, health, migration, and basic authenticated API behavior.
@@ -870,13 +870,13 @@ Every implementation ticket must use this structure:
 
 ### 14.1 Status semantics
 
-- \`NOT_STARTED\`: no implementation evidence.
-- \`IN_PROGRESS\`: work is actively being changed.
-- \`IMPLEMENTED\`: code exists, verification incomplete.
-- \`TESTED\`: relevant automated tests passed.
-- \`VERIFIED\`: behavior demonstrated in the required environment.
-- \`BLOCKED\`: external dependency/access prevents verification.
-- \`DEFERRED\`: intentionally postponed with owner and rationale.
+- `NOT_STARTED`: no implementation evidence.
+- `IN_PROGRESS`: work is actively being changed.
+- `IMPLEMENTED`: code exists, verification incomplete.
+- `TESTED`: relevant automated tests passed.
+- `VERIFIED`: behavior demonstrated in the required environment.
+- `BLOCKED`: external dependency/access prevents verification.
+- `DEFERRED`: intentionally postponed with owner and rationale.
 
 Do not promote a status because a task appears complete from its filename or a mocked test.
 
@@ -901,14 +901,14 @@ Do not promote a status because a task appears complete from its filename or a m
 
 ### 15.1 TypeScript standards
 
-- Strict TypeScript; avoid \`any\`. Use \`unknown\` and explicit narrowing for untrusted data.
+- Strict TypeScript; avoid `any`. Use `unknown` and explicit narrowing for untrusted data.
 - Explicit return types for public contracts and stable interfaces.
 - Prefer discriminated unions for lifecycle states and result types.
 - Validate at runtime even when TypeScript types exist.
 - Avoid unsafe casts, non-null assertions, magic values, and broad catch blocks that hide failure.
 - Prefer immutable/readonly values where mutation is not required.
 - Use consistent kebab-case filenames and established local naming conventions.
-- Keep shared types in \`packages/shared\`; never import across workspace internals through relative paths.
+- Keep shared types in `packages/shared`; never import across workspace internals through relative paths.
 
 ### 15.2 Backend patterns
 
@@ -948,7 +948,7 @@ Do not add abstraction layers without a concrete coupling, testing, or operation
 - Bound duration, memory, CPU, disk, concurrency, provider calls and output size.
 - Use safe argument arrays, not shell-string interpolation.
 - Persist output and validate it before marking work complete.
-- Clean temporary files in \`finally\`.
+- Clean temporary files in `finally`.
 - Never delete uncertain referenced objects.
 - Record renderer/provider/model/config provenance.
 - Support cancellation, heartbeat, lease expiry, retry and stale-work reconciliation.
@@ -1020,7 +1020,7 @@ Release is NO-GO if any of the following is true:
 
 The first execution pass after adopting this plan must:
 
-1. Re-run the repository and CI baseline against current \`main\`.
+1. Re-run the repository and CI baseline against current `main`.
 2. Reconcile the historical readiness matrix and QA bug register with current code and tests.
 3. Produce a current P0/P1 issue register with exact paths and reproducible evidence.
 4. Audit every frontend API client against NestJS controllers and DTOs.
