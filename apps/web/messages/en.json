@@ -150,7 +150,7 @@
       "stages": {
         "analyze": {
           "label": "Analyze",
-          "desc": "Retention checked · 6 candidate scenes found"
+          "desc": "Illustrative retention signal · candidate moments previewed"
         },
         "select": {
           "label": "Select",
@@ -226,7 +226,7 @@
         "title": "Creator-authorized retention signals",
         "description": "Uses official YouTube Analytics audience-retention reports when the connected creator account is authorized and the report is available. SpikeClip never claims access to a public heatmap API or fabricates missing data.",
         "d1": "Official YouTube Analytics retention reports",
-        "d2": "Per-second viewer engagement scores",
+        "d2": "Per-sample audience-retention metrics",
         "d3": "Normalized intensity mapping"
       },
       "merge": {
@@ -247,7 +247,7 @@
         "title": "Instant Analysis",
         "description": "Analysis is split into resumable pipeline stages. Actual processing time depends on video duration, provider latency and enabled analysis steps.",
         "d1": "Resumable, observable analysis pipeline",
-        "d2": "Millisecond algorithm execution",
+        "d2": "Versioned candidate-scoring algorithm",
         "d3": "Parallel clip generation"
       },
       "decisions": {
@@ -278,7 +278,7 @@
       },
       "s3": {
         "title": "Select Scenes",
-        "description": "Compare detected scenes ranked by engagement score and refine timing before export."
+        "description": "Compare candidate scenes ranked by available evidence and refine timing before export."
       },
       "s4": {
         "title": "Export Vertical Clips",
@@ -758,7 +758,7 @@
       "emptyTitle": "Moments will appear here",
       "emptyBody": "Add a source and press Make clips. SpikeClip combines available retention and transcript signals to propose and rank reviewable moments.",
       "title": "Moments",
-      "subtitle": "Ranked by heat. Pick the ones you want as clips.",
+      "subtitle": "Ranked by available evidence. Pick the ones you want as clips.",
       "filterAria": "Filter moments by source",
       "allSources": "All sources",
       "clearSelection": "Clear selection",
@@ -767,8 +767,8 @@
       "makeClips": "{count, plural, =0 {Make clip} one {Make # clip} other {Make # clips}}",
       "selectAria": "Select {name}",
       "deselectAria": "Deselect {name}",
-      "heatTitle": "Heat score — how strongly viewers reacted",
-      "heatSr": " heat",
+      "heatTitle": "Evidence score — strength of the available signals",
+      "heatSr": " evidence score",
       "captionLanguagesAria": "Caption languages",
       "langArabic": "Arabic",
       "langAuto": "Auto",
@@ -787,7 +787,7 @@
       "heatStrip": {
         "aria": "Moments across the video",
         "momentAria": "Moment {rank} at {range}{heat}",
-        "heatSuffix": ", heat {pct}"
+        "heatSuffix": ", evidence {pct}"
       }
     },
     "pipeline": {
