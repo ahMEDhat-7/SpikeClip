@@ -491,19 +491,19 @@ describe("executeSceneGeneration (stage 05+06)", () => {
 
     const artifact = await executeSceneGeneration(depsWith(prisma, { sceneGeneration }), ctx);
 
-    expect(sceneGeneration.generateScenes).toHaveBeenCalledWith(PROJECT_ID, SOURCE_ID);
+    expect(sceneGeneration.generateScenes).toHaveBeenCalledWith(PROJECT_ID, SOURCE_ID, "owner-1");
     expect(artifact).toEqual({ sceneCount: 7, sourceStatus: "completed" });
   });
 
   it("propagates unexpected discovery errors (transient → retried by the worker)", async () => {
     const prisma = createPrismaMock();
     const sceneGeneration = {
-      generateScenes: jest.fn().mockRejectedValue(new Error("yt-dlp timed out")),
+      generateScenes: jest.fn().mockRejectedValue(new Error("YouTube provider timed out")),
     } as unknown as SceneGenerationService;
 
     await expect(
       executeSceneGeneration(depsWith(prisma, { sceneGeneration }), ctx),
-    ).rejects.toThrow("yt-dlp timed out");
+    ).rejects.toThrow("YouTube provider timed out");
   });
 });
 
