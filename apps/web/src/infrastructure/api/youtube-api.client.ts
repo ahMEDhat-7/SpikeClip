@@ -1,17 +1,10 @@
 import type { YoutubeApiPort, YoutubeChannel, YoutubeVideo, YoutubeConnection } from "../../domain/ports/youtube-api.port";
-
-const RATE_LIMIT_MESSAGE = "Too many requests. Please wait a moment and try again.";
+import { throwApiError } from "@/lib/api-error";
 
 async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(url, { credentials: "include", ...options });
-  if (!res.ok) {
-    if (res.status === 429) {
-      throw new Error(RATE_LIMIT_MESSAGE);
-    }
-    const body = await res.json().catch(() => null);
-    throw new Error(body?.message ?? `HTTP ${res.status}`);
-  }
-  return res.json();
+  if (!res.ok) await throwApiError(res, "The YouTube request could not be completed.", { redirectOnUnauthorized: true });
+  return res.json() as Promise<T>;
 }
 
 export class YoutubeApiClient implements YoutubeApiPort {
@@ -36,8 +29,8 @@ export class YoutubeApiClient implements YoutubeApiPort {
         additionalParams: { access_type: "offline", prompt: "consent" },
       }),
     });
+    if (!res.ok) await throwApiError(res, "Could not start Google YouTube authorization.", { redirectOnUnauthorized: true });
     const body = await res.json().catch(() => null);
-    if (!res.ok) throw new Error(body?.message ?? "Could not start Google YouTube authorization.");
     if (!body?.url) throw new Error("Google did not return an authorization URL.");
     window.location.assign(body.url);
   }
