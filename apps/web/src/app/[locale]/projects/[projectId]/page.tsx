@@ -5,7 +5,7 @@
  * delivery underneath; sources, production status and usage in the rail.
  * Settings live in a side sheet so they no longer push the work down.
  */
-import { Suspense, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { useRouter } from "@/i18n/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -92,6 +92,10 @@ function ProjectDetailContent() {
   const [uploadingSourceId, setUploadingSourceId] = useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = useState(0);
   const uploadControllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => () => {
+    uploadControllerRef.current?.abort();
+  }, []);
   const [selectedSceneIds, setSelectedSceneIds] = useState<Set<string>>(new Set());
   const [exporting, setExporting] = useState(false);
   const [platform, setPlatform] = useState<PlatformId>("youtube-shorts");
