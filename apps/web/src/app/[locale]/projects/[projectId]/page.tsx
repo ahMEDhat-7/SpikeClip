@@ -28,6 +28,7 @@ import { toSettingsValues } from "@/presentation/components/projects/ProjectSett
 import { ExportPackagesCard } from "@/presentation/components/projects/ExportPackagesCard";
 import { MomentBoard } from "@/presentation/components/moments/MomentBoard";
 import type { PlatformId } from "@/domain/entities/platform";
+import { UPLOAD_MAX_SIZE_BYTES } from "@spikeclip/shared";
 import { useProjectDetails } from "@/application/hooks/use-projects";
 import { useWorkspaceLabels } from "@/i18n/workspace-labels";
 import { formatDate } from "@/i18n/format";
@@ -166,7 +167,7 @@ function ProjectDetailContent() {
   };
 
   const handleUploadSourceMedia = async (sourceId: string, file: File) => {
-    const maxBytes = 2 * 1024 * 1024 * 1024;
+    const maxBytes = UPLOAD_MAX_SIZE_BYTES;
     if (file.size <= 0 || file.size > maxBytes) {
       toastError(file.size > maxBytes ? t("toastMediaUploadTooLarge") : t("toastMediaUploadFailed"));
       return;
