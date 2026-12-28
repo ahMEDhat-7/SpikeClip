@@ -15,7 +15,9 @@ describe("closeWorkerHandles", () => {
 
     expect(calls).toEqual(["first", "second", "fourth"]);
     expect(failures).toHaveLength(1);
-    expect(failures[0]).toMatchObject({ name: "first", error: new Error("close failed") });
+    expect(failures[0]?.name).toBe("first");
+    expect(failures[0]?.error).toBeInstanceOf(Error);
+    expect((failures[0]?.error as Error).message).toBe("close failed");
   });
 
   it("resolves when every handle is absent", async () => {
