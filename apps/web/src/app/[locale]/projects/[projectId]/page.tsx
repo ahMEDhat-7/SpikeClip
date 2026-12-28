@@ -170,7 +170,9 @@ function ProjectDetailContent() {
       toastError(file.size > maxBytes ? t("toastMediaUploadTooLarge") : t("toastMediaUploadFailed"));
       return;
     }
-    if (!file.type.startsWith("video/")) {
+    const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+    const supportedExtensions = new Set(["mp4", "mov", "m4v", "webm", "mkv"]);
+    if (!file.type.startsWith("video/") && !supportedExtensions.has(extension)) {
       toastError(t("toastMediaUploadInvalidType"));
       return;
     }
