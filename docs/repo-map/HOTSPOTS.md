@@ -1,6 +1,6 @@
 # Hotspots & Architecture Observations
 
-Snapshot 2026-12-14. "Churn" = number of historical commits touching the
+Churn snapshot 2026-12-14. Architecture scan refreshed 2026-12-28. "Churn" = number of historical commits touching the
 file (full history, `git log --name-only`). Churn + size + fan-in mark
 where care is due; none of the items below are bugs by themselves.
 
@@ -23,11 +23,7 @@ prefer small, isolated steps and run the focused test suite first.
 
 ## 2. Module-level cycles / direction inversions
 
-File-level circular imports: **0** (dependency-cruiser, `no-circular` —
-passing). The module-level cycles below are *cross-module* fan-ins that
-form a loop at the coarse granularity used in `graph.mmd`; they are
-dependency-direction violations to refactor, and they are the reason
-`.dependency-cruiser.cjs` keeps the rules below.
+Latest CI architecture scan (2026-12-28): **516 modules, 686 dependencies, 136 warnings, 0 errors; 0 file-level circular imports and 7 detected module-level cycle paths across 5 recurring cycle families.** The module-level cycles below are *cross-module* fan-ins that form loops at the coarse granularity used in `graph.mmd`; they are dependency-direction violations to refactor, and they are the reason `.dependency-cruiser.cjs` keeps the rules below.
 
 - `api/infra/database ⇄ api/application`
   - `application/*module.ts` NestJS wiring registers concrete
@@ -66,20 +62,18 @@ addition (see `.dependency-cruiser.cjs` comments).
 worker bootstraps, Next.js pages, DTOs). Genuine deletion candidates among
 them worth a periodic look:
 
-- `apps/api/src/infrastructure/youtube/mcp-client.ts`,
-  `youtube-studio-mcp.service.ts`, `infrastructure/youtube/types.ts`
-  (imported cross-domain by a domain port — see §5)
+- PR #43 removed the unused `mcp-client.ts`, `youtube-studio-mcp.service.ts`,
+  and unused token-vault service. YouTube contracts now live in
+  `domain/ports/youtube.types.ts`; the infrastructure `types.ts` file is
+  retained only as a deprecated compatibility re-export.
 
 ## 5. Notable smells
 
-1. **Domain port reaches into infrastructure types.**
+1. **YouTube domain type inversion — resolved by PR #43.**
    [apps/api/src/domain/ports/youtube-studio.provider.ts](../../apps/api/src/domain/ports/youtube-studio.provider.ts)
-   imports `YoutubeChannel`/`YoutubeVideo`/analytics types from
-   `infrastructure/youtube/types.ts`. The types are pure data and belong in
-   domain (or shared); this is the one import that contradicts the
-   "domain is pure" intent, even though the current cruise rule scopes
-   domain purity to frameworks (NestJS/Prisma/BullMQ), so it passes
-   silently.
+   now imports pure contracts from `domain/ports/youtube.types.ts`.
+   Infrastructure retains a deprecated re-export for compatibility; new
+   domain code must not import from that infrastructure path.
 2. **Catch-all API proxy doubles the API surface** — any Next.js API change
    is really a NestJS change; the web route table in ENTRYPOINTS is the
    proxy, not the API.
