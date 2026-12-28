@@ -716,7 +716,9 @@
       "toastMakeClipsFailed": "Failed to make clips",
       "toastAddSourceFailed": "Failed to add source",
       "toastMediaUploaded": "Original video uploaded. Your source is ready for processing.",
-      "toastMediaUploadFailed": "Could not upload the original video. Please retry."
+      "toastMediaUploadFailed": "Could not upload the original video. Please retry.",
+      "toastMediaUploadTooLarge": "The original video exceeds the 2 GiB upload limit.",
+      "toastMediaUploadInvalidType": "Choose a supported video file."
     },
     "sources": {
       "rights": "Rights",
@@ -733,7 +735,8 @@
       "scanned": "Scanned",
       "quickScan": "Quick scan",
       "quickScanTitle": "Retention-signal scan: finds candidate moments without rendering. Full processing can add other configured signals.",
-      "uploadOriginal": "Upload original"
+      "uploadOriginal": "Upload original",
+      "uploadingOriginal": "Uploading original video"
     },
     "urlInput": {
       "invalidUrl": "Enter a valid YouTube watch, youtu.be, or embed URL.",
