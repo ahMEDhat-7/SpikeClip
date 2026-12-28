@@ -45,7 +45,8 @@ describe("useAnalyzeVideo", () => {
       await result.current.analyze("https://youtube.com/watch?v=test");
     });
 
-    expect(mockJobApi.createJob).toHaveBeenCalledWith("https://youtube.com/watch?v=test");
+    expect(mockJobApi.createJob.mock.calls[0]?.[0]).toBe("https://youtube.com/watch?v=test");
+    expect(mockJobApi.createJob.mock.calls[0]?.[1]).toBeInstanceOf(AbortSignal);
     expect(result.current.job).toEqual(mockJob);
   });
 
@@ -73,7 +74,8 @@ describe("useAnalyzeVideo", () => {
     });
 
     expect(result.current.job).toEqual(mockJob);
-    expect(mockJobApi.getJob).toHaveBeenCalledWith("job-123");
+    expect(mockJobApi.getJob.mock.calls[0]?.[0]).toBe("job-123");
+    expect(mockJobApi.getJob.mock.calls[0]?.[1]).toBeInstanceOf(AbortSignal);
   });
 
   it("resets state", () => {
