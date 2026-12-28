@@ -78,12 +78,49 @@ export class ProjectApiClient implements ProjectApiPort {
     });
   }
 
-  async uploadSourceMedia(projectId: string, sourceId: string, file: File): Promise<ProjectSource> {
+  async uploadSourceMedia(
+    projectId: string,
+    sourceId: string,
+    file: File,
+    onProgress?: (progress: number) => void,
+  ): Promise<ProjectSource> {
     const form = new FormData();
     form.append("file", file);
-    return fetchJson(`/api/projects/${projectId}/sources/${sourceId}/media`, {
-      method: "POST",
-      body: form,
+
+    // XMLHttpRequest is used only for upload progress; the same-origin proxy
+    // and cookie session remain the authorization boundary.
+    return new Promise<ProjectSource>((resolve, reject) => {
+      const request = new XMLHttpRequest();
+      request.open(
+        "POST",
+        `/api/projects/${encodeURIComponent(projectId)}/sources/${encodeURIComponent(sourceId)}/media`,
+      );
+      request.withCredentials = true;
+      request.upload.addEventListener("progress", (event) => {
+        if (event.lengthComputable && event.total > 0) {
+          onProgress?.(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+        }
+      });
+      request.addEventListener("load", () => {
+        const response = new Response(request.responseText, {
+          status: request.status,
+          statusText: request.statusText,
+          headers: { "Content-Type": request.getResponseHeader("Content-Type") ?? "application/json" },
+        });
+        if (request.status < 200 || request.status >= 300) {
+          void throwApiError(response, "The original media upload failed.", { redirectOnUnauthorized: true }).catch(reject);
+          return;
+        }
+        try {
+          resolve(JSON.parse(request.responseText) as ProjectSource);
+          onProgress?.(100);
+        } catch {
+          reject(new Error("The server returned an invalid upload response."));
+        }
+      });
+      request.addEventListener("error", () => reject(new Error("Upload connection failed. Check your network and try again.")));
+      request.addEventListener("abort", () => reject(new Error("Upload was cancelled.")));
+      request.send(form);
     });
   }
 
