@@ -1,155 +1,96 @@
 # Contributing to SpikeClip
 
-Thanks for your interest in contributing! This guide covers code style, conventions, and workflow.
+Thanks for contributing. This guide describes the repository workflow and engineering conventions.
 
-## Code Style
+## Engineering standards
 
-- **TypeScript strict mode** — No `any` types allowed. Every value must have an explicit type.
-- **Clean Architecture** — Follow the layer order: `domain/` → `application/` → `infrastructure/` → `presentation/`
-- **Import from `@spikeclip/shared`** — Use path aliases, never relative imports across packages.
-- **Functional code** — Prefer pure functions. Use classes only when framework requires it (NestJS controllers, services).
-- **No comments** — Code should be self-documenting. Comments are only added when explicitly requested.
+The authoritative standards are:
+- [Master Engineering Roadmap](docs/MASTER-ENGINEERING-ROADMAP.md)
+- [Engineering Standards](docs/ENGINEERING-STANDARDS.md)
+- [Backend Readiness Matrix](docs/BACKEND-READINESS-MATRIX.md)
+- [Production Readiness](docs/PRODUCTION-READINESS.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Pipeline Specification](docs/PIPELINE-SPECIFICATION.md)
 
-## Adding New Endpoints
+Key rules:
+- TypeScript strict mode; do not introduce any.
+- Clean Architecture dependency direction: Presentation → Application → Domain; Infrastructure implements inner-layer interfaces.
+- Validate HTTP, environment, queue, provider, AI, upload, and editing inputs at runtime.
+- Keep controllers thin and business invariants in domain/application logic.
+- Enforce ownership and tenant authorization server-side.
+- Workers must be idempotent, bounded, recoverable, observable, and clean up temporary resources.
+- Never fabricate provider data or process unauthorized/incomplete media.
+- Use comments for non-obvious rationale and constraints; avoid comments that merely restate code.
+- Follow existing workspace conventions and avoid unnecessary style churn.
 
-When adding a new API endpoint:
+## Pull requests
 
-1. Create the DTO with `@ApiProperty` decorators for Swagger
-2. Add `@ApiOperation`, `@ApiResponse`, `@ApiBearerAuth` decorators to the controller method
-3. Update `API.md` with the new endpoint documentation
-4. Add the endpoint tag to `DocumentBuilder` in `main.ts` if creating a new controller
-5. Write unit tests for the use case and integration tests for the controller
+The repository uses a main-centered pull-request workflow. Create a short-lived feature/fix/docs branch from the latest main, then open a PR targeting main. Do not assume a develop branch exists.
 
-## Git Conventions
+```bash
+git checkout main
+git pull --ff-only
+git checkout -b feat/short-description
+```
+
+Before opening a PR:
+1. Inspect affected package scripts and run relevant format/lint/typecheck/test/build commands.
+2. Add regression tests for behavior and failure paths.
+3. Validate Prisma schema/migrations when applicable.
+4. Review the complete diff, including security and data-loss risks.
+5. Update documentation and readiness status with evidence.
+
+PR requirements:
+- Explain user/business impact and implementation approach.
+- Document migrations, security/authorization implications, and operational effects.
+- List tests and checks actually run.
+- State external verification limitations and remaining risks.
+- Keep changes cohesive and reviewable.
+- Do not merge until all required CI/security checks pass.
+- Verify the merged commit on main.
+
+## Commit conventions
 
 | Prefix | Usage |
-|--------|-------|
-| `feat:` | New feature |
-| `fix:` | Bug fix |
-| `chore:` | Maintenance, config, dependencies |
-| `docs:` | Documentation changes |
-| `refactor:` | Code restructuring without behavior change |
-| `test:` | Adding or updating tests |
-| `style:` | Formatting, no code change |
-| `ci:` | CI/CD changes |
+|---|---|
+| feat: | Feature |
+| fix: | Bug fix |
+| chore: | Maintenance/configuration |
+| docs: | Documentation |
+| refactor: | Behavior-preserving restructuring |
+| test: | Tests |
+| style: | Formatting-only |
+| ci: | CI/CD |
 
-Examples:
-```
-feat: add clip export endpoint
-fix: resolve Redis password authentication
-chore: update dependencies
-docs: add API reference
-```
-
-## Branch Strategy (GitFlow-inspired)
-
-| Branch | Purpose | Protection |
-|--------|---------|------------|
-| `main` | Production releases only | ✅ Ruleset (5 checks, linear, 1 review) |
-| `develop` | Integration / staging | ✅ Ruleset (5 checks, linear, 1 review) |
-| `feature/*` | New features | ❌ |
-| `fix/*` | Bug fixes | ❌ |
-| `hotfix/*` | Urgent production fixes | ❌ |
-| `release/*` | Release preparation (version bump, changelog) | ❌ |
-
-### Workflow
-
-1. **Start from `develop`**:
-   ```bash
-   git checkout develop && git pull && git checkout -b feature/your-feature-name
-   ```
-
-2. **Make changes** following code style
-
-3. **Run checks locally**:
-   ```bash
-   pnpm lint
-   pnpm test
-   ```
-
-4. **Commit with conventional format**:
-   ```bash
-   git commit -m "feat: add clip export endpoint"
-   ```
-
-5. **Open PR to `develop`** — not `main`
-
-6. **CI runs automatically** — all 5 checks must pass:
-   - Lint & Type Check
-   - Prisma Schema Validation
-   - Unit Tests
-   - Security Audit
-   - Build All Packages
-
-7. **At least 1 approving review required** before merge
-
-8. **Squash merge** — keeps linear history
-
-### Hotfixes (Urgent Production Fixes)
+## Development setup
 
 ```bash
-# From main
-git checkout main && git pull && git checkout -b hotfix/critical-bug
-
-# Fix, test, PR to main
-# After merge to main, backport to develop:
-git checkout develop && git pull && git merge main
-```
-
-### Releases
-
-```bash
-# From develop
-git checkout develop && git pull && git checkout -b release/v1.2.0
-
-# Update version, changelog, PR to main AND develop
-# After merge, tag release on main
-```
-
-## Development Setup
-
-```bash
-git clone git@github.com:ahmedhat/SpikeClip.git
-cd spikeclips
-pnpm install
+git clone https://github.com/ahMEDhat-7/SpikeClip.git
+cd SpikeClip
+pnpm install --frozen-lockfile
 ./scripts/dev.sh
-cp .env.example apps/api/.env
-pnpm --filter @spikeclip/api prisma:migrate
-pnpm dev
 ```
 
-## Running Tests
+Use the repository's current .env.example and local runbook for environment configuration. Never commit secrets or production credentials.
+
+## Tests
+
+Inspect package scripts before running commands. Typical workspace commands include:
 
 ```bash
-pnpm test                                    # All packages
-pnpm --filter @spikeclip/shared test        # Algorithm only
-pnpm --filter @spikeclip/api test           # API unit tests
-pnpm --filter @spikeclip/api test:e2e       # API E2E tests
-pnpm --filter @spikeclip/web test           # Frontend tests
+pnpm lint
+pnpm test
+pnpm --filter @spikeclip/shared test
+pnpm --filter @spikeclip/api test
+pnpm --filter @spikeclip/api test:e2e
 ```
 
-## Project Structure
+Not every package necessarily exposes every script; use the actual package manifest as the source of truth.
 
-```
-SpikeClip/
-├── apps/
-│   ├── api/            # NestJS 11 backend
-│   │   └── src/
-│   │       ├── domain/         # Entities, value objects, repository interfaces
-│   │       ├── application/    # Use cases, DTOs, mappers
-│   │       ├── infrastructure/ # Database, storage, external services, workers
-│   │       └── presentation/   # Controllers (API)
-│   └── web/            # Next.js 16 frontend
-│       └── src/
-│           ├── domain/         # Ports (interfaces)
-│           ├── application/    # Hooks, use cases
-│           ├── infrastructure/ # API clients
-│           └── presentation/   # Components, pages
-├── packages/
-│   └── shared/         # Shared types + spike algorithm
-├── deploy/             # VPS deployment (systemd, nginx, scripts)
-├── docker/             # Nginx config for Docker
-├── scripts/            # dev.sh, prod.sh
-├── docs/               # PRD, plan, tasks
-└── docker-compose.yml  # Full stack (all services)
-```
+## Repository layout
+
+- apps/api: NestJS backend, domain/application/infrastructure/presentation.
+- apps/web: Next.js frontend.
+- packages/shared: shared contracts and deterministic algorithms.
+- docs: product, architecture, pipeline, standards, readiness, and operations.
+- deploy, docker, scripts: deployment and infrastructure tooling.

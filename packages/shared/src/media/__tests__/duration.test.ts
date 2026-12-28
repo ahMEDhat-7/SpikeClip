@@ -15,7 +15,7 @@ describe("parseSourceDuration", () => {
     expect(parseSourceDuration("P1DT2H")).toBe(93_600);
   });
 
-  it("parses yt-dlp seconds (number and numeric string)", () => {
+  it("parses numeric seconds (number and numeric string)", () => {
     expect(parseSourceDuration(1_234)).toBe(1_234);
     expect(parseSourceDuration(1_234.6)).toBe(1_235);
     expect(parseSourceDuration("3600")).toBe(3_600);
