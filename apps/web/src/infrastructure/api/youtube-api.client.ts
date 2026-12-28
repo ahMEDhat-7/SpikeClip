@@ -8,8 +8,8 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
 }
 
 export class YoutubeApiClient implements YoutubeApiPort {
-  async getStatus(): Promise<{ connected: boolean; connections: YoutubeConnection[] }> {
-    return fetchJson("/api/youtube/status");
+  async getStatus(signal?: AbortSignal): Promise<{ connected: boolean; connections: YoutubeConnection[] }> {
+    return fetchJson("/api/youtube/status", { signal });
   }
 
   async connect(): Promise<void> {
@@ -35,27 +35,27 @@ export class YoutubeApiClient implements YoutubeApiPort {
     window.location.assign(body.url);
   }
 
-  async getChannel(): Promise<YoutubeChannel> {
-    return fetchJson("/api/youtube/channel");
+  async getChannel(signal?: AbortSignal): Promise<YoutubeChannel> {
+    return fetchJson("/api/youtube/channel", { signal });
   }
 
-  async listVideos(options?: { maxResults?: number; pageToken?: string }): Promise<{ items: YoutubeVideo[]; nextPageToken?: string }> {
+  async listVideos(options?: { maxResults?: number; pageToken?: string }, signal?: AbortSignal): Promise<{ items: YoutubeVideo[]; nextPageToken?: string }> {
     const params = new URLSearchParams();
     if (options?.maxResults) params.set("max_results", options.maxResults.toString());
     if (options?.pageToken) params.set("page_token", options.pageToken);
     const qs = params.toString();
-    return fetchJson(`/api/youtube/videos${qs ? `?${qs}` : ""}`);
+    return fetchJson(`/api/youtube/videos${qs ? `?${qs}` : ""}`, { signal });
   }
 
-  async getVideo(videoId: string): Promise<YoutubeVideo> {
-    return fetchJson(`/api/youtube/videos/${videoId}`);
+  async getVideo(videoId: string, signal?: AbortSignal): Promise<YoutubeVideo> {
+    return fetchJson(`/api/youtube/videos/${encodeURIComponent(videoId)}`, { signal });
   }
 
   async sync(connectionId: string): Promise<{ synced: boolean }> {
-    return fetchJson(`/api/youtube/sync/${connectionId}`, { method: "POST" });
+    return fetchJson(`/api/youtube/sync/${encodeURIComponent(connectionId)}`, { method: "POST" });
   }
 
   async disconnect(connectionId: string): Promise<void> {
-    await fetchJson(`/api/youtube/disconnect/${connectionId}`, { method: "DELETE" });
+    await fetchJson(`/api/youtube/disconnect/${encodeURIComponent(connectionId)}`, { method: "DELETE" });
   }
 }
