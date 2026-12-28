@@ -149,7 +149,7 @@ export interface ProjectApiPort {
   addSource(projectId: string, videoId: string): Promise<ProjectSource>;
   addSourceByUrl(projectId: string, url: string): Promise<ProjectSource>;
   confirmSourceRights(projectId: string, sourceId: string): Promise<ProjectSource>;
-  uploadSourceMedia(projectId: string, sourceId: string, file: File, onProgress?: (progress: number) => void): Promise<ProjectSource>;
+  uploadSourceMedia(projectId: string, sourceId: string, file: File, onProgress?: (progress: number) => void, signal?: AbortSignal): Promise<ProjectSource>;
   removeSource(projectId: string, sourceId: string): Promise<void>;
   listScenes(projectId: string): Promise<ProjectScene[]>;
   generateScenes(projectId: string, sourceId: string): Promise<{ status: string; bullJobId?: string; sourceId?: string; message?: string }>;
