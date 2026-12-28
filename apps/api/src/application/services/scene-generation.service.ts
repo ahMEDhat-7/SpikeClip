@@ -2,7 +2,7 @@ import { Injectable, Logger, Inject, Optional } from "@nestjs/common";
 import { PROJECT_SOURCE_REPOSITORY, type ProjectSourceRepository } from "../../domain/repositories/project-source.repository";
 import { PROJECT_SCENE_REPOSITORY, type ProjectSceneRepository } from "../../domain/repositories/project-scene.repository";
 import { YOUTUBE_STUDIO_PROVIDER, type YoutubeStudioProvider } from "../../domain/ports/youtube-studio.provider";
-import { generateFallbackScenes, overlapRatio } from "@spikeclip/shared";
+import { extractTopScenes, generateFallbackScenes, overlapRatio, type HeatmapSpike } from "@spikeclip/shared";
 import { SemanticMomentsService } from "./semantic-moments.service";
 
 /**
@@ -22,6 +22,41 @@ function parseIsoDurationSeconds(value: string): number {
   return Number(match[1] ?? 0) * 3600 + Number(match[2] ?? 0) * 60 + Number(match[3] ?? 0);
 }
 
+type RetentionPoint = Awaited<ReturnType<YoutubeStudioProvider["getVideoRetention"]>>[number];
+
+function buildRetentionSpikes(points: RetentionPoint[], durationSec: number): HeatmapSpike[] {
+  const byRatio = new Map<number, RetentionPoint>();
+  for (const point of points) {
+    if (
+      Number.isFinite(point.elapsedVideoTimeRatio) &&
+      point.elapsedVideoTimeRatio >= 0 &&
+      point.elapsedVideoTimeRatio < 1 &&
+      Number.isFinite(point.audienceWatchRatio) &&
+      point.audienceWatchRatio > 0
+    ) {
+      // Keep one deterministic sample per elapsed-time position.
+      byRatio.set(point.elapsedVideoTimeRatio, point);
+    }
+  }
+
+  const ordered = [...byRatio.values()].sort(
+    (a, b) => a.elapsedVideoTimeRatio - b.elapsedVideoTimeRatio,
+  );
+  return ordered.flatMap((point, index) => {
+    const nextRatio = ordered[index + 1]?.elapsedVideoTimeRatio ?? 1;
+    const start_time = Math.max(0, Math.floor(point.elapsedVideoTimeRatio * durationSec));
+    const end_time = Math.min(durationSec, Math.ceil(nextRatio * durationSec));
+    if (end_time <= start_time) return [];
+    return [{ start_time, end_time, value: point.audienceWatchRatio }];
+  });
+}
+
+function validReportDate(value: string | null | undefined): string | null {
+  if (typeof value !== "string" || !/^\\d{4}-\\d{2}-\\d{2}/.test(value)) return null;
+  const date = value.slice(0, 10);
+  return Number.isNaN(Date.parse(date)) ? null : date;
+}
+
 @Injectable()
 export class SceneGenerationService {
   private readonly logger = new Logger(SceneGenerationService.name);
@@ -35,7 +70,7 @@ export class SceneGenerationService {
     @Optional() private readonly momentsService?: SemanticMomentsService,
   ) {}
 
-  async generateScenes(projectId: string, sourceId: string): Promise<{ sceneCount: number; sourceStatus: string }> {
+  async generateScenes(projectId: string, sourceId: string, userId?: string): Promise<{ sceneCount: number; sourceStatus: string }> {
     const source = await this.sourceRepo.findById(sourceId);
     if (!source || source.projectId !== projectId) {
       throw new Error("Source not found");
@@ -52,8 +87,16 @@ export class SceneGenerationService {
         viewCount: Number(metadata.viewCount) || 0,
         uploadDate: metadata.publishedAt,
         channelName: metadata.channelTitle,
+        retention: {
+          status: retentionStatus,
+          provider: retentionStatus === "available" ? "youtube-analytics" : null,
+          sampleCount: retentionPoints.length,
+          startDate,
+          endDate,
+        },
       };
 
+      const durationSec = parseIsoDurationSeconds(metadata.duration);
       const persist: Array<{
         startTime: number;
         endTime: number;
@@ -62,23 +105,76 @@ export class SceneGenerationService {
         analysisJson: Record<string, unknown>;
       }> = [];
 
-      this.logger.log(`YouTube retention is not exposed by public metadata for source ${sourceId}; using duration fallback`);
-      const fallbackScenes = generateFallbackScenes(parseIsoDurationSeconds(metadata.duration));
-      for (const scene of fallbackScenes) {
+      let retentionStatus: "not_requested" | "unavailable" | "no_report" | "available" = "not_requested";
+      let retentionPoints: RetentionPoint[] = [];
+      const startDate = validReportDate(source.publishedAt) ?? validReportDate(metadata.publishedAt);
+      const endDate = new Date().toISOString().slice(0, 10);
+
+      if (userId && startDate && startDate <= endDate && durationSec > 0) {
+        try {
+          retentionPoints = await this.youtube.getVideoRetention(userId, source.youtubeVideoId, startDate, endDate);
+          retentionStatus = retentionPoints.length > 0 ? "available" : "no_report";
+        } catch (error) {
+          // Retention is an optional, creator-authorized signal. Missing
+          // account scopes, non-owned videos, unavailable reports, quota or
+          // provider outages must not block the authorized-media pipeline.
+          retentionStatus = "unavailable";
+          this.logger.warn(
+            "Creator retention unavailable for source " + sourceId + ": " +
+            (error instanceof Error ? error.name : "provider_error"),
+          );
+        }
+      }
+
+      const retentionSpikes = buildRetentionSpikes(retentionPoints, durationSec);
+      const retentionScenes = retentionSpikes.length > 0 ? extractTopScenes(retentionSpikes) : [];
+      for (const scene of retentionScenes) {
+        const samples = retentionPoints.filter((point) =>
+          point.elapsedVideoTimeRatio >= scene.start_time / durationSec &&
+          point.elapsedVideoTimeRatio <= scene.end_time / durationSec,
+        );
         persist.push({
           startTime: scene.start_time,
           endTime: scene.end_time,
           duration: scene.duration,
           score: scene.score,
           analysisJson: {
-            discovery: "fallback",
+            discovery: "youtube_analytics_retention",
+            provider: "youtube-analytics",
+            metrics: ["audienceWatchRatio", "relativeRetentionPerformance"],
+            confidence: scene.confidence,
             peakIntensity: scene.peak_intensity,
             avgIntensity: scene.avg_intensity,
-            confidence: scene.confidence,
-            capped: scene.capped,
-            explanation: scene.explanation,
+            sampleCount: samples.length,
+            relativeRetentionPerformance: samples.length > 0
+              ? samples.reduce((sum, point) => sum + point.relativeRetentionPerformance, 0) / samples.length
+              : null,
           },
         });
+      }
+
+      if (persist.length === 0) {
+        this.logger.log(
+          "No usable creator-retention candidates for source " + sourceId +
+          "; using explicitly labelled duration fallback",
+        );
+        const fallbackScenes = generateFallbackScenes(durationSec);
+        for (const scene of fallbackScenes) {
+          persist.push({
+            startTime: scene.start_time,
+            endTime: scene.end_time,
+            duration: scene.duration,
+            score: scene.score,
+            analysisJson: {
+              discovery: "fallback",
+              peakIntensity: scene.peak_intensity,
+              avgIntensity: scene.avg_intensity,
+              confidence: scene.confidence,
+              capped: scene.capped,
+              explanation: scene.explanation,
+            },
+          });
+        }
       }
 
       // Transcript-driven candidates (FR-008): appended only when they do not
