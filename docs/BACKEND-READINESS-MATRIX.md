@@ -34,12 +34,12 @@ This is a living audit register. Statuses must be updated only with evidence. Th
 | Domain | Required audit/implementation | Status | Acceptance evidence |
 |---|---|---|---|
 | API contracts | DTOs, response mapping, pagination, errors | IN_PROGRESS | Contract tests and OpenAPI review |
-| Domain boundaries | No framework/provider leakage | IN_PROGRESS | Architecture rules and dependency audit |
+| Domain boundaries | No framework/provider leakage | IN_PROGRESS | PR #43 moved YouTube contracts into the domain and removed orphan adapters; latest architecture baseline is 136 warnings/5 cycles. Continue resolving cycles and dependency violations before making the gate blocking. |
 | Ownership | Project/source/clip/export/account checks | IN_PROGRESS | Cross-user and cross-tenant denial tests |
 | OAuth lifecycle | Scopes, state, refresh, revoke, reconnect, disconnect | IN_PROGRESS | Token lifecycle tests + staging OAuth |
-| Token authority | Reconcile Better Auth and token vault | IN_PROGRESS | One documented owner and concurrency tests |
+| Token authority | Reconcile Better Auth and token vault | IMPLEMENTED | Better Auth is the sole active token authority; encryptOAuthTokens is enabled and production requires TOKEN_ENCRYPTION_KEY. PR #43 removed the unused vault path; token rotation/concurrency and live OAuth still require staging verification. |
 | YouTube Data API | Metadata, pagination, cache, quota | IMPLEMENTED | Adapter tests + staging API test |
-| YouTube Analytics | Authorized reports and provenance | IMPLEMENTED | Report contract tests + eligible-channel staging |
+| YouTube Analytics | Authorized reports and provenance | TESTED | PR #47 connects audienceWatchRatio/relativeRetentionPerformance to project discovery with explicit fallback and provenance; automated tests pass. Eligible-channel staging verification remains blocked. |
 | Media upload | Signature/size/codec/duration/rights validation | IN_PROGRESS | Invalid media and ownership regression tests |
 | Object storage | Private keys, signed URLs, checksum, cleanup | IN_PROGRESS | MinIO integration and failure injection |
 | Pipeline stages | Contracts, transitions, artifacts, retryability | IN_PROGRESS | Stage-by-stage matrix and integration tests |
@@ -47,17 +47,17 @@ This is a living audit register. Statuses must be updated only with evidence. Th
 | Worker lifecycle | Idempotency, retries, cancellation, cleanup | IN_PROGRESS | Per-worker failure and restart tests |
 | AI providers | Runtime schema validation and provenance | IN_PROGRESS | Invalid-response and timeout tests |
 | Spike algorithm | Deterministic scoring and boundary handling | IMPLEMENTED | Golden vectors and edge-case tests |
-| Clip discovery | Completeness, evidence, confidence | IN_PROGRESS | Representative labeled-media evaluation |
+| Clip discovery | Completeness, evidence, confidence | TESTED | PR #47 project-pipeline retention integration and fallback tests pass. Representative labeled-media quality evaluation, confidence calibration, and production evaluation remain outstanding. |
 | Editing | Versioned EDL and typed commands | IMPLEMENTED | Persistence and render round-trip tests |
 | Rendering | Safe process execution and output QA | IMPLEMENTED | Real FFmpeg integration and output validation |
 | Captions | Arabic RTL, English, mixed scripts | IN_PROGRESS | Font/render golden tests |
-| Exports | Durable artifact, ownership, signed link, recovery | IN_PROGRESS | Worker tests and staging export |
+| Exports | Durable artifact, ownership, signed link, recovery | TESTED | PR #46 adds ambiguous upload/DB commit recovery and three worker lifecycle regression tests; CI passes. Real staging export, authorization, signed-download, and retention checks remain blocked. |
 | Billing | Reservation/commit/release idempotency | IN_PROGRESS | Concurrent and duplicate-operation tests |
 | Tenancy | Organization and resource boundaries | IN_PROGRESS | Cross-tenant authorization suite |
 | Data retention | Source/derived/export/credential deletion | IMPLEMENTED | Retention worker tests + staging lifecycle |
 | Observability | Logs, metrics, tracing, alerts | IN_PROGRESS | Dashboard and alert verification |
 | Backups | Backup, restore, integrity drill | IMPLEMENTED | CI backup/restore job; production restore still required |
-| CI/CD | Non-duplicated checks, artifact promotion, rollback | IN_PROGRESS | Workflow graph review and deployment evidence |
+| CI/CD | Non-duplicated checks, artifact promotion, rollback | IMPLEMENTED | PR #44 makes CD call reusable CI before Docker build/publish/deploy and removes duplicate main-push CI. Main workflow is exercising the new gate; artifact promotion, VPS deployment, and rollback still need observed staging evidence. |
 
 ## Required audit record per module
 
