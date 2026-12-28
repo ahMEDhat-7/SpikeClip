@@ -157,6 +157,44 @@ describe("PipelineRunPanel (S-C C5)", () => {
     expect(cancel).toHaveBeenCalledWith("run-1111-2222");
   });
 
+  it("refreshes project details when a run transitions from active to terminal", async () => {
+    const onRunSettled = jest.fn();
+    const activeRun = makeRun();
+    const terminalRun = makeRun({ status: "completed", currentStage: null });
+    mockedHook.mockReturnValue({
+      runs: [activeRun],
+      activeRun,
+      loading: false,
+      error: null,
+      starting: false,
+      cancelling: false,
+      start: jest.fn(),
+      cancel: jest.fn(),
+      refresh: jest.fn(),
+    });
+
+    const view = renderWithIntl(
+      <PipelineRunPanel projectId="proj-1" sources={sources} onRunSettled={onRunSettled} />,
+    );
+
+    mockedHook.mockReturnValue({
+      runs: [terminalRun],
+      activeRun: null,
+      loading: false,
+      error: null,
+      starting: false,
+      cancelling: false,
+      start: jest.fn(),
+      cancel: jest.fn(),
+      refresh: jest.fn(),
+    });
+    view.rerender(
+      <PipelineRunPanel projectId="proj-1" sources={sources} onRunSettled={onRunSettled} />,
+    );
+
+    await waitFor(() => expect(onRunSettled).toHaveBeenCalledTimes(1));
+  });
+
   it("hides cancel for terminal runs", () => {
     renderPanel({ runs: [makeRun({ status: "completed", currentStage: null })] });
     expect(screen.queryByRole("button", { name: /Cancel run/ })).not.toBeInTheDocument();
