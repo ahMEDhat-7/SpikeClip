@@ -9,25 +9,12 @@ import type {
   StartPipelineRunBody,
   ExportPackageView,
 } from "../../domain/ports/project-api.port";
-import { redirectToLoginOnUnauthorized } from "@/lib/callback-url";
-
-const RATE_LIMIT_MESSAGE = "Too many requests. Please wait a moment and try again.";
+import { throwApiError } from "@/lib/api-error";
 
 async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(url, { credentials: "include", ...options });
-  if (!res.ok) {
-    if (res.status === 429) {
-      throw new Error(RATE_LIMIT_MESSAGE);
-    }
-    const body = await res.json().catch(() => null);
-    // S-C (C3): an expired session returns 401 — recover to the login page
-    // with this location as callback instead of dead-ending on "HTTP 401".
-    if (res.status === 401 && typeof window !== "undefined") {
-      redirectToLoginOnUnauthorized(window.location.pathname);
-    }
-    throw new Error(body?.message ?? `HTTP ${res.status}`);
-  }
-  return res.json();
+  if (!res.ok) await throwApiError(res, "The request could not be completed.", { redirectOnUnauthorized: true });
+  return res.json() as Promise<T>;
 }
 
 export class ProjectApiClient implements ProjectApiPort {
