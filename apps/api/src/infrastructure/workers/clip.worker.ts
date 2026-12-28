@@ -7,7 +7,7 @@ import { CaptionOverlay, MusicMixConfig } from "../../domain/services/video-proc
 import { randomUUID } from "crypto";
 import { execFile } from "child_process";
 import { promisify } from "util";
-import { unlink, mkdir, stat, access, rename, writeFile } from "fs/promises";
+import { unlink, mkdir, mkdtemp, rm, stat, access, rename, writeFile } from "fs/promises";
 import { join } from "path";
 import type { StudioAction } from "@spikeclip/shared";
 import {
@@ -80,6 +80,10 @@ export function createClipWorker(
       logger.log(`Processing clip ${clipId} (scene ${sceneIndex}) for job ${jobId}`);
 
       await mkdir(TMP_DIR, { recursive: true });
+      // Each attempt gets isolated files so retries cannot collide.
+      const workDir = await mkdtemp(join(TMP_DIR, `clip-${clipId}-`));
+      let uploadedStorageKey: string | null = null;
+      let completionCommitted = false;
 
       try {
         await prisma.clip.update({
@@ -89,11 +93,11 @@ export function createClipWorker(
 
         publishClipProgress(jobId, clipId, 5, "acquiring_source");
 
-        const tmpInput = join(TMP_DIR, `${clipId}-source.mp4`);
-        const tmpCropped = join(TMP_DIR, `${clipId}-cropped.mp4`);
-        const tmpCaptions = join(TMP_DIR, `${clipId}-captions.mp4`);
-        const tmpEffects = join(TMP_DIR, `${clipId}-effects.mp4`);
-        const tmpOutput = join(TMP_DIR, `${clipId}-output.mp4`);
+        const tmpInput = join(workDir, "source.mp4");
+        const tmpCropped = join(workDir, "cropped.mp4");
+        const tmpCaptions = join(workDir, "captions.mp4");
+        const tmpEffects = join(workDir, "effects.mp4");
+        const tmpOutput = join(workDir, "output.mp4");
 
         const duration = endTime - startTime;
 
@@ -177,7 +181,7 @@ export function createClipWorker(
         // Step 4.5: Apply StudioActions
         if (actions && actions.length > 0) {
           if (!ffmpeg) throw new Error("Studio editing actions are unavailable on this worker.");
-          const actionsOutput = join(TMP_DIR, `${clipId}-actions.mp4`);
+          const actionsOutput = join(workDir, "actions.mp4");
           await ffmpeg.applyStudioActions(
             currentFile,
             actionsOutput,
@@ -199,7 +203,7 @@ export function createClipWorker(
           if (!ffmpeg) throw new Error("Audio mixing is unavailable on this worker.");
           const musicSignedUrl = await storage.getSignedUrl(music.fileKey, MUSIC_SIGNED_URL_TTL);
           const sanitizedKey = music.fileKey.replace(/[^a-zA-Z0-9._-]/g, "_");
-          const musicPath = join(TMP_DIR, `${clipId}-music-${sanitizedKey}`);
+          const musicPath = join(workDir, `music-${sanitizedKey}`);
           const response = await fetch(musicSignedUrl);
           if (!response.ok) throw new Error(`Failed to download music: ${response.status}`);
           const buffer = Buffer.from(await response.arrayBuffer());
@@ -219,6 +223,8 @@ export function createClipWorker(
 
         // Step 7: Upload to storage
         const storageKey = `${CLIPS_STORAGE_PREFIX}${jobId}/${sceneIndex}-${randomUUID().slice(0, 8)}.mp4`;
+        // Track before the call: object storage may commit even if its response is lost.
+        uploadedStorageKey = storageKey;
         await storage.uploadFromFile(tmpOutput, storageKey, MimeTypes.VIDEO_MP4);
         const fileUrl = storageKey;
         const fileSize = (await stat(tmpOutput)).size;
@@ -237,20 +243,11 @@ export function createClipWorker(
             completedAt: new Date(),
           },
         });
+        completionCommitted = true;
 
         publishClipProgress(jobId, clipId, 100, "completed");
 
-        // Step 9: Cleanup temp files
-        await unlink(tmpInput).catch(() => {});
-        await unlink(tmpCropped).catch(() => {});
-        await unlink(tmpCaptions).catch(() => {});
-        await unlink(tmpEffects).catch(() => {});
-        await unlink(join(TMP_DIR, `${clipId}-actions.mp4`)).catch(() => {});
-        await unlink(tmpOutput).catch(() => {});
-        if (music) {
-          const sanitizedKey = music.fileKey.replace(/[^a-zA-Z0-9._-]/g, "_");
-          await unlink(join(TMP_DIR, `${clipId}-music-${sanitizedKey}`)).catch(() => {});
-        }
+        // Temporary files are removed in finally, including retry failures.
 
         // Step 10: Cleanup shared source when all clips for this job are done
         try {
@@ -267,6 +264,23 @@ export function createClipWorker(
 
         logger.log(`Completed clip ${clipId}: ${fileUrl}`);
       } catch (error) {
+        if (uploadedStorageKey) {
+          try {
+            const persisted = await prisma.clip.findUnique({
+              where: { id: clipId },
+              select: { fileUrl: true, status: true },
+            });
+            if (persisted?.fileUrl === uploadedStorageKey && persisted.status === ClipStatus.COMPLETED) {
+              completionCommitted = true;
+              logger.warn(`Recovered ambiguous clip completion commit for ${clipId}`);
+              return;
+            }
+          } catch {
+            // Do not overwrite a possibly committed completion with FAILED.
+            logger.error(`Could not verify clip completion for ${clipId}; leaving database state unchanged`);
+            throw error;
+          }
+        }
         const raw = error instanceof Error ? error.message : "Unknown error";
         const message = raw
           .replace(/\/[^\s:]+/g, "[path]")
@@ -287,11 +301,31 @@ export function createClipWorker(
         // Let BullMQ apply the configured retry/backoff instead of recording a
         // successful queue completion for a failed render.
         throw error;
+      } finally {
+        await rm(workDir, { recursive: true, force: true }).catch((cleanupError: unknown) => {
+          logger.warn(`Temporary clip workspace cleanup failed for ${clipId}: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`);
+        });
+        if (uploadedStorageKey && !completionCommitted) {
+          try {
+            const persisted = await prisma.clip.findUnique({
+              where: { id: clipId },
+              select: { fileUrl: true },
+            });
+            if (persisted?.fileUrl !== uploadedStorageKey) {
+              await storage.delete(uploadedStorageKey).catch((cleanupError: unknown) => {
+                logger.warn(`Unreferenced clip output cleanup failed for ${clipId}: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`);
+              });
+            }
+          } catch {
+            // An unavailable DB read is not proof that the object is unused.
+            logger.error(`Could not verify clip output reference for ${clipId}; preserving ${uploadedStorageKey}`);
+          }
+        }
       }
     },
     {
       connection: connectionOptions,
-      concurrency: parseInt(process.env.CLIP_WORKER_CONCURRENCY || "3"),
+      concurrency: Math.max(1, Number.parseInt(process.env.CLIP_WORKER_CONCURRENCY || "3", 10) || 3),
     }
   );
 

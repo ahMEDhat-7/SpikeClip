@@ -44,6 +44,44 @@ describe("SourceService official YouTube metadata ingestion", () => {
   });
 
 
+  it("keeps uploaded media when the database committed but the update response failed", async () => {
+    const { service, sourceRepo, storage } = makeService();
+    const persisted = {
+      id: "source-1", projectId: "project-1", rightsConfirmed: true,
+      mediaStatus: "available", storageKey: "placeholder",
+      toRaw: () => ({ mediaStatus: "available", storageKey: "committed-object" }),
+    };
+    sourceRepo.findById
+      .mockResolvedValueOnce({ id: "source-1", projectId: "project-1", rightsConfirmed: true })
+      .mockImplementationOnce(async () => {
+        const uploadedKey = String((sourceRepo.update.mock.calls[0]?.[1] as { storageKey?: string })?.storageKey);
+        return { ...persisted, storageKey: uploadedKey };
+      });
+    sourceRepo.update.mockRejectedValueOnce(new Error("connection reset after commit"));
+
+    const result = await service.uploadAuthorizedMedia("user-1", "project-1", "source-1", {
+      path: "/tmp/video.mp4", size: 1024, mimetype: "video/mp4", originalname: "video.mp4",
+    });
+
+    expect(result.mediaStatus).toBe("available");
+    expect(storage.delete).not.toHaveBeenCalled();
+  });
+
+  it("preserves uploaded media when database state cannot be verified", async () => {
+    const { service, sourceRepo, storage } = makeService();
+    sourceRepo.findById
+      .mockResolvedValueOnce({ id: "source-1", projectId: "project-1", rightsConfirmed: true })
+      .mockRejectedValue(new Error("database unavailable"));
+    sourceRepo.update.mockRejectedValue(new Error("connection reset"));
+
+    await expect(service.uploadAuthorizedMedia("user-1", "project-1", "source-1", {
+      path: "/tmp/video.mp4", size: 1024, mimetype: "video/mp4", originalname: "video.mp4",
+    })).rejects.toThrow(BadRequestException);
+
+    expect(storage.uploadFromFile).toHaveBeenCalledTimes(1);
+    expect(storage.delete).not.toHaveBeenCalled();
+  });
+
   it("rejects malformed IDs before calling YouTube", async () => {
     const { service, youtube } = makeService();
     await expect(service.add("user-1", "project-1", "bad-id")).rejects.toThrow(BadRequestException);

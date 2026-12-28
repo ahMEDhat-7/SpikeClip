@@ -273,7 +273,7 @@ export function createPipelineWorker(deps: PipelineWorkerDeps): PipelineWorkerHa
     },
     {
       connection: CONNECTION,
-      concurrency: parseInt(process.env.PIPELINE_WORKER_CONCURRENCY || "2", 10),
+      concurrency: Math.max(1, Number.parseInt(process.env.PIPELINE_WORKER_CONCURRENCY || "2", 10) || 2),
       // Full-jitter exponential backoff (PRD §12): uniform random in
       // [1 ms, min(30 s, 2 s · 2^(n−1))) — avoids retry herds across runs.
       settings: {

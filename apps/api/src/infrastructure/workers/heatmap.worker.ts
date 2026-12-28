@@ -115,7 +115,7 @@ export function createHeatmapWorker(
     },
     {
       connection: connectionOptions,
-      concurrency: parseInt(process.env.HEATMAP_WORKER_CONCURRENCY || "5"),
+      concurrency: Math.max(1, Number.parseInt(process.env.HEATMAP_WORKER_CONCURRENCY || "5", 10) || 5),
     }
   );
 

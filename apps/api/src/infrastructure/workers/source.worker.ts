@@ -42,7 +42,7 @@ export function createSourceWorker(prisma: PrismaService): Worker {
     },
     {
       connection: connectionOptions,
-      concurrency: parseInt(process.env.SOURCE_WORKER_CONCURRENCY || "2"),
+      concurrency: Math.max(1, Number.parseInt(process.env.SOURCE_WORKER_CONCURRENCY || "2", 10) || 2),
     },
   );
 }
