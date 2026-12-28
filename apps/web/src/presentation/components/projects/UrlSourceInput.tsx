@@ -4,15 +4,13 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { isValidYoutubeUrl } from "@/domain/entities/youtube-url";
 import { Loader2, Link } from "lucide-react";
 
 interface UrlSourceInputProps {
   onAddUrl: (url: string) => Promise<void>;
   disabled?: boolean;
 }
-
-const YOUTUBE_URL_PATTERN =
-  /(?:youtube\.com\/watch\?.*?v=|youtu\.be\/|youtube\.com\/embed\/)[a-zA-Z0-9_-]{11}/;
 
 export function UrlSourceInput({ onAddUrl, disabled }: UrlSourceInputProps) {
   const t = useTranslations("workspace.urlInput");
@@ -24,14 +22,14 @@ export function UrlSourceInput({ onAddUrl, disabled }: UrlSourceInputProps) {
     e.preventDefault();
     setError(null);
 
-    if (!YOUTUBE_URL_PATTERN.test(url)) {
+    if (!isValidYoutubeUrl(url.trim())) {
       setError(t("invalidUrl"));
       return;
     }
 
     setLoading(true);
     try {
-      await onAddUrl(url);
+      await onAddUrl(url.trim());
       setUrl("");
     } catch (err) {
       setError(err instanceof Error ? err.message : t("addFailed"));
