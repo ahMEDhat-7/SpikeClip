@@ -12,7 +12,8 @@ This file records implementation evidence for the supplied frontend production p
 |---|---|---|---|
 | F-01 / T-01 — refresh project after pipeline completion | IMPLEMENTED | PipelineRunPanel detects active-to-terminal transitions and asks the project page to refresh project details. | Added a focused component regression test; CI result pending. |
 | F-02 / T-01 — refresh generated clips | IMPLEMENTED | Project details poll while clips are pending/processing and stop when the project becomes idle. | Runtime/browser verification pending. |
-| F-06 / T-01 — remove duplicate quick-scan polling | IMPLEMENTED | Scene-generation mutation now returns after enqueueing instead of performing up to 120 detail requests. Project-level polling owns refresh. | Static review; hook/browser tests pending. |
+| F-06 / T-01 — remove duplicate quick-scan polling | IMPLEMENTED | Scene-generation mutation now returns after enqueueing instead of performing up to 120 detail requests. Project-level polling tracks accepted-but-not-yet-started jobs, waits for backend state changes, and has a bounded 10-minute guard. | Static review; hook/browser tests pending. |
+| F-07 — recover from transient list/detail errors | IMPLEMENTED | Successful project list and detail fetches clear prior errors; project changes reset loading/error state. | Static review; hook tests pending. |
 | F-19 (partial) — background polling behavior | IMPLEMENTED | Polling is limited to active source/media/clip work, pauses when the document is hidden, and resumes when visible. | Runtime/browser verification pending. |
 | F-05 / T-04 — apply security headers to every route | IMPLEMENTED | Next.js headers matcher now covers localized and unlocalized application routes, including the API proxy. CSP adds frame-ancestors, base-uri, form-action, and object-src restrictions. | CI and staging response-header checks pending. |
 
