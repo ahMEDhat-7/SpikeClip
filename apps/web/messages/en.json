@@ -786,7 +786,8 @@
         "heatmap": "Retention peak",
         "semantic": "Strong content",
         "fallback": "Evenly sampled",
-        "unknown": "Moment"
+        "unknown": "Moment",
+        "retention": "Creator retention"
       },
       "heatStrip": {
         "aria": "Moments across the video",
