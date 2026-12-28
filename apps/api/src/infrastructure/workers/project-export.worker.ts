@@ -195,7 +195,7 @@ export function createProjectExportWorker(
           try {
             const persisted = await prisma.generatedClip.findUnique({
               where: { id: clipId },
-              select: { outputStorageKey: true },
+              select: { outputStorageKey: true, fileUrl: true },
             });
             if (
               persisted === null ||
