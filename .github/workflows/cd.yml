@@ -183,13 +183,13 @@ jobs:
         run: docker compose -f docker/docker-compose.ci.yml down -v
 
   # ─────────────────────────────────────────────────────────────────────────
-  # PHASE 3: Push to Docker Hub (only on push to main/develop)
+  # PHASE 3: Push to Docker Hub (only on push to main)
   # ─────────────────────────────────────────────────────────────────────────
   docker-push:
     name: Push Docker Image (${{ matrix.service }})
     runs-on: ubuntu-latest
     needs: [docker-connectivity]
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
       packages: write
