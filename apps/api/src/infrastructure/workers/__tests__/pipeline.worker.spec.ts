@@ -68,6 +68,7 @@ function activeRun(stageStatus = "pending"): {
   status: string;
   projectId: string;
   sourceId: string;
+  project: { userId: string };
   settingsJson: unknown;
   stageExecutions: Array<{ stage: string; status: string }>;
 } {
@@ -76,6 +77,7 @@ function activeRun(stageStatus = "pending"): {
     status: "pending",
     projectId: PROJECT_ID,
     sourceId: SOURCE_ID,
+    project: { userId: "owner-1" },
     settingsJson: {},
     stageExecutions: [{ stage: "scene-generation", status: stageStatus }],
   };
@@ -168,6 +170,11 @@ describe("processStageJob", () => {
     const deps = depsWith(prisma);
 
     await expect(processStageJob(deps, JOB)).resolves.toBe(true);
+    expect(deps.sceneGeneration.generateScenes).toHaveBeenCalledWith(
+      PROJECT_ID,
+      SOURCE_ID,
+      "owner-1",
+    );
 
     // pending → running on first pickup (status-guarded, idempotent).
     expect(prisma.pipelineRun.updateMany).toHaveBeenCalledWith({
@@ -200,16 +207,16 @@ describe("processStageJob", () => {
     const prisma = createPrismaMock();
     prisma.pipelineRun.findUnique.mockResolvedValue(activeRun());
     const sceneGeneration = {
-      generateScenes: jest.fn().mockRejectedValue(new Error("yt-dlp timed out")),
+      generateScenes: jest.fn().mockRejectedValue(new Error("provider timed out")),
     } as unknown as SceneGenerationService;
     const deps = depsWith(prisma, { sceneGeneration });
 
-    await expect(processStageJob(deps, JOB)).rejects.toThrow("yt-dlp timed out");
+    await expect(processStageJob(deps, JOB)).rejects.toThrow("provider timed out");
 
     const recorded = prisma.stageExecution.updateMany.mock.calls.find(
       (c) => c[0].data?.errorMessage !== undefined,
     );
-    expect(recorded?.[0].data.errorMessage).toBe("yt-dlp timed out");
+    expect(recorded?.[0].data.errorMessage).toBe("provider timed out");
     const runFail = prisma.pipelineRun.updateMany.mock.calls.find(
       (c) => c[0].data?.status === "failed",
     );

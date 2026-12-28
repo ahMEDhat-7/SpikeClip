@@ -60,6 +60,7 @@ export interface StageContext {
   readonly runId: string;
   readonly projectId: string;
   readonly sourceId: string;
+  readonly userId: string;
   readonly settings: ProjectSettings;
 }
 
@@ -567,7 +568,7 @@ export async function executeSceneGeneration(
     // discovery without a change cannot fix it — permanent, no retry burn.
     throw new PermanentStageError(source.errorMessage ?? "Source analysis previously failed");
   }
-  const result = await deps.sceneGeneration.generateScenes(ctx.projectId, ctx.sourceId);
+  const result = await deps.sceneGeneration.generateScenes(ctx.projectId, ctx.sourceId, ctx.userId);
   if (result.sourceStatus === "error") {
     // Zero candidates is a terminal, user-actionable outcome for this run
     // (heatmap absent AND no transcript-driven moment cleared the bar) —

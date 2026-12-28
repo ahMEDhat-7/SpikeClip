@@ -50,7 +50,7 @@ export function createHeatmapWorker(
           ? savedJob.heatmapData as Array<{ start_time: number; end_time: number; value: number }>
           : [];
 
-        publishJobProgress(jobId, 50, "parsing_heatmap");
+        publishJobProgress(jobId, 50, "analyzing_retention");
 
                 if (!heatmap.length) {
           await authService.decrementAnalyses(userId).catch(() => {});
