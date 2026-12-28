@@ -291,7 +291,7 @@ export function createClipWorker(
     },
     {
       connection: connectionOptions,
-      concurrency: parseInt(process.env.CLIP_WORKER_CONCURRENCY || "3"),
+      concurrency: Math.max(1, Number.parseInt(process.env.CLIP_WORKER_CONCURRENCY || "3", 10) || 3),
     }
   );
 
