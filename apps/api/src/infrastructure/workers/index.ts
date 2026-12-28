@@ -19,6 +19,7 @@ import { OpenAiCompatibleTranscriptionProvider } from "../external/transcription
 import { createSceneGenerationServiceForWorker } from "../../application/services/scene-generation.module";
 import { createRenderWorker, type StartedRenderWorker } from "../render/render.worker";
 import { closeProgressPublisher } from "../redis/progress-publisher";
+import { closeWorkerHandles } from "./close-worker-handles";
 import {
   allWorkerClasses,
   parseWorkerClasses,
@@ -225,14 +226,9 @@ export async function stopWorkers(): Promise<void> {
   retentionWorker = null;
   renderWorker = null;
 
-  for (const [name, worker] of workers) {
-    if (!worker) continue;
-    try {
-      await worker.close();
-    } catch (error) {
-      logger.warn(`${name} worker close failed (continuing shutdown): ${error instanceof Error ? error.message : String(error)}`);
-    }
-  }
+  await closeWorkerHandles(workers, (name, error) => {
+    logger.warn(`${name} worker close failed (continuing shutdown): ${error instanceof Error ? error.message : String(error)}`);
+  });
   try {
     await closeProgressPublisher();
   } catch (error) {
