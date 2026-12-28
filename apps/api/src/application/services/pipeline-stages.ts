@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { createWriteStream, createReadStream } from "node:fs";
-import { mkdir, stat, unlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, stat, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -273,7 +273,9 @@ export async function executePreparation(
 
   const storage = requireStorage(deps);
   await mkdir(TMP_DIR, { recursive: true });
-  const tmpPath = join(TMP_DIR, `prep-${ctx.sourceId}.mp4`);
+  // Concurrent runs for one source must never share temporary media files.
+  const workDir = await mkdtemp(join(TMP_DIR, `prep-${ctx.sourceId}-`));
+  const tmpPath = join(workDir, "source.mp4");
   try {
     // Single pass: hash while materializing (a 3 h source is never buffered).
     const readStream = await storage.createReadStream(storageKey);
@@ -321,7 +323,7 @@ export async function executePreparation(
     let generatedShots: { threshold: number; boundariesSec: number[] } | null = null;
     for (const derivative of missing) {
       if (derivative.kind === "audio" && !probe.hasAudio) continue;
-      const outPath = join(TMP_DIR, `prep-${ctx.sourceId}-${derivative.key.split("/").pop() ?? "out"}`);
+      const outPath = join(workDir, derivative.key.split("/").pop() ?? "out");
       try {
         switch (derivative.kind) {
           case "audio":
@@ -394,7 +396,7 @@ export async function executePreparation(
       shotBoundaries: shotCountFrom(shotProbe),
     };
   } finally {
-    await unlink(tmpPath).catch(() => undefined);
+    await rm(workDir, { recursive: true, force: true }).catch(() => undefined);
   }
 }
 
