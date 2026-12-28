@@ -13,6 +13,7 @@ export function useAnalyzeVideo(onComplete?: () => void) {
   const pollingRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const attemptRef = useRef(0);
   const sequenceRef = useRef(0);
+  const operationSequenceRef = useRef(0);
   const mountedRef = useRef(true);
   const startingRef = useRef(false);
 
@@ -75,13 +76,14 @@ export function useAnalyzeVideo(onComplete?: () => void) {
   const analyze = useCallback(async (url: string) => {
     if (startingRef.current) return;
     startingRef.current = true;
+    const operationId = ++operationSequenceRef.current;
     setIsLoading(true);
     setError(null);
     stopPolling();
 
     try {
       const newJob = await jobApi.createJob(url);
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || operationId !== operationSequenceRef.current) return;
       setJob(newJob);
 
       if (newJob.status === JOB_STATUS.COMPLETED) {
@@ -94,15 +96,17 @@ export function useAnalyzeVideo(onComplete?: () => void) {
         if (newJob.status === JOB_STATUS.FAILED) setError(newJob.errorMessage || "Analysis failed.");
       }
     } catch (err) {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || operationId !== operationSequenceRef.current) return;
       setError(err instanceof Error ? err.message : "Something went wrong");
       setIsLoading(false);
     } finally {
-      startingRef.current = false;
+      if (operationId === operationSequenceRef.current) startingRef.current = false;
     }
   }, [jobApi, onComplete, pollJobStatus, stopPolling]);
 
   const reset = useCallback(() => {
+    operationSequenceRef.current += 1;
+    startingRef.current = false;
     stopPolling();
     setJob(null);
     setError(null);
@@ -110,12 +114,14 @@ export function useAnalyzeVideo(onComplete?: () => void) {
   }, [stopPolling]);
 
   const loadJob = useCallback(async (id: string) => {
+    const operationId = ++operationSequenceRef.current;
+    startingRef.current = false;
     stopPolling();
     setIsLoading(true);
     setError(null);
     try {
       const loaded = await jobApi.getJob(id);
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || operationId !== operationSequenceRef.current) return;
       setJob(loaded);
       if (loaded.status === JOB_STATUS.PROCESSING || loaded.status === JOB_STATUS.PENDING) {
         pollJobStatus(loaded.id);
@@ -123,7 +129,7 @@ export function useAnalyzeVideo(onComplete?: () => void) {
         setIsLoading(false);
       }
     } catch (err) {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || operationId !== operationSequenceRef.current) return;
       setError(err instanceof Error ? err.message : "Failed to load job");
       setIsLoading(false);
     }
@@ -133,6 +139,8 @@ export function useAnalyzeVideo(onComplete?: () => void) {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      operationSequenceRef.current += 1;
+      startingRef.current = false;
       stopPolling();
     };
   }, [stopPolling]);
