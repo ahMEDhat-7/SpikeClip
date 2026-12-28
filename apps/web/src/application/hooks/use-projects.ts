@@ -75,6 +75,9 @@ export function useProjectDetails(projectId: string): UseProjectDetailsReturn {
   const [data, setData] = useState<ProjectWithDetails | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [queuedSceneSources, setQueuedSceneSources] = useState<
+    Map<string, { updatedAt: string; sceneCount: number; requestedAt: number }>
+  >(() => new Map());
 
   const loadDetails = useCallback(async () => {
     if (!projectId) return;
@@ -108,6 +111,7 @@ export function useProjectDetails(projectId: string): UseProjectDetailsReturn {
   // as all source/media/clip work has reached a non-active state.
   useEffect(() => {
     const hasActiveWork =
+      queuedSceneSources.size > 0 ||
       data?.sources.some((source) =>
         source.sourceStatus === "analyzing" || source.mediaStatus === "pending",
       ) === true ||
@@ -146,7 +150,36 @@ export function useProjectDetails(projectId: string): UseProjectDetailsReturn {
       clearTimer();
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [data, loadDetails]);
+  }, [data, loadDetails, queuedSceneSources]);
+
+  // A scene-generation POST only confirms that a job was queued. Keep polling
+  // even if the worker has not yet changed sourceStatus to "analyzing"; finish
+  // only after the backend updates the source or persists new scenes.
+  useEffect(() => {
+    if (data === null || queuedSceneSources.size === 0) return;
+    setQueuedSceneSources((current) => {
+      let changed = false;
+      const next = new Map(current);
+      for (const [sourceId, baseline] of current) {
+        const source = data.sources.find((item) => item.id === sourceId);
+        if (!source) continue;
+        const sceneCount = data.scenes.filter((scene) => scene.sourceId === sourceId).length;
+        const backendChanged =
+          source.updatedAt !== baseline.updatedAt ||
+          source.sourceStatus === "analyzing" ||
+          sceneCount > baseline.sceneCount;
+        const terminal =
+          source.sourceStatus === "error" ||
+          (backendChanged && source.sourceStatus !== "analyzing") ||
+          Date.now() - baseline.requestedAt >= 10 * 60 * 1000;
+        if (terminal) {
+          next.delete(sourceId);
+          changed = true;
+        }
+      }
+      return changed ? next : current;
+    });
+  }, [data, queuedSceneSources]);
 
   const addSource = useCallback(async (videoId: string) => {
     const source = await projectApi.addSource(projectId, videoId);
@@ -177,9 +210,22 @@ export function useProjectDetails(projectId: string): UseProjectDetailsReturn {
 
   const generateScenes = useCallback(async (sourceId: string) => {
     const result = await projectApi.generateScenes(projectId, sourceId);
+    if (result.status === "pending") {
+      const source = data?.sources.find((item) => item.id === sourceId);
+      const sceneCount = data?.scenes.filter((scene) => scene.sourceId === sourceId).length ?? 0;
+      setQueuedSceneSources((current) => {
+        const next = new Map(current);
+        next.set(sourceId, {
+          updatedAt: source?.updatedAt ?? "",
+          sceneCount,
+          requestedAt: Date.now(),
+        });
+        return next;
+      });
+    }
     await loadDetails();
     return result;
-  }, [projectApi, projectId, loadDetails]);
+  }, [projectApi, projectId, loadDetails, data]);
 
   const updateScene = useCallback(async (sceneId: string, updateData: { startTime?: number; endTime?: number; status?: string }) => {
     await projectApi.updateScene(projectId, sceneId, updateData);
