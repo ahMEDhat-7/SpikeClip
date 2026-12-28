@@ -1,6 +1,7 @@
 # SpikeClip Master Engineering Roadmap
 
 **Status:** Living execution baseline  
+**Last reviewed:** 2026-12-28 (UTC) — implementation status and evidence are tracked in [Backend Readiness Matrix](BACKEND-READINESS-MATRIX.md). This roadmap is not a production-release sign-off.  
 **Repository:** `ahMEDhat-7/SpikeClip`  
 **Default branch:** `main`
 
