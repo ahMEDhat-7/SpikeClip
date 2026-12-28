@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono, Noto_Sans_Arabic } from "next/font/google";
+import localFont from "next/font/local";
 import { notFound } from "next/navigation";
 import { Toaster } from "sonner";
 import { Analytics } from "@vercel/analytics/react";
@@ -14,20 +14,9 @@ import { routing, type AppLocale } from "@/i18n/routing";
 import en from "../../../messages/en.json";
 import ar from "../../../messages/ar.json";
 
-const inter = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-inter", display: "swap" });
+const inter = localFont({ src: "../../../../api/assets/fonts/InterVariable.ttf", variable: "--font-inter", display: "swap", weight: "100 900" });
 // Arabic captions and UI text (B33) — applied via :lang(ar), [dir=rtl], .font-arabic.
-const notoArabic = Noto_Sans_Arabic({
-  subsets: ["arabic"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-noto-arabic",
-  display: "swap",
-});
-const jetbrains = JetBrains_Mono({
-  subsets: ["latin"],
-  variable: "--font-jetbrains",
-  display: "swap",
-});
-
+const notoArabic = localFont({ src: "../../../../api/assets/fonts/NotoSansArabic.ttf", variable: "--font-noto-arabic", display: "swap", weight: "100 900" });
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://spikeclip.app";
 
 const catalogues: Record<AppLocale, typeof en> = { en, ar };
@@ -124,7 +113,7 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
       lang={locale}
       dir={dir}
       data-scroll-behavior="smooth"
-      className={`${inter.variable} ${jetbrains.variable} ${notoArabic.variable}`}
+      className={`${inter.variable} ${notoArabic.variable}`}
       suppressHydrationWarning
     >
       <head>
