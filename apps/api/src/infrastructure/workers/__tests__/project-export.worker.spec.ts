@@ -17,7 +17,7 @@ jest.mock("bullmq", () => ({
   },
 }));
 
-jest.mock("child_process", () => ({
+jest.mock("node:child_process", () => ({
   execFile: jest.fn(),
 }));
 
