@@ -95,14 +95,25 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
     }
   }
 
+  private async fetchProviderResponse(url: string, accessToken?: string): Promise<Response> {
+    try {
+      return await fetch(url, {
+        ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}),
+        signal: AbortSignal.timeout(15_000),
+      });
+    } catch {
+      this.logger.warn("YouTube request failed before a response was received.");
+      throw new ServiceUnavailableException("YouTube is temporarily unavailable. Please retry shortly.");
+    }
+  }
   private async apiGet<T>(userId: string, url: string, method: string): Promise<T> {
     const requiredScope = method.startsWith("youtubeAnalytics.") ? YOUTUBE_ANALYTICS_SCOPE : YOUTUBE_SCOPE;
     let token = await this.getValidToken(userId, false, requiredScope);
     await this.quota.reserveCall(method);
-    let response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15_000) });
+    let response = await this.fetchProviderResponse(url, token);
     if (response.status === 401) {
       token = await this.getValidToken(userId, true, requiredScope);
-      response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15_000) });
+      response = await this.fetchProviderResponse(url, token);
     }
     if (!response.ok) {
       const body = await response.text();
@@ -168,7 +179,7 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
     if (!apiKey) throw new ServiceUnavailableException("YouTube metadata lookup is not configured. Set YOUTUBE_API_KEY on the API service.");
     await this.quota.reserveCall("youtube.videos.list");
     const params = new URLSearchParams({ part: "snippet,statistics,contentDetails,status", id: videoId, key: apiKey });
-    const response = await fetch(`${DATA_API}/videos?${params}`, { signal: AbortSignal.timeout(15_000) });
+    const response = await this.fetchProviderResponse(`${DATA_API}/videos?${params}`);
     if (!response.ok) {
       const body = await response.text(); let reason = "";
       try { reason = JSON.parse(body)?.error?.errors?.[0]?.reason ?? ""; } catch { /* ignore provider body */ }
