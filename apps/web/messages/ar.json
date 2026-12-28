@@ -717,7 +717,7 @@
       "toastAddSourceFailed": "تعذرت إضافة المصدر",
       "toastMediaUploaded": "تم رفع الفيديو الأصلي. المصدر جاهز للمعالجة.",
       "toastMediaUploadFailed": "تعذر رفع الفيديو الأصلي. حاول مرة أخرى.",
-      "toastMediaUploadTooLarge": "يتجاوز الفيديو الأصلي حد الرفع البالغ 2 جيجابايت.",
+      "toastMediaUploadTooLarge": "يتجاوز الفيديو الأصلي حد الرفع البالغ 500 ميجابايت.",
       "toastMediaUploadInvalidType": "اختر ملف فيديو مدعومًا."
     },
     "sources": {
