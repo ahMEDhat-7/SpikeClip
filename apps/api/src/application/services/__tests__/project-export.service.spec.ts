@@ -14,12 +14,16 @@ const source = (id: string) => ({
   id,
   projectId: "project-1",
   rightsConfirmed: true,
+  mediaStatus: "available",
+  storageKey: `uploads/test/${id}/original.mp4`,
   youtubeUrl: `https://www.youtube.com/watch?v=${id}`,
 });
 
+type SourceFixture = Omit<ReturnType<typeof source>, "storageKey"> & { storageKey: string | null };
+
 function makeService(options: {
   scenes?: Array<ReturnType<typeof scene> | null>;
-  sources?: Array<ReturnType<typeof source> | null>;
+  sources?: Array<SourceFixture | null>;
   incrementClips?: jest.Mock;
   queue?: jest.Mock;
 } = {}) {
@@ -81,6 +85,24 @@ describe("ProjectExportService", () => {
       "confirmed processing rights",
     );
     expect(userRepo.incrementClips).not.toHaveBeenCalled();
+  });
+
+  it("rejects exports when the authorized original media has not been uploaded", async () => {
+    const metadataOnly = {
+      ...source("source-scene-1"),
+      mediaStatus: "pending",
+      storageKey: null,
+    };
+    const { service, userRepo, clipRepo, queueService } = makeService({
+      sources: [metadataOnly],
+    });
+
+    await expect(service.exportClips("user-1", "project-1", ["scene-1"])).rejects.toThrow(
+      "Upload the authorized original video before exporting clips",
+    );
+    expect(userRepo.incrementClips).not.toHaveBeenCalled();
+    expect(clipRepo.create).not.toHaveBeenCalled();
+    expect(queueService.addProjectExportJob).not.toHaveBeenCalled();
   });
 
   it("rejects invalid scene ranges before reserving quota", async () => {

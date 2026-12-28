@@ -58,6 +58,22 @@ export class ProjectExportService {
       throw new BadRequestException("Every exported scene must have a project-owned source with confirmed processing rights");
     }
 
+    // Do not accept export jobs that can only fail later in the worker. A
+    // YouTube URL is metadata; exports require the authorized original object.
+    const unavailableMedia = sources.find(
+      (source) =>
+        !source ||
+        source.mediaStatus !== "available" ||
+        typeof source.storageKey !== "string" ||
+        source.storageKey.length === 0 ||
+        source.storageKey.startsWith("sources/scoped/"),
+    );
+    if (unavailableMedia) {
+      throw new BadRequestException(
+        "Upload the authorized original video before exporting clips.",
+      );
+    }
+
     const invalidTimeRange = scenes.some((scene, index) => {
       const source = sources[index];
       return (
