@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useProjectApi } from "@/application/providers/api-provider";
 import type { Project, ProjectSource, ProjectWithDetails } from "@/domain/ports/project-api.port";
 
@@ -79,20 +79,27 @@ export function useProjectDetails(projectId: string): UseProjectDetailsReturn {
   const [queuedSceneSources, setQueuedSceneSources] = useState<
     Map<string, { updatedAt: string; sceneCount: number; requestedAt: number }>
   >(() => new Map());
+  const requestSequence = useRef(0);
 
   const loadDetails = useCallback(async () => {
     if (!projectId) return;
+    const requestId = ++requestSequence.current;
     try {
       const details = await projectApi.getDetails(projectId);
+      if (requestId !== requestSequence.current) return;
       setData(details);
       setError(null);
     } catch (err) {
+      if (requestId !== requestSequence.current) return;
       setError(err instanceof Error ? err.message : "Failed to load project");
     }
   }, [projectApi, projectId]);
 
   useEffect(() => {
     let active = true;
+    requestSequence.current += 1;
+    setData(null);
+    setQueuedSceneSources(new Map());
     setLoading(true);
     setError(null);
     if (!projectId) {
@@ -104,6 +111,7 @@ export function useProjectDetails(projectId: string): UseProjectDetailsReturn {
     });
     return () => {
       active = false;
+      requestSequence.current += 1;
     };
   }, [loadDetails, projectId]);
 
