@@ -6,7 +6,7 @@
 
 ### Turn long-form video into short-form content worth watching.
 
-**Find the moments people replay. Shape them into clips. Ship them with confidence.**
+**Find promising moments in real audience and content signals. Shape them into clips. Ship them with confidence.**
 
 <p>
   <a href="https://github.com/ahMEDhat-7/SpikeClip"><img src="https://img.shields.io/badge/status-active%20development-E85A72?style=flat-square" alt="Active development" /></a>
@@ -23,7 +23,7 @@
 
 ## The signal is already in the video.
 
-The best moments aren't always the loudest ones. SpikeClip uses **real audience rewatch heatmaps** to find moments viewers return to, then helps turn those moments into polished short-form videos.
+The best moments aren't always the loudest ones. SpikeClip combines **creator-authorized YouTube audience-retention reports when available** with audio, visual and semantic signals to surface promising moments, then helps turn them into polished short-form videos.
 
 No black-box guesswork at the discovery step: the core spike-detection algorithm works with measurable audience signals, scores candidate moments, and selects strong non-overlapping scenes.
 
@@ -33,14 +33,14 @@ No black-box guesswork at the discovery step: the core spike-detection algorithm
 
 | 01 · DISCOVER | 02 · SHAPE | 03 · PRODUCE |
 |:---:|:---:|:---:|
-| Find audience-interest spikes | Refine scenes and composition | Render downloadable clips |
-| <img src="https://img.shields.io/badge/HEATMAP-E85A72?style=flat-square" alt="Heatmap" /> | <img src="https://img.shields.io/badge/STUDIO-E85A72?style=flat-square" alt="Studio" /> | <img src="https://img.shields.io/badge/EXPORT-43B883?style=flat-square" alt="Export" /> |
+| Find evidence-backed moments | Refine scenes and composition | Render downloadable clips |
+| <img src="https://img.shields.io/badge/RETENTION-E85A72?style=flat-square" alt="Audience retention" /> | <img src="https://img.shields.io/badge/STUDIO-E85A72?style=flat-square" alt="Studio" /> | <img src="https://img.shields.io/badge/EXPORT-43B883?style=flat-square" alt="Export" /> |
 
 </div>
 
 ```mermaid
 flowchart LR
-    A["Long-form video"] --> B["Audience heatmap"]
+    A["Authorized original video"] --> B["Retention and content signals"]
     B --> C["Normalize & merge spikes"]
     C --> D["Score candidate scenes"]
     D --> E["Select standout moments"]
@@ -52,6 +52,12 @@ flowchart LR
     style G fill:#e3f5eb,stroke:#43b883,color:#153c2a
 ```
 
+## YouTube data and media policy
+
+SpikeClip uses the official YouTube Data API for supported metadata and the YouTube Analytics API for creator-authorized analytics reports when the connected account and video are eligible. Audience-retention reports are not a public replay-heatmap API and are not a direct copy of the YouTube Studio graph; report availability and granularity are controlled by YouTube. When retention data is unavailable, the product must not invent it and can use other configured discovery signals.
+
+The official YouTube APIs do not provide a general-purpose video-stream download endpoint. A pasted YouTube URL is used for supported metadata lookup, not as a media download source. Users must upload an authorized original video or use another explicitly approved acquisition source before processing. SpikeClip does not rely on yt-dlp as a core dependency or bypass platform access controls.
+
 ## What makes SpikeClip different?
 
 <table>
@@ -60,7 +66,7 @@ flowchart LR
 
 ### ◉ Audience-led discovery
 
-The heatmap pipeline normalizes replay intensity, merges nearby spikes, scores candidate windows, and selects high-value moments while respecting duration and spacing constraints.
+The discovery pipeline normalizes available retention and content signals, merges nearby candidate windows, and applies versioned scoring and boundary rules. Missing provider data is not fabricated.
 
 </td>
 <td width="50%" valign="top">
@@ -120,7 +126,7 @@ SpikeClip/
 │   ├── web/          # Next.js application and creator experience
 │   └── api/          # NestJS API and background processing
 ├── packages/
-│   └── shared/       # Shared types, domain logic and heatmap algorithm
+│   └── shared/       # Shared types, domain logic and discovery algorithms
 ├── deploy/           # Deployment configuration
 ├── docker/           # Container assets
 ├── docs/             # Product, architecture and engineering docs
@@ -197,7 +203,7 @@ The Security and quality page is the source of truth for current Dependabot, cod
 
 <div align="center">
 
-**Make every replay count.**
+**Make every meaningful moment count.**
 
 <sub>Built for creators, editors, teams, and developers who want a better way to find and produce the moments that matter.</sub>
 
