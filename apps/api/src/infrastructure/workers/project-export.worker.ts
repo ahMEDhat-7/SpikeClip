@@ -5,7 +5,7 @@ import { StorageService } from "../storage/storage.interface";
 import { randomUUID } from "crypto";
 import { execFile } from "child_process";
 import { promisify } from "util";
-import { unlink, mkdir, stat, rename } from "fs/promises";
+import { mkdir, mkdtemp, rm, stat } from "fs/promises";
 import { createWriteStream } from "fs";
 import { pipeline } from "stream/promises";
 import { join } from "path";
@@ -19,7 +19,7 @@ import {
 } from "@spikeclip/shared";
 
 const execFileAsync = promisify(execFile);
-const TMP_DIR = "/tmp/spikeclips-project-export";
+const TMP_DIR = "/tmp/spikeclip-project-export";
 
 const connectionOptions = {
   host: process.env.REDIS_HOST || "localhost",
@@ -40,7 +40,16 @@ export function createProjectExportWorker(
       const { clipId, projectId, sourceId, startTime, endTime } = bullJob.data;
       logger.log(`Processing project export clip ${clipId}`);
 
+      // Every attempt gets a private directory. Retries and duplicate jobs can
+      // never overwrite or delete each other's intermediate media.
       await mkdir(TMP_DIR, { recursive: true });
+      const workDir = await mkdtemp(join(TMP_DIR, "attempt-"));
+      const tmpInput = join(workDir, "source.mp4");
+      const tmpSection = join(workDir, "section.mp4");
+      const tmpCropped = join(workDir, "cropped.mp4");
+      const tmpOutput = join(workDir, "output.mp4");
+      let uploadedStorageKey: string | undefined;
+      let completionCommitted = false;
 
       try {
         await prisma.generatedClip.update({
@@ -49,9 +58,10 @@ export function createProjectExportWorker(
         });
 
         const duration = endTime - startTime;
-        const tmpInput = join(TMP_DIR, `${clipId}-source.mp4`);
-        const tmpCropped = join(TMP_DIR, `${clipId}-cropped.mp4`);
-        const tmpOutput = join(TMP_DIR, `${clipId}-output.mp4`);
+        if (!Number.isFinite(startTime) || !Number.isFinite(endTime) ||
+            startTime < 0 || duration <= 0) {
+          throw new Error("Invalid clip time range.");
+        }
 
         // Step 1: Read the user-authorized original from private object storage.
         // YouTube watch URLs are metadata identifiers, never media download sources.
@@ -60,18 +70,16 @@ export function createProjectExportWorker(
           select: { projectId: true, mediaStatus: true, storageKey: true, rightsConfirmed: true },
         });
         if (!source || source.projectId !== projectId || !source.rightsConfirmed ||
-            source.mediaStatus !== "available" || !source.storageKey) {
+            source.mediaStatus !== "available" || !source.storageKey ||
+            source.storageKey.startsWith("sources/scoped/")) {
           throw new Error("Authorized source media is unavailable. Confirm rights and upload the original video before exporting.");
         }
         const mediaStream = await storage.createReadStream(source.storageKey);
         await pipeline(mediaStream, createWriteStream(tmpInput));
-        const tmpSection = join(TMP_DIR, `${clipId}-section.mp4`);
         await execFileAsync("ffmpeg", [
           "-y", "-ss", String(startTime), "-i", tmpInput, "-t", String(duration),
           "-c:v", "libx264", "-c:a", "aac", tmpSection,
         ]);
-        await unlink(tmpInput).catch(() => undefined);
-        await rename(tmpSection, tmpInput);
 
         await prisma.generatedClip.update({
           where: { id: clipId },
@@ -80,7 +88,7 @@ export function createProjectExportWorker(
 
         // Step 2: Vertical crop
         await execFileAsync("ffmpeg", [
-          "-y", "-i", tmpInput,
+          "-y", "-i", tmpSection,
           "-vf", VERTICAL_CROP_FILTER,
           "-c:v", FfmpegCodec.VIDEO, "-c:a", FfmpegCodec.AUDIO,
           tmpCropped,
@@ -105,11 +113,13 @@ export function createProjectExportWorker(
         });
 
         // Step 4: Upload to storage
-        const storageKey = `${CLIPS_STORAGE_PREFIX}${projectId}/${clipId}-${randomUUID().slice(0, 8)}.mp4`;
+        const storageKey = `${CLIPS_STORAGE_PREFIX}${projectId}/${clipId}-${randomUUID()}.mp4`;
         await storage.uploadFromFile(tmpOutput, storageKey, MimeTypes.VIDEO_MP4);
+        uploadedStorageKey = storageKey;
         const fileSize = (await stat(tmpOutput)).size;
 
-        // Step 5: Update DB
+        // Step 5: Persist the object reference. If this rejects, the finally
+        // block performs a read-after-write check before considering deletion.
         await prisma.generatedClip.update({
           where: { id: clipId },
           data: {
@@ -122,12 +132,7 @@ export function createProjectExportWorker(
             completedAt: new Date(),
           },
         });
-
-        // Step 6: Cleanup
-        await unlink(tmpInput).catch(() => {});
-        await unlink(tmpCropped).catch(() => {});
-        await unlink(tmpOutput).catch(() => {});
-
+        completionCommitted = true;
         logger.log(`Completed project export clip ${clipId}: ${storageKey}`);
       } catch (error) {
         const raw = error instanceof Error ? error.message : "Unknown error";
@@ -147,14 +152,34 @@ export function createProjectExportWorker(
           },
         }).catch(() => {});
 
-        // The queue is configured for bounded retries. Propagate failures so
-        // transient YouTube/FFmpeg/storage errors actually use that budget.
+        // Propagate failures so transient errors use BullMQ's bounded retry budget.
         throw error;
+      } finally {
+        // Never let cleanup failures mask the processing result or retry signal.
+        await rm(workDir, { recursive: true, force: true }).catch((cleanupError) => {
+          logger.warn(`Could not remove temporary export directory for clip ${clipId}: ${cleanupError instanceof Error ? cleanupError.message : "unknown error"}`);
+        });
+
+        if (uploadedStorageKey && !completionCommitted) {
+          // A rejected DB request can have an ambiguous commit outcome. Delete
+          // only after a successful read proves the object is not referenced.
+          try {
+            const persisted = await prisma.generatedClip.findUnique({
+              where: { id: clipId },
+              select: { outputStorageKey: true },
+            });
+            if (persisted && persisted.outputStorageKey !== uploadedStorageKey) {
+              await storage.delete(uploadedStorageKey);
+            }
+          } catch (cleanupError) {
+            logger.warn(`Could not safely verify or remove orphan export object for clip ${clipId}; preserving it: ${cleanupError instanceof Error ? cleanupError.message : "unknown error"}`);
+          }
+        }
       }
     },
     {
       connection: connectionOptions,
-      concurrency: parseInt(process.env.PROJECT_EXPORT_WORKER_CONCURRENCY || "3"),
+      concurrency: Math.max(1, Number.parseInt(process.env.PROJECT_EXPORT_WORKER_CONCURRENCY || "3", 10) || 3),
     }
   );
 
