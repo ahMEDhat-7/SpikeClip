@@ -304,9 +304,32 @@ export function startPipelineOutboxRelay(
   prisma: PrismaService,
   producer: Queue,
   renderProducer?: Queue,
+  packageProducer?: Queue,
 ): { close: () => Promise<void> } {
   let inFlight: Promise<void> | null = null;
   let stopped = false;
+
+  const reconcileMissingPackageOutbox = async (): Promise<void> => {
+    const missing = await prisma.$queryRawUnsafe<Array<{ id: string }>>(
+      'SELECT package."id" FROM "ExportPackage" package ' +
+      'WHERE package."status" = \'queued\' AND NOT EXISTS (' +
+      'SELECT 1 FROM "OutboxEvent" event WHERE event."eventType" = \'export.package.requested\' ' +
+      'AND event."aggregateId" = package."id") ORDER BY package."createdAt" ASC LIMIT $1',
+      OUTBOX_BATCH_SIZE,
+    );
+    if (missing.length > 0) {
+      await prisma.outboxEvent.createMany({
+        data: missing.map(({ id }) => ({
+          eventType: "export.package.requested",
+          aggregateId: id,
+          schemaVersion: 1,
+          dedupeKey: `export.package.requested:${id}`,
+          payload: { exportId: id },
+        })),
+        skipDuplicates: true,
+      });
+    }
+  };
 
   const reconcileMissingRenderOutbox = async (): Promise<void> => {
     // A process can die after the RenderJob transaction commits but before the
@@ -384,6 +407,7 @@ export function startPipelineOutboxRelay(
 
   const drain = async (): Promise<void> => {
     await reconcileMissingRenderOutbox();
+    await reconcileMissingPackageOutbox();
     await reconcileDelivered();
     const token = randomUUID();
     const rows = await prisma.$transaction(async (tx) =>
@@ -437,6 +461,25 @@ export function startPipelineOutboxRelay(
             where: { id: renderId, status: "queued" },
             data: { bullJobId },
           });
+        } else if (
+          row.eventType === "export.package.requested" &&
+          row.schemaVersion === 1 &&
+          packageProducer !== undefined &&
+          typeof row.payload === "object" &&
+          row.payload !== null &&
+          !Array.isArray(row.payload) &&
+          typeof (row.payload as Record<string, unknown>).exportId === "string" &&
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test((row.payload as { exportId: string }).exportId) &&
+          Object.keys(row.payload).length === 1
+        ) {
+          const exportId = (row.payload as { exportId: string }).exportId;
+          await packageProducer.add("build-package", { exportId }, {
+            jobId: `exportpkg-${exportId}`,
+            attempts: 3,
+            backoff: { type: "exponential", delay: 5000 },
+            removeOnComplete: { age: 3600, count: 100 },
+            removeOnFail: { age: 86400, count: 100 },
+          });
         } else {
           throw new UnrecoverableError("Unsupported or unavailable outbox event contract");
         }
@@ -489,11 +532,12 @@ export function startPipelineOutboxRelay(
 export function createPipelineOutboxRelay(prisma: PrismaService): { close: () => Promise<void> } {
   const producer = new Queue(QueueName.PIPELINE, { connection: CONNECTION });
   const renderProducer = new Queue(QueueName.RENDER, { connection: CONNECTION });
-  const relay = startPipelineOutboxRelay(prisma, producer, renderProducer);
+  const packageProducer = new Queue(QueueName.EXPORT_PACKAGE, { connection: CONNECTION });
+  const relay = startPipelineOutboxRelay(prisma, producer, renderProducer, packageProducer);
   return {
     close: async () => {
       await relay.close();
-      await Promise.all([producer.close(), renderProducer.close()]);
+      await Promise.all([producer.close(), renderProducer.close(), packageProducer.close()]);
     },
   };
 }
