@@ -157,14 +157,14 @@ export function createClipWorker(
 
         // Step 2: Vertical crop or pass-through encode
         if (vertical) {
-          await execFileAsync("ffmpeg", [
+          await runFfmpeg([
             "-y", "-i", tmpInput,
             "-vf", VERTICAL_CROP_FILTER,
             "-c:v", FfmpegCodec.VIDEO, "-c:a", FfmpegCodec.AUDIO,
             tmpCropped,
           ]);
         } else {
-          await execFileAsync("ffmpeg", [
+          await runFfmpeg([
             "-y", "-i", tmpInput,
             "-t", String(duration),
             "-c:v", FfmpegCodec.VIDEO, "-c:a", FfmpegCodec.AUDIO,
