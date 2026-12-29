@@ -8,6 +8,7 @@ import {
 import { getApiBase } from "../../lib/api-base";
 import { throwApiError } from "@/lib/api-error";
 import { sanitizeCallbackUrl } from "@/lib/callback-url";
+import { requireGoogleAuthorizationUrl } from "@/lib/google-oauth-url";
 
 const API_BASE = getApiBase();
 
@@ -77,36 +78,6 @@ async function parseJson<T>(res: Response): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-/**
- * Better Auth returns a provider-controlled redirect target. Only navigate to
- * Google's HTTPS OAuth endpoint; accepting an arbitrary URL here would turn a
- * compromised/malformed auth response into an open redirect.
- */
-function requireGoogleAuthorizationUrl(value: unknown): string {
-  if (typeof value !== "string" || value.length > 4096) {
-    throw new Error("Google sign-in returned an invalid authorization URL.");
-  }
-
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    throw new Error("Google sign-in returned an invalid authorization URL.");
-  }
-
-  if (
-    url.protocol !== "https:" ||
-    url.hostname !== "accounts.google.com" ||
-    url.port !== "" ||
-    url.username !== "" ||
-    url.password !== "" ||
-    !url.pathname.startsWith("/o/oauth2/")
-  ) {
-    throw new Error("Google sign-in returned an untrusted authorization URL.");
-  }
-
-  return url.toString();
-}
 
 /** Never leak Better Auth's raw code to the UI; map to a user-readable message. */
 async function throwAuthError(res: Response, fallback: string): Promise<never> {
