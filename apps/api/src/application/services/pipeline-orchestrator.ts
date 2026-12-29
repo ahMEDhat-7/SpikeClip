@@ -1,9 +1,9 @@
+import { randomUUID } from "node:crypto";
 import {
   BadRequestException,
   ForbiddenException,
   Logger,
   NotFoundException,
-  ServiceUnavailableException,
 } from "@nestjs/common";
 import {
   AUTO_STAGES,
@@ -93,31 +93,6 @@ export function sanitizeErrorMessage(error: unknown): string {
     .slice(0, 200);
 }
 
-function enqueueStage(
-  deps: OrchestratorDeps,
-  runId: string,
-  stage: PipelineStage,
-): Promise<unknown> {
-  // Deterministic jobId: a redelivered start/advance can never stack a second
-  // job for the same (run, stage) while one is still on the queue. Separator
-  // is `-`, not `:` — BullMQ 5 rejects custom ids containing `:` (reserved
-  // for repeatable-job keys). Run ids are fixed-length UUIDs, so
-  // `${runId}-${stage}` is collision-free across runs and stages.
-  return deps.queue.add(
-    JOB_NAME,
-    { schemaVersion: 1, runId, stage },
-    {
-      jobId: `${runId}-${stage}`,
-      attempts: MAX_STAGE_ATTEMPTS,
-      // Exponential backoff WITH jitter (PRD §12): the worker resolves the
-      // actual delay via its `backoffStrategy` (full jitter, 2 s base,
-      // 30 s cap).
-      backoff: { type: "custom" },
-      removeOnComplete: { age: 3600, count: 100 },
-      removeOnFail: { age: 86_400, count: 100 },
-    },
-  );
-}
 
 /**
  * Create (or idempotently return) a run for a source and enqueue its first
@@ -221,6 +196,15 @@ export async function startRun(
           status: StageExecutionStatus.PENDING,
         })),
       });
+      await tx.outboxEvent.create({
+        data: {
+          eventType: "pipeline.stage.requested",
+          aggregateId: run.id,
+          schemaVersion: 1,
+          dedupeKey: "pipeline:" + run.id + ":" + firstStage + ":initial",
+          payload: { schemaVersion: 1, runId: run.id, stage: firstStage },
+        },
+      });
       return run.id;
     });
   } catch (error) {
@@ -240,16 +224,7 @@ export async function startRun(
     throw error;
   }
 
-  try {
-    await enqueueStage(deps, runId, firstStage);
-  } catch (error) {
-    // The database row already exists. Leaving it pending would make the UI
-    // show an endless spinner until a worker restart/recovery pass.
-    await failRunStage(deps, runId, firstStage, error);
-    throw new ServiceUnavailableException(
-      "The processing queue is temporarily unavailable. This run was marked as failed; please retry.",
-    );
-  }
+
   logger.log(
     `Pipeline run ${runId} started for source ${input.sourceId} (mode=${mode}, key=${input.idempotencyKey ?? "none"})`,
   );
@@ -273,7 +248,7 @@ export async function advanceRun(
   const next = AUTO_STAGES[index + 1];
   if (next === undefined) {
     const finalized = await prisma.pipelineRun.updateMany({
-      where: { id: runId, status: { in: ACTIVE_RUN_STATUSES } },
+      where: { id: runId, currentStage: completedStage, status: { in: ACTIVE_RUN_STATUSES } },
       data: { status: PipelineRunStatus.COMPLETED, completedAt: new Date() },
     });
     if (finalized.count > 0) {
@@ -282,22 +257,24 @@ export async function advanceRun(
     return;
   }
 
-  const advanced = await prisma.pipelineRun.updateMany({
-    where: { id: runId, status: { in: ACTIVE_RUN_STATUSES } },
-    data: { status: PipelineRunStatus.RUNNING, currentStage: next },
+  // Compare-and-set the stage pointer and persist its dispatch intent in the
+  // same transaction. A crash after commit cannot strand the next stage.
+  await prisma.$transaction(async (tx) => {
+    const advanced = await tx.pipelineRun.updateMany({
+      where: { id: runId, currentStage: completedStage, status: { in: ACTIVE_RUN_STATUSES } },
+      data: { status: PipelineRunStatus.RUNNING, currentStage: next },
+    });
+    if (advanced.count === 0) return;
+    await tx.outboxEvent.create({
+      data: {
+        eventType: "pipeline.stage.requested",
+        aggregateId: runId,
+        schemaVersion: 1,
+        dedupeKey: "pipeline:" + runId + ":" + next + ":v1",
+        payload: { schemaVersion: 1, runId, stage: next },
+      },
+    });
   });
-  if (advanced.count === 0) return; // run was cancelled/failed concurrently
-  try {
-    await enqueueStage(deps, runId, next);
-  } catch (error) {
-    // The previous stage is already complete, so its BullMQ retry cannot
-    // safely enqueue this stage again. Fail the pending stage explicitly
-    // rather than leaving the run stranded in "running".
-    await failRunStage(deps, runId, next, error);
-    throw new ServiceUnavailableException(
-      "The next processing stage could not be queued. This run was marked as failed; please retry.",
-    );
-  }
 }
 
 /** Terminal-fail a stage (retry budget exhausted) and its run. */
@@ -415,7 +392,17 @@ export async function recoverInflightRuns(deps: OrchestratorDeps): Promise<numbe
           data: { status: StageExecutionStatus.PENDING },
         });
       }
-      await enqueueStage(deps, run.id, unfinished.stage as PipelineStage);
+      // Recovery emits a fresh durable dispatch intent. Duplicate events are
+      // harmless because the relay uses the stable (run, stage) BullMQ jobId.
+      await prisma.outboxEvent.create({
+        data: {
+          eventType: "pipeline.stage.requested",
+          aggregateId: run.id,
+          schemaVersion: 1,
+          dedupeKey: "pipeline:" + run.id + ":" + unfinished.stage + ":recovery:" + randomUUID(),
+          payload: { schemaVersion: 1, runId: run.id, stage: unfinished.stage },
+        },
+      });
       recovered++;
     }
 
