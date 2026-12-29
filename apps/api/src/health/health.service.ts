@@ -42,12 +42,14 @@ export class HealthService {
       })),
     ];
 
-    if (typeof this.storage.healthCheck === "function") {
-      probes.push(withinTimeout(this.storage.healthCheck().then((result) => {
-        if (result.status !== "ok") throw new Error("Storage probe failed");
-        return result.status;
-      })));
+    if (typeof this.storage.healthCheck !== "function") {
+      this.logger.warn("Readiness probe failed (storage adapter has no health check)");
+      return false;
     }
+    probes.push(withinTimeout(this.storage.healthCheck().then((result) => {
+      if (result.status !== "ok") throw new Error("Storage probe failed");
+      return result.status;
+    })));
 
     const results = await Promise.allSettled(probes);
     const ready = results.every((result) => result.status === "fulfilled");
