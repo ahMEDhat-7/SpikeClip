@@ -136,6 +136,18 @@ describe("authApi", () => {
   });
 
   describe("getProfile", () => {
+    it("passes an AbortSignal to profile reads", async () => {
+      const controller = new AbortController();
+      mockFetch.mockResolvedValue({ ok: true, json: async () => profileBody });
+
+      await authApi.getProfile(controller.signal);
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining("/api/me"),
+        expect.objectContaining({ credentials: "include", signal: controller.signal })
+      );
+    });
+
     it("returns user data on success", async () => {
       mockFetch.mockResolvedValue({
         ok: true,
