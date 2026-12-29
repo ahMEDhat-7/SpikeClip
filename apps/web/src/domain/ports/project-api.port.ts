@@ -78,9 +78,9 @@ export interface ProjectApiPort {
   getClip(projectId: string, clipId: string): Promise<GeneratedClip>;
   removeClip(projectId: string, clipId: string): Promise<void>;
   exportClips(projectId: string, sceneIds: string[], config?: { platform?: string; quality?: string; format?: string }): Promise<{ clipIds: string[]; count: number }>;
-  listRuns(projectId: string): Promise<PipelineRunView[]>;
+  listRuns(projectId: string, signal?: AbortSignal): Promise<PipelineRunView[]>;
   startRun(projectId: string, body: StartPipelineRunBody): Promise<PipelineRunView>;
-  getRun(projectId: string, runId: string): Promise<PipelineRunView>;
+  getRun(projectId: string, runId: string, signal?: AbortSignal): Promise<PipelineRunView>;
   cancelRun(projectId: string, runId: string): Promise<PipelineRunView>;
   listExports(projectId: string): Promise<ExportPackageView[]>;
   createExport(projectId: string): Promise<ExportPackageView>;
