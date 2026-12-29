@@ -31,10 +31,14 @@ async function shutdown(signal: string): Promise<void> {
       await stopWorkers();
       const app = globalApp;
       if (app) await app.close();
-      await closeBetterAuthPrisma();
     } catch (error) {
       logger.error("Graceful shutdown failed", error instanceof Error ? error.stack : String(error));
       process.exitCode = 1;
+    } finally {
+      await closeBetterAuthPrisma().catch((error: unknown) => {
+        logger.error("Better Auth Prisma shutdown failed", error instanceof Error ? error.stack : String(error));
+        process.exitCode = 1;
+      });
     }
   })();
   return appClosing;
