@@ -124,7 +124,6 @@ async function tryStartWorkers(
       ["Content understanding", contentUnderstandingWorker],
       ["Export package", exportPackageWorker],
       ["Pipeline", pipelineWorker],
-    ["Pipeline outbox relay", pipelineOutboxRelay],
       ["Pipeline outbox relay", pipelineOutboxRelay],
       ["Retention", retentionWorker],
       ["Render", renderWorker],
@@ -255,6 +254,7 @@ export async function stopWorkers(): Promise<void> {
     ["Content understanding", contentUnderstandingWorker],
     ["Export package", exportPackageWorker],
     ["Pipeline", pipelineWorker],
+    ["Pipeline outbox relay", pipelineOutboxRelay],
     ["Retention", retentionWorker],
     ["Render", renderWorker],
   ] as const;
