@@ -5,6 +5,7 @@ import { RedisService } from "../redis/redis.service";
 import { publishProgress } from "../redis/progress-publisher";
 import { createSceneGenerationServiceForWorker } from "../../application/services/scene-generation.module";
 import { isSceneGenerationJobContract } from "./queue-payload-contracts";
+import { parseWorkerConcurrency } from "./worker-classes";
 
 interface SceneGenerationJobData {
   sourceId: string;
@@ -82,7 +83,7 @@ export function createSceneGenerationWorker(
     },
     {
       connection: connectionOptions,
-      concurrency: Math.max(1, Number.parseInt(process.env.SCENE_WORKER_CONCURRENCY || "3", 10) || 3),
+      concurrency: parseWorkerConcurrency(process.env.SCENE_WORKER_CONCURRENCY, 3),
     }
   );
 
