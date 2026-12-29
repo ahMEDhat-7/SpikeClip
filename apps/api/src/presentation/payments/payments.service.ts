@@ -1,4 +1,5 @@
-import { Injectable, Logger, BadRequestException } from "@nestjs/common";
+import { Injectable, Logger, BadRequestException, ServiceUnavailableException } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
 import Stripe from "stripe";
 import { UserRepository, USER_REPOSITORY } from "../../domain/repositories/user.repository";
 import { Inject } from "@nestjs/common";
@@ -6,12 +7,12 @@ import { PlanTier, type PlanTierValue, PLAN_LIMITS, BillingInterval } from "@spi
 
 const PLAN_PRICES: Record<string, { monthly: string; yearly: string }> = {
   [PlanTier.PRO]: {
-    monthly: process.env.STRIPE_PRO_MONTHLY_PRICE_ID || "price_pro_monthly",
-    yearly: process.env.STRIPE_PRO_YEARLY_PRICE_ID || "price_pro_yearly",
+    monthly: process.env.STRIPE_PRO_MONTHLY_PRICE_ID || "",
+    yearly: process.env.STRIPE_PRO_YEARLY_PRICE_ID || "",
   },
   [PlanTier.TEAM]: {
-    monthly: process.env.STRIPE_TEAM_MONTHLY_PRICE_ID || "price_team_monthly",
-    yearly: process.env.STRIPE_TEAM_YEARLY_PRICE_ID || "price_team_yearly",
+    monthly: process.env.STRIPE_TEAM_MONTHLY_PRICE_ID || "",
+    yearly: process.env.STRIPE_TEAM_YEARLY_PRICE_ID || "",
   },
 };
 
@@ -45,7 +46,8 @@ export class PaymentsService {
     plan: "pro" | "team",
     interval: "monthly" | "yearly" = BillingInterval.MONTHLY,
     successUrl?: string,
-    cancelUrl?: string
+    cancelUrl?: string,
+    requestIdempotencyKey?: string
   ): Promise<{ url: string }> {
     if (!this.stripe) {
       throw new BadRequestException("Stripe is not configured");
@@ -66,6 +68,10 @@ export class PaymentsService {
     }
 
     const priceId = PLAN_PRICES[plan][interval];
+    if (!/^price_[A-Za-z0-9]+$/.test(priceId)) {
+      throw new ServiceUnavailableException("The selected subscription price is not configured");
+    }
+    const idempotencyKey = requestIdempotencyKey ?? randomUUID();
 
     const session = await this.stripe.checkout.sessions.create(
       {
@@ -77,7 +83,7 @@ export class PaymentsService {
         metadata: { userId: user.id, plan },
         subscription_data: { metadata: { userId: user.id, plan } },
       },
-      { idempotencyKey: `checkout_${user.id}_${plan}_${interval}` }
+      { idempotencyKey: `checkout_${user.id}_${idempotencyKey}` }
     );
 
     this.logger.log(`Checkout session created for user ${userId}: ${session.id}`);
