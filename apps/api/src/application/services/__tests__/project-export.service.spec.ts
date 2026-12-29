@@ -50,6 +50,13 @@ function makeService(options: {
   const queueService = {
     addProjectExportJob: options.queue ?? jest.fn().mockResolvedValue(undefined),
   };
+  const prisma = {
+    generatedClip: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    outboxEvent: {
+      upsert: jest.fn().mockResolvedValue({}),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
+  };
   const service = new ProjectExportService(
     sourceRepo as never,
     sceneRepo as never,
@@ -57,8 +64,9 @@ function makeService(options: {
     userRepo as never,
     access as never,
     queueService as never,
+    prisma as never,
   );
-  return { service, sceneRepo, sourceRepo, clipRepo, userRepo, access, queueService };
+  return { service, sceneRepo, sourceRepo, clipRepo, userRepo, access, queueService, prisma };
 }
 
 describe("ProjectExportService", () => {
@@ -122,11 +130,11 @@ describe("ProjectExportService", () => {
     expect(clipRepo.create).not.toHaveBeenCalled();
   });
 
-  it("releases unused quota and removes the unqueued clip after a partial queue failure", async () => {
+  it("keeps both clips and quota reservations when one dispatch is deferred to the outbox", async () => {
     const queue = jest.fn()
       .mockResolvedValueOnce(undefined)
       .mockRejectedValueOnce(new Error("queue unavailable"));
-    const { service, clipRepo, userRepo } = makeService({
+    const { service, clipRepo, userRepo, prisma } = makeService({
       scenes: [scene("scene-1"), scene("scene-2")],
       sources: [source("source-scene-1"), source("source-scene-2")],
       queue,
@@ -134,10 +142,11 @@ describe("ProjectExportService", () => {
 
     await expect(
       service.exportClips("user-1", "project-1", ["scene-1", "scene-2"]),
-    ).rejects.toThrow("queue unavailable");
+    ).resolves.toEqual({ clipIds: ["clip-1", "clip-2"], count: 2 });
 
-    expect(clipRepo.delete).toHaveBeenCalledWith("clip-2");
-    expect(userRepo.decrementClips).toHaveBeenCalledWith("user-1", 1);
+    expect(prisma.outboxEvent.upsert).toHaveBeenCalledTimes(2);
+    expect(clipRepo.delete).not.toHaveBeenCalled();
+    expect(userRepo.decrementClips).not.toHaveBeenCalled();
   });
 
   it("returns IDs for successfully queued exports", async () => {
