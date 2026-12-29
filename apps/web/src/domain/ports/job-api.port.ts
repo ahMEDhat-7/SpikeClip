@@ -72,7 +72,7 @@ export interface PreviewResponse {
 export interface JobApiPort {
   createJob(url: string, signal?: AbortSignal): Promise<JobResponse>;
   getJob(id: string, signal?: AbortSignal): Promise<JobResponse>;
-  getJobs(): Promise<JobResponse[]>;
+  getJobs(signal?: AbortSignal): Promise<JobResponse[]>;
   processJob(id: string): Promise<JobResponse>;
   exportClips(
     id: string,
@@ -92,7 +92,7 @@ export interface JobApiPort {
   ): Promise<TranslateResponse>;
   generatePreview(sceneId: string, actions: StudioAction[], platform: string): Promise<PreviewResponse>;
   saveActions(jobId: string, studioEdits: Record<number, StudioAction[]>): Promise<void>;
-  getProject(jobId: string): Promise<{ project: Record<string, unknown> | null }>;
+  getProject(jobId: string, signal?: AbortSignal): Promise<{ project: Record<string, unknown> | null }>;
   saveProject(jobId: string, project: Record<string, unknown> | null): Promise<void>;
   prepareSource(jobId: string, start: number, end: number, force?: boolean): Promise<{ url: string; key: string }>;
 }
