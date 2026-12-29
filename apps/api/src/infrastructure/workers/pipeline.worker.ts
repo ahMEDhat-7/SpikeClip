@@ -313,16 +313,30 @@ export function startPipelineOutboxRelay(
 
   const reconcileMissingProjectExportOutbox = async (): Promise<void> => {
     const missing = await prisma.$queryRawUnsafe<Array<{ id: string; payload: unknown }>>(
-      'SELECT clip."id", jsonb_strip_nulls(jsonb_build_object(' +
-      '\'clipId\', clip."id", \'projectId\', clip."projectId", \'sourceId\', clip."sourceId", ' +
-      '\'sceneId\', clip."sceneId", \'videoUrl\', source."youtubeUrl", ' +
-      '\'startTime\', scene."startTime", \'endTime\', scene."endTime", \'platform\', clip."platform')) AS "payload" ' +
-      'FROM "GeneratedClip" clip ' +
-      'JOIN "ProjectScene" scene ON scene."id" = clip."sceneId" AND scene."projectId" = clip."projectId" ' +
-      'JOIN "ProjectSource" source ON source."id" = clip."sourceId" AND source."projectId" = clip."projectId" ' +
-      'WHERE clip."status" = \'queued\' AND NOT EXISTS (' +
-      'SELECT 1 FROM "OutboxEvent" event WHERE event."eventType" = \'project.export.requested\' ' +
-      'AND event."aggregateId" = clip."id") ORDER BY clip."createdAt" ASC LIMIT $1',
+      `SELECT clip."id",
+        jsonb_strip_nulls(jsonb_build_object(
+          'clipId', clip."id",
+          'projectId', clip."projectId",
+          'sourceId', clip."sourceId",
+          'sceneId', clip."sceneId",
+          'videoUrl', source."youtubeUrl",
+          'startTime', scene."startTime",
+          'endTime', scene."endTime",
+          'platform', clip."platform"
+        )) AS "payload"
+       FROM "GeneratedClip" clip
+       JOIN "ProjectScene" scene
+         ON scene."id" = clip."sceneId" AND scene."projectId" = clip."projectId"
+       JOIN "ProjectSource" source
+         ON source."id" = clip."sourceId" AND source."projectId" = clip."projectId"
+       WHERE clip."status" = 'queued'
+         AND NOT EXISTS (
+           SELECT 1 FROM "OutboxEvent" event
+           WHERE event."eventType" = 'project.export.requested'
+             AND event."aggregateId" = clip."id"
+         )
+       ORDER BY clip."createdAt" ASC
+       LIMIT $1`,
       OUTBOX_BATCH_SIZE,
     );
     const valid = missing.filter((row) => isValidProjectExportJobData(row.payload));
