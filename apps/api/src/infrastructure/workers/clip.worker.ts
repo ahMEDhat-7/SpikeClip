@@ -1,5 +1,5 @@
 import { Logger } from "@nestjs/common";
-import { Job as BullMQJob, Worker } from "bullmq";
+import { Job as BullMQJob, UnrecoverableError, Worker } from "bullmq";
 import { PrismaService } from "../database/prisma.service";
 import { StorageService } from "../storage/storage.interface";
 import { FfmpegService } from "../external/ffmpeg.service";
@@ -26,6 +26,7 @@ import {
   PLATFORM_CAST,
 } from "@spikeclip/shared";
 import { publishClipProgress } from "../redis/progress-publisher";
+import { isClipExportJobContract } from "./queue-payload-contracts";
 
 const execFileAsync = promisify(execFile);
 const TMP_DIR = "/tmp/spikeclips-export";
@@ -72,7 +73,10 @@ export function createClipWorker(
 
   const worker = new Worker(
     QueueName.EXPORT,
-    async (bullJob: BullMQJob<ClipExportJobData>) => {
+    async (bullJob: BullMQJob<unknown>) => {
+      if (!isClipExportJobContract(bullJob.data)) {
+        throw new UnrecoverableError("Invalid clip-export queue payload.");
+      }
       const {
         jobId, clipId, sceneIndex, startTime, endTime,
         vertical, captions, music, templateConfig, actions,

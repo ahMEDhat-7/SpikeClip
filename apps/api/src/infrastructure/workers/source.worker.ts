@@ -1,8 +1,9 @@
 import { Logger } from "@nestjs/common";
-import { Job as BullMQJob, Worker } from "bullmq";
+import { Job as BullMQJob, UnrecoverableError, Worker } from "bullmq";
 import { PrismaService } from "../database/prisma.service";
 import { QueueName, JobStatus } from "@spikeclip/shared";
 import { publishJobProgress } from "../redis/progress-publisher";
+import { isSourceJobContract } from "./queue-payload-contracts";
 
 interface SourceJobData {
   jobId: string;
@@ -29,7 +30,10 @@ export function createSourceWorker(prisma: PrismaService): Worker {
   const logger = new Logger("SourceWorker");
   return new Worker(
     QueueName.SOURCE,
-    async (bullJob: BullMQJob<SourceJobData>) => {
+    async (bullJob: BullMQJob<unknown>) => {
+      if (!isSourceJobContract(bullJob.data)) {
+        throw new UnrecoverableError("Invalid source queue payload.");
+      }
       const { jobId } = bullJob.data as SourceJobData;
       const message =
         "URL-only media acquisition is no longer supported. Create a project source, confirm processing rights, and upload the original video before running the pipeline.";

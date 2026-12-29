@@ -1,11 +1,12 @@
 import { Logger } from "@nestjs/common";
-import { Job as BullMQJob, Worker } from "bullmq";
+import { Job as BullMQJob, UnrecoverableError, Worker } from "bullmq";
 import { extractTopScenes } from "@spikeclip/shared";
 import { PrismaService } from "../database/prisma.service";
 import { AuthService } from "../auth/auth.service";
 import { Prisma } from "@prisma/client";
 import { QueueName, JobStatus } from "@spikeclip/shared";
 import { publishJobProgress } from "../redis/progress-publisher";
+import { isHeatmapJobContract } from "./queue-payload-contracts";
 
 interface HeatmapJobData {
   jobId: string;
@@ -28,7 +29,10 @@ export function createHeatmapWorker(
 
   const worker = new Worker(
     QueueName.ANALYSIS,
-    async (bullJob: BullMQJob<HeatmapJobData>) => {
+    async (bullJob: BullMQJob<unknown>) => {
+      if (!isHeatmapJobContract(bullJob.data)) {
+        throw new UnrecoverableError("Invalid analysis queue payload.");
+      }
       const { jobId, userId } = bullJob.data as HeatmapJobData;
       logger.log(`Processing heatmap for job ${jobId}`);
 
