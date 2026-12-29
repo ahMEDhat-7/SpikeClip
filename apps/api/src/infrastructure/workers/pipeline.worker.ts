@@ -13,6 +13,7 @@ import type { StorageService } from "../storage/storage.interface";
 import type { FfmpegService } from "../external/ffmpeg.service";
 import type { TranscriptionProvider } from "../external/transcription/transcription-provider.interface";
 import type { SceneGenerationService } from "../../application/services/scene-generation.service";
+import { isValidProjectExportJobData } from "./project-export.worker";
 import type { StageEnqueuer } from "../../application/services/pipeline-orchestrator";
 import {
   PermanentStageError,
@@ -305,9 +306,39 @@ export function startPipelineOutboxRelay(
   producer: Queue,
   renderProducer?: Queue,
   packageProducer?: Queue,
+  projectExportProducer?: Queue,
 ): { close: () => Promise<void> } {
   let inFlight: Promise<void> | null = null;
   let stopped = false;
+
+  const reconcileMissingProjectExportOutbox = async (): Promise<void> => {
+    const missing = await prisma.$queryRawUnsafe<Array<{ id: string; payload: unknown }>>(
+      'SELECT clip."id", jsonb_strip_nulls(jsonb_build_object(' +
+      '\'clipId\', clip."id", \'projectId\', clip."projectId", \'sourceId\', clip."sourceId", ' +
+      '\'sceneId\', clip."sceneId", \'videoUrl\', source."youtubeUrl", ' +
+      '\'startTime\', scene."startTime", \'endTime\', scene."endTime", \'platform\', clip."platform')) AS "payload" ' +
+      'FROM "GeneratedClip" clip ' +
+      'JOIN "ProjectScene" scene ON scene."id" = clip."sceneId" AND scene."projectId" = clip."projectId" ' +
+      'JOIN "ProjectSource" source ON source."id" = clip."sourceId" AND source."projectId" = clip."projectId" ' +
+      'WHERE clip."status" = \'queued\' AND NOT EXISTS (' +
+      'SELECT 1 FROM "OutboxEvent" event WHERE event."eventType" = \'project.export.requested\' ' +
+      'AND event."aggregateId" = clip."id") ORDER BY clip."createdAt" ASC LIMIT $1',
+      OUTBOX_BATCH_SIZE,
+    );
+    const valid = missing.filter((row) => isValidProjectExportJobData(row.payload));
+    if (valid.length > 0) {
+      await prisma.outboxEvent.createMany({
+        data: valid.map((row) => ({
+          eventType: "project.export.requested",
+          aggregateId: row.id,
+          schemaVersion: 1,
+          dedupeKey: `project.export.requested:${row.id}`,
+          payload: row.payload as object,
+        })),
+        skipDuplicates: true,
+      });
+    }
+  };
 
   const reconcileMissingPackageOutbox = async (): Promise<void> => {
     const missing = await prisma.$queryRawUnsafe<Array<{ id: string }>>(
@@ -430,6 +461,33 @@ export function startPipelineOutboxRelay(
       }
     }
 
+    if (projectExportProducer !== undefined) {
+      const projectRows = await prisma.$queryRawUnsafe<Array<{ id: string }>>(
+        'SELECT event."id" FROM "OutboxEvent" event ' +
+        'JOIN "GeneratedClip" clip ON clip."id" = event."aggregateId" ' +
+        'WHERE event."eventType" = \'project.export.requested\' AND event."status" = \'delivered\' ' +
+        'AND clip."status" = \'queued\' ORDER BY event."deliveredAt" DESC NULLS LAST LIMIT $1',
+        OUTBOX_BATCH_SIZE,
+      );
+      for (const row of projectRows) {
+        const event = await prisma.outboxEvent.findUnique({
+          where: { id: row.id },
+          select: { aggregateId: true },
+        });
+        if (!event) continue;
+        if (await projectExportProducer.getJob(`proj-export-${event.aggregateId}`)) continue;
+        await prisma.outboxEvent.updateMany({
+          where: { id: row.id, status: "delivered" },
+          data: {
+            status: "pending",
+            availableAt: new Date(),
+            deliveredAt: null,
+            lastError: "Redis project-export delivery missing; reconciled from durable clip state",
+          },
+        });
+      }
+    }
+
     if (packageProducer !== undefined) {
       const packageRows = await prisma.$queryRawUnsafe<Array<{ id: string; payload: unknown }>>(
         'SELECT event."id", event."payload" FROM "OutboxEvent" event ' +
@@ -460,6 +518,7 @@ export function startPipelineOutboxRelay(
   const drain = async (): Promise<void> => {
     await reconcileMissingRenderOutbox();
     await reconcileMissingPackageOutbox();
+    await reconcileMissingProjectExportOutbox();
     await reconcileDelivered();
     const token = randomUUID();
     const rows = await prisma.$transaction(async (tx) =>
@@ -532,6 +591,20 @@ export function startPipelineOutboxRelay(
             removeOnComplete: { age: 3600, count: 100 },
             removeOnFail: { age: 86400, count: 100 },
           });
+        } else if (
+          row.eventType === "project.export.requested" &&
+          row.schemaVersion === 1 &&
+          projectExportProducer !== undefined &&
+          isValidProjectExportJobData(row.payload)
+        ) {
+          const projectPayload = row.payload;
+          await projectExportProducer.add("export-clip", projectPayload, {
+            jobId: `proj-export-${projectPayload.clipId}`,
+            attempts: 2,
+            backoff: { type: "exponential", delay: 10_000 },
+            removeOnComplete: { age: 3600, count: 100 },
+            removeOnFail: { age: 86400, count: 100 },
+          });
         } else {
           throw new UnrecoverableError("Unsupported or unavailable outbox event contract");
         }
@@ -585,11 +658,17 @@ export function createPipelineOutboxRelay(prisma: PrismaService): { close: () =>
   const producer = new Queue(QueueName.PIPELINE, { connection: CONNECTION });
   const renderProducer = new Queue(QueueName.RENDER, { connection: CONNECTION });
   const packageProducer = new Queue(QueueName.EXPORT_PACKAGE, { connection: CONNECTION });
-  const relay = startPipelineOutboxRelay(prisma, producer, renderProducer, packageProducer);
+  const projectExportProducer = new Queue(QueueName.PROJECT_EXPORT, { connection: CONNECTION });
+  const relay = startPipelineOutboxRelay(prisma, producer, renderProducer, packageProducer, projectExportProducer);
   return {
     close: async () => {
       await relay.close();
-      await Promise.all([producer.close(), renderProducer.close(), packageProducer.close()]);
+      await Promise.all([
+        producer.close(),
+        renderProducer.close(),
+        packageProducer.close(),
+        projectExportProducer.close(),
+      ]);
     },
   };
 }
