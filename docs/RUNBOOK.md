@@ -36,15 +36,28 @@ run `WORKER_CLASSES=network pnpm --filter @spikeclip/api start:worker`.
 
 ## 2. Health checks
 
-`GET http://127.0.0.1:3001/api/health/ready` (public through nginx at `/api/health/ready`).
+Use separate probes:
 
-| Field                    | Meaning when `"error"`                                   | First action                                                                       |
-| ------------------------ | -------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `database`               | Postgres unreachable or auth failed                      | `docker compose ps postgres`; check `DATABASE_URL`; `docker compose logs postgres` |
-| `redis`                  | Redis unreachable / wrong password                       | `docker compose ps redis`; verify `REDIS_PASSWORD`; see §6 (eviction policy)       |
-| `storage`                | MinIO/local storage failing                              | `STORAGE_DRIVER` + credentials; `docker compose ps minio`                          |
-| `queues` / `queueCounts` | Queue backlog: `active > 10` or `waiting > 50` per queue | §6 “Pipeline stuck”                                                                |
-| `status: "degraded"`     | Any check failed                                         | Fix the failing check; health turns `ok` automatically                             |
+- `GET http://127.0.0.1:3001/api/health/live` — process liveness only. It does not
+  contact dependencies and should be used by process supervisors for restart
+  decisions, not as a traffic readiness gate.
+- `GET http://127.0.0.1:3001/api/health/ready` — API readiness. Returns 200 only
+  when PostgreSQL, Redis and the configured storage adapter pass bounded probes;
+  otherwise it returns 503. The public response intentionally contains no
+  dependency topology, queue counts, credentials or internal error details.
+
+The deployment script gates on `/api/health/ready`. When readiness fails,
+inspect service logs and dependency health directly:
+
+| Dependency | First action |
+| --- | --- |
+| PostgreSQL | `docker compose ps postgres`; inspect `DATABASE_URL` and `docker compose logs postgres`. |
+| Redis | `docker compose ps redis`; verify `REDIS_PASSWORD` and inspect Redis logs. |
+| Storage | Verify `STORAGE_DRIVER`, bucket/credentials and `docker compose ps minio` when MinIO is selected. |
+
+A 200 liveness response does not mean the API can serve traffic. Do not route
+requests or declare a release healthy until readiness returns 200.
+
 
 ---
 

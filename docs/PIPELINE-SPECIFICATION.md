@@ -552,7 +552,8 @@ The v1 orchestrator (`apps/api/src/application/services/pipeline-orchestrator.ts
   or user-triggered. Each `PipelineRun` freezes a validated `ProjectSettings`
   snapshot (`Project.settingsJson`) at creation.
 - **Queue:** one `pipeline` queue (BullMQ, `network` workload class), job name
-  `stage`, deterministic `jobId = ${runId}-${stage}` so a redelivered start/advance cannot stack a second job for the same stage.
+  `stage`, strict payload `{ schemaVersion: 1, runId, stage }`, and deterministic
+  `jobId = ${runId}-${stage}` so a redelivered start/advance cannot stack a second job for the same stage.
   Unknown fields, malformed UUIDs, unsupported versions and stages outside the
   auto chain are rejected before database access.
 - **API:** `POST/GET /projects/:projectId/pipeline-runs` and
