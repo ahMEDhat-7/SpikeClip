@@ -472,13 +472,12 @@ describe("recoverInflightRuns", () => {
     }];
     prisma.pipelineRun.findMany
       .mockResolvedValueOnce(firstPage)
-      .mockResolvedValueOnce(secondPage)
-      .mockResolvedValueOnce([]);
+      .mockResolvedValueOnce(secondPage);
 
     const recovered = await recoverInflightRuns(depsWith(prisma, queue));
 
     expect(recovered).toBe(101);
-    expect(prisma.pipelineRun.findMany).toHaveBeenCalledTimes(3);
+    expect(prisma.pipelineRun.findMany).toHaveBeenCalledTimes(2);
     expect(prisma.pipelineRun.findMany.mock.calls[1][0]).toMatchObject({
       cursor: { id: "run-099" },
       skip: 1,
