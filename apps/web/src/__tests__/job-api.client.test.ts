@@ -110,6 +110,18 @@ describe("jobApi", () => {
   });
 
   describe("getClips", () => {
+    it("passes an optional AbortSignal to job clip reads", async () => {
+      const controller = new AbortController();
+      mockFetch.mockResolvedValue({ ok: true, json: async () => [] });
+
+      await jobApi.getClips("job-1", controller.signal);
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining("/api/clips/job/job-1"),
+        expect.objectContaining({ signal: controller.signal })
+      );
+    });
+
     it("sends GET request for job clips", async () => {
       mockFetch.mockResolvedValue({
         ok: true,
