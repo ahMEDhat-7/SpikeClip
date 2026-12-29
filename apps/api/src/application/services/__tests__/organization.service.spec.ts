@@ -225,7 +225,7 @@ function makeService(state: FakeOrgState) {
   const audit = { record: jest.fn(async () => undefined) } as unknown as AuditService;
   const email = { send: jest.fn(async () => undefined) } as unknown as EmailProvider;
   const service = new OrganizationService(orgRepo, invitationRepo, projectRepo, userRepo, audit, email);
-  return { service, state, email };
+  return { service, state, email, orgRepo };
 }
 
 describe("OrganizationService (FR-002)", () => {
@@ -330,6 +330,32 @@ describe("OrganizationService (FR-002)", () => {
       const transferred = state.projects.get("proj-org-1")!;
       expect(transferred.organizationId).toBeNull();
       expect(transferred.userId).toBe(OWNER);
+    });
+  });
+
+  describe("concurrent owner invariants", () => {
+    it("rejects a demotion when the atomic repository check detects a concurrent owner change", async () => {
+      const { service, state, orgRepo } = makeService(makeState());
+      state.members.push(
+        createOrganizationMember({ id: "m4", organizationId: ORG, userId: "second-owner", role: "owner", createdAt: iso(), updatedAt: iso() }),
+      );
+      // Simulate another transaction changing the owner count after the
+      // service's fast preflight count but before the row-locked write.
+      orgRepo.updateMemberRolePreservingOwner = async () => null;
+
+      await expect(service.changeMemberRole(OWNER, ORG, OWNER, { role: "admin" }))
+        .rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it("rejects a removal when the atomic repository check detects a concurrent owner change", async () => {
+      const { service, state, orgRepo } = makeService(makeState());
+      state.members.push(
+        createOrganizationMember({ id: "m4", organizationId: ORG, userId: "second-owner", role: "owner", createdAt: iso(), updatedAt: iso() }),
+      );
+      orgRepo.removeMemberPreservingOwner = async () => false;
+
+      await expect(service.removeMember(OWNER, ORG, OWNER))
+        .rejects.toBeInstanceOf(ConflictException);
     });
   });
 
