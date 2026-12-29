@@ -4,6 +4,7 @@ import { PrismaService } from "../database/prisma.service";
 import { QueueName, JobStatus } from "@spikeclip/shared";
 import { publishJobProgress } from "../redis/progress-publisher";
 import { isSourceJobContract } from "./queue-payload-contracts";
+import { parseWorkerConcurrency } from "./worker-classes";
 
 interface SourceJobData {
   jobId: string;
@@ -46,7 +47,7 @@ export function createSourceWorker(prisma: PrismaService): Worker {
     },
     {
       connection: connectionOptions,
-      concurrency: Math.max(1, Number.parseInt(process.env.SOURCE_WORKER_CONCURRENCY || "2", 10) || 2),
+      concurrency: parseWorkerConcurrency(process.env.SOURCE_WORKER_CONCURRENCY, 2),
     },
   );
 }
