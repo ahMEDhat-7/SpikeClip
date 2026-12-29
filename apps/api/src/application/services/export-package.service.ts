@@ -9,6 +9,7 @@ import { QUEUE_SERVICE, type QueueService } from "../../domain/services/queue";
 import { ExportDownloadSigner, type ExportSignedDownload } from "../../infrastructure/auth/export-download-signer";
 import { ProjectAccessService } from "./project-access.service";
 import { AuditService } from "./audit.service";
+import { PrismaService } from "../../infrastructure/database/prisma.service";
 
 /**
  * FR-017 export packages — creation, listing and download authorization.
@@ -31,6 +32,7 @@ export class ExportPackageService {
     @Inject(QUEUE_SERVICE) private readonly queueService: QueueService,
     private readonly access: ProjectAccessService,
     private readonly audit: AuditService,
+    private readonly prisma: PrismaService,
     signer: ExportDownloadSigner,
   ) {
     this.downloadSigner = signer;
@@ -55,22 +57,36 @@ export class ExportPackageService {
       projectId: project.id,
       clipCount: packagable.length,
     });
+    const dedupeKey = `export.package.requested:${record.id}`;
+    await this.prisma.outboxEvent.upsert({
+      where: { dedupeKey },
+      create: {
+        eventType: "export.package.requested",
+        aggregateId: record.id,
+        schemaVersion: 1,
+        dedupeKey,
+        payload: { exportId: record.id },
+      },
+      update: {},
+    });
     try {
       await this.queueService.addExportPackageJob({ exportId: record.id });
-    } catch (error) {
-      // The record exists, but no worker can claim it if enqueueing failed.
-      // Mark it terminal so the next user request can create a fresh package
-      // rather than receiving this permanently queued record forever.
-      await this.exportRepo.update(record.id, {
-        status: "failed",
-        errorMessage: "The export queue is temporarily unavailable. Please retry.",
-        completedAt: new Date(),
-      }).catch((persistError) => {
-        this.logger.error(`Could not persist enqueue failure for export ${record.id}: ${persistError}`);
+      await this.prisma.outboxEvent.updateMany({
+        where: { dedupeKey, status: "pending" },
+        data: {
+          status: "delivered",
+          deliveredAt: new Date(),
+          leaseToken: null,
+          leaseUntil: null,
+          lastError: null,
+        },
       });
-      this.logger.error(`Could not enqueue export package ${record.id}: ${error}`);
-      throw new ServiceUnavailableException(
-        "Export packaging is temporarily unavailable. Please retry in a moment.",
+    } catch (error) {
+      // The durable intent remains pending; maintenance retries it after
+      // Redis recovers. Never mark a valid export failed merely because the
+      // dispatch layer is temporarily unavailable.
+      this.logger.warn(
+        `Export dispatch deferred to outbox exportId=${record.id}: ${error instanceof Error ? error.message.slice(0, 160) : "queue unavailable"}`,
       );
     }
     this.logger.log(
