@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { BadRequestException, ForbiddenException, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import { ExportPackageService } from "../export-package.service";
 import { ExportDownloadSigner } from "../../../infrastructure/auth/export-download-signer";
 import type { ProjectRepository } from "../../../domain/repositories/project.repository";
@@ -91,6 +91,12 @@ function createHarness(options?: { projects?: Record<string, ProjectFixture> }):
     findRenderCandidates: jest.fn(async () => [candidate()]),
   };
   const queue = { addExportPackageJob: jest.fn(async () => "job-1") };
+  const prisma = {
+    outboxEvent: {
+      upsert: jest.fn(async () => ({})),
+      updateMany: jest.fn(async () => ({ count: 1 })),
+    },
+  };
   const signer = new ExportDownloadSigner(() => "test-secret");
   const access = new ProjectAccessService(
     projectRepo as unknown as ProjectRepository,
@@ -102,6 +108,7 @@ function createHarness(options?: { projects?: Record<string, ProjectFixture> }):
     queue as unknown as QueueService,
     access,
     audit,
+    prisma as never,
     signer,
   );
   return { service, projectRepo, exportRepo, queue };
@@ -146,19 +153,12 @@ describe("ExportPackageService.create (FR-017)", () => {
     expect(created.clipCount).toBe(1);
   });
 
-  it("marks the package failed when the queue cannot accept it", async () => {
+  it("keeps durable dispatch intent when Redis cannot accept the job", async () => {
     const { service, exportRepo, queue } = createHarness();
     queue.addExportPackageJob.mockRejectedValue(new Error("Redis unavailable"));
 
-    await expect(service.create(USER_ID, PROJECT_ID)).rejects.toBeInstanceOf(
-      ServiceUnavailableException,
-    );
-
-    expect(exportRepo.update).toHaveBeenCalledWith(EXPORT_ID, expect.objectContaining({
-      status: "failed",
-      errorMessage: expect.stringContaining("queue"),
-      completedAt: expect.any(Date),
-    }));
+    await expect(service.create(USER_ID, PROJECT_ID)).resolves.toMatchObject({ id: EXPORT_ID });
+    expect(exportRepo.update).not.toHaveBeenCalled();
   });
 
   it("returns the in-flight package instead of piling up duplicates", async () => {
