@@ -79,7 +79,7 @@ export interface JobApiPort {
     scenes: Array<{ start_time: number; end_time: number; peak_intensity?: number }>,
     studioConfig?: StudioExportConfig
   ): Promise<{ jobId: string; clipJobIds: string[] }>;
-  getClips(jobId: string): Promise<ClipResponse[]>;
+  getClips(jobId: string, signal?: AbortSignal): Promise<ClipResponse[]>;
   uploadMusic(file: File): Promise<MusicUploadResponse>;
   deleteMusic(key: string): Promise<void>;
   translatePrompt(
