@@ -5,7 +5,7 @@
  * delivery underneath; sources, production status and usage in the rail.
  * Settings live in a side sheet so they no longer push the work down.
  */
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { useRouter } from "@/i18n/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -28,6 +28,7 @@ import { toSettingsValues } from "@/presentation/components/projects/ProjectSett
 import { ExportPackagesCard } from "@/presentation/components/projects/ExportPackagesCard";
 import { MomentBoard } from "@/presentation/components/moments/MomentBoard";
 import type { PlatformId } from "@/domain/entities/platform";
+import { UPLOAD_MAX_SIZE_BYTES } from "@spikeclip/shared";
 import { useProjectDetails } from "@/application/hooks/use-projects";
 import { useWorkspaceLabels } from "@/i18n/workspace-labels";
 import { formatDate } from "@/i18n/format";
@@ -89,6 +90,12 @@ function ProjectDetailContent() {
   const [generatingSourceId, setGeneratingSourceId] = useState<string | null>(null);
   const [confirmingRightsSourceId, setConfirmingRightsSourceId] = useState<string | null>(null);
   const [uploadingSourceId, setUploadingSourceId] = useState<string | null>(null);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const uploadControllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => () => {
+    uploadControllerRef.current?.abort();
+  }, []);
   const [selectedSceneIds, setSelectedSceneIds] = useState<Set<string>>(new Set());
   const [exporting, setExporting] = useState(false);
   const [platform, setPlatform] = useState<PlatformId>("youtube-shorts");
@@ -164,15 +171,37 @@ function ProjectDetailContent() {
   };
 
   const handleUploadSourceMedia = async (sourceId: string, file: File) => {
+    const maxBytes = UPLOAD_MAX_SIZE_BYTES;
+    if (file.size <= 0 || file.size > maxBytes) {
+      toastError(file.size > maxBytes ? t("toastMediaUploadTooLarge") : t("toastMediaUploadFailed"));
+      return;
+    }
+    const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+    const supportedExtensions = new Set(["mp4", "mov", "m4v", "webm", "mkv"]);
+    if (!file.type.startsWith("video/") && !supportedExtensions.has(extension)) {
+      toastError(t("toastMediaUploadInvalidType"));
+      return;
+    }
+    const controller = new AbortController();
+    uploadControllerRef.current = controller;
     setUploadingSourceId(sourceId);
+    setUploadProgress(0);
     try {
-      await uploadSourceMedia(sourceId, file);
+      await uploadSourceMedia(sourceId, file, setUploadProgress, controller.signal);
       toastSuccess(t("toastMediaUploaded"));
     } catch (err) {
-      toastError(err instanceof Error ? err.message : t("toastMediaUploadFailed"));
+      if (!(err instanceof DOMException && err.name === "AbortError")) {
+        toastError(err instanceof Error ? err.message : t("toastMediaUploadFailed"));
+      }
     } finally {
+      if (uploadControllerRef.current === controller) uploadControllerRef.current = null;
       setUploadingSourceId(null);
+      setUploadProgress(0);
     }
+  };
+
+  const handleCancelUpload = () => {
+    uploadControllerRef.current?.abort();
   };
 
   const handleRemove = async () => {
@@ -227,13 +256,18 @@ function ProjectDetailContent() {
 
   if (error || !data) {
     return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 px-4 text-center">
+      <div data-testid="project-error" className="flex min-h-[60vh] flex-col items-center justify-center gap-4 px-4 text-center">
         <p className="text-danger" role="alert">
           {error || t("notFound")}
         </p>
-        <Button variant="outline" onClick={() => router.push("/projects")}>
-          {t("backToProjects")}
-        </Button>
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button data-testid="project-retry" variant="outline" onClick={() => void refresh()}>
+            {t("retry")}
+          </Button>
+          <Button variant="ghost" onClick={() => router.push("/projects")}>
+            {t("backToProjects")}
+          </Button>
+        </div>
       </div>
     );
   }
@@ -243,7 +277,7 @@ function ProjectDetailContent() {
   const hasCompletedClips = data.clips.some((clip) => clip.status === "completed");
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:py-8">
+    <div data-testid="project-workspace" className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:py-8">
       {/* Header */}
       <div className="space-y-3">
         <nav aria-label={t("breadcrumb")} className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -271,7 +305,7 @@ function ProjectDetailContent() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         {/* Rail first on mobile: you add a source before you see moments. */}
-        <aside className="space-y-4 lg:order-2" aria-label={t("sourcesAria")}>
+        <aside data-testid="project-sources" className="space-y-4 lg:order-2" aria-label={t("sourcesAria")}>
           <Panel className="space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-base font-semibold">
@@ -331,12 +365,16 @@ function ProjectDetailContent() {
               generatingSourceId={generatingSourceId}
               confirmingRightsSourceId={confirmingRightsSourceId}
               uploadingSourceId={uploadingSourceId}
+              uploadProgress={uploadProgress}
+              onCancelUpload={handleCancelUpload}
             />
           </Panel>
 
           <Panel>
+            <div data-testid="project-pipeline">
             <PipelineRunPanel
               projectId={projectId}
+              onRunSettled={refresh}
               sources={data.sources.map((source) => ({
                 id: source.id,
                 title: source.title,
@@ -345,6 +383,7 @@ function ProjectDetailContent() {
                 mediaStatus: source.mediaStatus,
               }))}
             />
+            </div>
           </Panel>
 
           <div className="hidden lg:block">
@@ -352,7 +391,7 @@ function ProjectDetailContent() {
           </div>
         </aside>
 
-        <div className="min-w-0 space-y-8 lg:order-1">
+        <div data-testid="project-moments" className="min-w-0 space-y-8 lg:order-1">
           <MomentBoard
             scenes={data.scenes}
             sources={data.sources}
@@ -371,7 +410,7 @@ function ProjectDetailContent() {
           />
 
           {deliveredClips.length > 0 && (
-            <section aria-labelledby="delivery-title" className="space-y-3">
+            <section data-testid="project-delivered-clips" aria-labelledby="delivery-title" className="space-y-3">
               <div>
                 <h2 id="delivery-title" className="text-lg font-semibold">
                   {t("clipsTitle")} <span className="text-muted-foreground tabular">({deliveredClips.length})</span>
@@ -422,7 +461,9 @@ function ProjectDetailContent() {
             </section>
           )}
 
-          <ExportPackagesCard projectId={projectId} hasCompletedClips={hasCompletedClips} />
+          <div data-testid="project-export-packages">
+            <ExportPackagesCard projectId={projectId} hasCompletedClips={hasCompletedClips} />
+          </div>
 
           <div className="lg:hidden">
             <ProjectUsageCard projectId={projectId} />

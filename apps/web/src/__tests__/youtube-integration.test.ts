@@ -18,7 +18,7 @@ describe("extractVideoId", () => {
   });
 
   it("extracts from URL with extra params", () => {
-    expect(extractVideoId("https://youtube.com/watch?v=abc&list=PL123")).toBe("abc");
+    expect(extractVideoId("https://youtube.com/watch?v=abc12345678&list=PL123")).toBe("abc12345678");
   });
 
   it("returns null for non-YouTube URL", () => {

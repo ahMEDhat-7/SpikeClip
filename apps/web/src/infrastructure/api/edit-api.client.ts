@@ -7,7 +7,7 @@
  * on document validity (PROP-06), but the client never sends a full document.
  */
 import type { EditCommand, EditDocumentV1 } from "@spikeclip/shared";
-import { redirectToLoginOnUnauthorized } from "@/lib/callback-url";
+import { throwApiError } from "@/lib/api-error";
 
 export interface EditRevisionResponse {
   readonly id: string;
@@ -35,40 +35,26 @@ export interface EditRevisionSummary {
 
 export type SeedCaptionsMode = "append" | "replace";
 
-interface ProblemBody {
-  readonly detail?: string;
-  readonly message?: string;
-  readonly code?: string;
-}
-
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, { credentials: "include", ...init });
-  if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as ProblemBody | null;
-    // S-C (C3): expired session → back to login with this location as callback.
-    if (res.status === 401 && typeof window !== "undefined") {
-      redirectToLoginOnUnauthorized(window.location.pathname);
-    }
-    const detail = body?.detail ?? body?.message ?? `HTTP ${res.status}`;
-    const error = new Error(detail) as Error & { code?: string };
-    if (body?.code !== undefined) error.code = body.code;
-    throw error;
-  }
+  if (!res.ok) await throwApiError(res, "The editing request could not be completed.", { redirectOnUnauthorized: true });
   return (await res.json()) as T;
 }
 
 export class EditApiClient {
   /** Read a stored revision (0 synthesizes the bootstrap document). */
-  async getRevision(clipId: string, revision: number): Promise<EditRevisionResponse> {
+  async getRevision(clipId: string, revision: number, signal?: AbortSignal): Promise<EditRevisionResponse> {
     return request<EditRevisionResponse>(
       `/api/v1/clips/${encodeURIComponent(clipId)}/edits/${revision}`,
+      { signal },
     );
   }
 
   /** List stored revision summaries, newest first. */
-  async listRevisions(clipId: string): Promise<readonly EditRevisionSummary[]> {
+  async listRevisions(clipId: string, signal?: AbortSignal): Promise<readonly EditRevisionSummary[]> {
     return request<readonly EditRevisionSummary[]>(
       `/api/v1/clips/${encodeURIComponent(clipId)}/edits`,
+      { signal },
     );
   }
 
@@ -76,13 +62,13 @@ export class EditApiClient {
    * Load the newest revision, falling back to the synthesized bootstrap
    * document (revision 0) when nothing has been persisted yet.
    */
-  async getHeadRevision(clipId: string): Promise<EditRevisionResponse> {
-    const summaries = await this.listRevisions(clipId);
+  async getHeadRevision(clipId: string, signal?: AbortSignal): Promise<EditRevisionResponse> {
+    const summaries = await this.listRevisions(clipId, signal);
     const newest = summaries.reduce<EditRevisionSummary | null>(
       (max, row) => (max === null || row.revision > max.revision ? row : max),
       null,
     );
-    return this.getRevision(clipId, newest?.revision ?? 0);
+    return this.getRevision(clipId, newest?.revision ?? 0, signal);
   }
 
   /**
@@ -139,6 +125,7 @@ export class EditApiClient {
   async getRender(
     clipId: string,
     renderId: string,
+    signal?: AbortSignal,
   ): Promise<{
     readonly id: string;
     readonly status: string;
@@ -149,6 +136,7 @@ export class EditApiClient {
   }> {
     return request(
       `/api/v1/clips/${encodeURIComponent(clipId)}/renders/${encodeURIComponent(renderId)}`,
+      { signal },
     );
   }
 

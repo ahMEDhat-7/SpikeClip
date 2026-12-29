@@ -35,3 +35,36 @@ const __globals = globalThis as unknown as { EventSource?: unknown };
 if (typeof __globals.EventSource === "undefined") {
   __globals.EventSource = TestEventSource;
 }
+// jsdom does not provide the Fetch API Response constructor. The web client
+// uses Response to normalize XMLHttpRequest upload failures, and API error
+// tests construct responses directly. Keep this lightweight implementation
+// limited to the methods used by the web app/tests; production code still uses
+// the platform implementation.
+class TestResponse {
+  readonly status: number;
+  readonly statusText: string;
+  readonly headers: Headers;
+  readonly ok: boolean;
+  private readonly body: string;
+
+  constructor(body: BodyInit | null = null, init: ResponseInit = {}) {
+    this.body = body == null ? "" : String(body);
+    this.status = init.status ?? 200;
+    this.statusText = init.statusText ?? "";
+    this.headers = new Headers(init.headers);
+    this.ok = this.status >= 200 && this.status < 300;
+  }
+
+  async json(): Promise<unknown> {
+    return JSON.parse(this.body);
+  }
+
+  async text(): Promise<string> {
+    return this.body;
+  }
+}
+
+const __fetchGlobals = globalThis as unknown as { Response?: unknown };
+if (typeof __fetchGlobals.Response === "undefined") {
+  __fetchGlobals.Response = TestResponse;
+}

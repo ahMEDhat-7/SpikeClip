@@ -1,6 +1,10 @@
-import { renderHook, act } from "@testing-library/react";
-import { useAuth } from "@/application/hooks/use-auth";
+import { renderHook, act, waitFor } from "@testing-library/react";
+import { useAuth, AuthProvider } from "@/application/hooks/use-auth";
+import { useAuthApi } from "@/application/providers/api-provider";
 import React from "react";
+
+jest.mock("@/application/providers/api-provider", () => ({ useAuthApi: jest.fn() }));
+const mockUseAuthApi = useAuthApi as jest.Mock;
 
 // useAuth requires AuthProvider context. We can't use it standalone.
 // This test validates the hook module exports correctly.

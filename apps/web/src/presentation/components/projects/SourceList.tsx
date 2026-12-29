@@ -34,9 +34,11 @@ interface SourceListProps {
   onGenerateScenes?: (sourceId: string) => void;
   onConfirmRights?: (sourceId: string) => void;
   onUploadMedia?: (sourceId: string, file: File) => void;
+  onCancelUpload?: () => void;
   generatingSourceId?: string | null;
   confirmingRightsSourceId?: string | null;
   uploadingSourceId?: string | null;
+  uploadProgress?: number;
   /** Kept for API compatibility; the list is always the compact layout now. */
   compact?: boolean;
 }
@@ -91,9 +93,11 @@ export function SourceList({
   onGenerateScenes,
   onConfirmRights,
   onUploadMedia,
+  onCancelUpload,
   generatingSourceId,
   confirmingRightsSourceId,
   uploadingSourceId,
+  uploadProgress = 0,
 }: SourceListProps) {
   const t = useTranslations("workspace.sources");
   const locale = useLocale() as AppLocale;
@@ -205,6 +209,32 @@ export function SourceList({
               )}
               {analyzing && <StatusPill status="analyzing" label={t("scanning")} />}
               {analyzed && <StatusPill status="completed" label={t("scanned")} />}
+              {uploadingSourceId === source.id && (
+                <div className="mt-2 w-full" role="status" aria-live="polite">
+                  <div className="mb-1 flex items-center justify-between text-xs text-muted-foreground">
+                    <span>{t("uploadingOriginal")}</span>
+                    <span className="tabular-nums">{Math.round(uploadProgress)}%</span>
+                  </div>
+                  <div
+                    role="progressbar"
+                    aria-label={t("uploadingOriginal")}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(uploadProgress)}
+                    className="h-1.5 overflow-hidden rounded-full bg-muted"
+                  >
+                    <div
+                      className="h-full rounded-full bg-primary transition-[width] duration-150"
+                      style={{ width: `${Math.max(0, Math.min(100, uploadProgress))}%` }}
+                    />
+                  </div>
+                  {onCancelUpload && (
+                    <Button type="button" variant="ghost" size="sm" className="mt-1 h-8" onClick={onCancelUpload}>
+                      {t("cancelUpload")}
+                    </Button>
+                  )}
+                </div>
+              )}
               {onGenerateScenes && !analyzing && !analyzed && (
                 <Button
                   variant="ghost"

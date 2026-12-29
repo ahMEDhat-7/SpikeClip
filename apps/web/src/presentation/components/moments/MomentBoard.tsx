@@ -165,7 +165,7 @@ function MomentCard({
       <div className="flex flex-1 flex-col gap-2.5 p-3">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className={cn("inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wide", HEAT_TEXT[Math.max(level, 2)])}>
-            {insight.discovery === "semantic" ? <Sparkles className="h-3 w-3" aria-hidden="true" /> : <Flame className="h-3 w-3" aria-hidden="true" />}
+            {insight.discovery === "retention" ? <Flame className="h-3 w-3" aria-hidden="true" /> : <Sparkles className="h-3 w-3" aria-hidden="true" />}
             {t(`discovery.${DISCOVERY_KEYS[insight.discovery]}`)}
           </span>
           {insight.tightened && <span className="text-xs text-muted-foreground">{t("cutsTightened")}</span>}

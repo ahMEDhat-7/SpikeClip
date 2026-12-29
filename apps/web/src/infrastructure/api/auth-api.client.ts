@@ -1,3 +1,4 @@
+import { PlanTier, type PlanTierValue } from "@spikeclip/shared";
 import {
   AuthApiPort,
   CredentialsInput,
@@ -5,6 +6,9 @@ import {
   UserResponse,
 } from "../../domain/ports/auth-api.port";
 import { getApiBase } from "../../lib/api-base";
+import { throwApiError } from "@/lib/api-error";
+import { sanitizeCallbackUrl } from "@/lib/callback-url";
+import { requireGoogleAuthorizationUrl } from "@/lib/google-oauth-url";
 
 const API_BASE = getApiBase();
 
@@ -15,9 +19,65 @@ interface AuthErrorBody {
   status?: boolean;
 }
 
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isUsageCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+function isPlanLimit(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && (value >= 0 || value === -1);
+}
+
+/** Validate the profile payload before it enters authenticated application state. */
+function parseUserResponse(value: unknown): UserResponse {
+  if (!isRecord(value)) throw new Error("The server returned an invalid account profile.");
+
+  const plan = value.plan;
+  const validPlan = plan === PlanTier.FREE || plan === PlanTier.PRO || plan === PlanTier.TEAM;
+  const validLocale = value.preferredLocale === undefined || value.preferredLocale === "en" || value.preferredLocale === "ar";
+  const createdAt = typeof value.createdAt === "string" && Number.isFinite(Date.parse(value.createdAt))
+    ? value.createdAt
+    : null;
+
+  if (
+    typeof value.id !== "string" || value.id.length === 0 ||
+    typeof value.email !== "string" || value.email.length === 0 ||
+    typeof value.name !== "string" ||
+    !validPlan ||
+    !isUsageCount(value.analysesUsed) ||
+    !isPlanLimit(value.analysesLimit) ||
+    !isPlanLimit(value.scenesLimit) ||
+    !isUsageCount(value.clipsUsed) ||
+    !isPlanLimit(value.clipsLimit) ||
+    !validLocale ||
+    createdAt === null
+  ) {
+    throw new Error("The server returned an invalid account profile.");
+  }
+
+  return {
+    id: value.id,
+    email: value.email,
+    name: value.name,
+    plan: plan as PlanTierValue,
+    analysesUsed: value.analysesUsed,
+    analysesLimit: value.analysesLimit,
+    scenesLimit: value.scenesLimit,
+    clipsUsed: value.clipsUsed,
+    clipsLimit: value.clipsLimit,
+    ...(value.preferredLocale === undefined ? {} : { preferredLocale: value.preferredLocale as "en" | "ar" }),
+    createdAt,
+  };
+}
+
 async function parseJson<T>(res: Response): Promise<T> {
   return res.json() as Promise<T>;
 }
+
 
 /** Never leak Better Auth's raw code to the UI; map to a user-readable message. */
 async function throwAuthError(res: Response, fallback: string): Promise<never> {
@@ -80,32 +140,32 @@ export const authApi: AuthApiPort = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({ provider: "google", callbackURL: callbackUrl }),
+      body: JSON.stringify({ provider: "google", callbackURL: sanitizeCallbackUrl(callbackUrl, "/") }),
     });
 
     if (!res.ok) await throwAuthError(res, "Could not start Google sign-in.");
 
     const body = await parseJson<{ url?: string }>(res);
-    if (!body.url) {
-      throw new Error("Google sign-in did not return a redirect URL.");
-    }
-    return body.url;
+    return requireGoogleAuthorizationUrl(body.url);
   },
 
   async logout(): Promise<void> {
-    await fetch(`${API_BASE}/auth/sign-out`, {
+    const res = await fetch(`${API_BASE}/auth/sign-out`, {
       method: "POST",
       credentials: "include",
     });
+    if (!res.ok) await throwAuthError(res, "Could not sign out.");
   },
 
-  async getProfile(): Promise<UserResponse | null> {
+  async getProfile(signal?: AbortSignal): Promise<UserResponse | null> {
     const res = await fetch(`${API_BASE}/me`, {
       credentials: "include",
+      signal,
     });
 
-    if (!res.ok) return null;
-    return parseJson<UserResponse>(res);
+    if (res.status === 401) return null;
+    if (!res.ok) await throwApiError(res, "Could not load your account profile.");
+    return parseUserResponse(await parseJson<unknown>(res));
   },
 
   async updateProfile(data: { name?: string; preferredLocale?: "en" | "ar" }): Promise<UserResponse> {
@@ -116,11 +176,8 @@ export const authApi: AuthApiPort = {
       body: JSON.stringify(data),
     });
 
-    if (!res.ok) {
-      const error = await parseJson<{ message: string }>(res).catch(() => ({ message: "Update failed" }));
-      throw new Error(error.message || `HTTP ${res.status}`);
-    }
+    if (!res.ok) await throwApiError(res, "Could not update your profile.", { redirectOnUnauthorized: true });
 
-    return parseJson<UserResponse>(res);
+    return parseUserResponse(await parseJson<unknown>(res));
   },
 };

@@ -13,6 +13,10 @@ const cspDirectives = [
   "font-src 'self' https://fonts.gstatic.com data:",
   `connect-src 'self'${isDev ? " ws: wss:" : ""} https://*.sentry.io https://vitals.vercel-insights.com https://va.vercel-scripts.com`,
   "frame-src 'self' https://www.youtube.com http://www.youtube.com",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
 ];
 
 const securityHeaders = [
@@ -53,19 +57,9 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        source: "/api/:path*",
-        headers: securityHeaders,
-      },
-      {
-        source: "/dashboard",
-        headers: securityHeaders,
-      },
-      {
-        source: "/dashboard/:path*",
-        headers: securityHeaders,
-      },
-      {
-        source: "/login",
+        // Apply security policy to localized and unlocalized pages alike.
+        // The API proxy is covered by the same response-header policy.
+        source: "/:path*",
         headers: securityHeaders,
       },
     ];

@@ -1,19 +1,14 @@
 "use client";
 
 /**
- * S-C (C5) — pipeline run state for the project progress screen.
- *
- * Start / list / cancel wrap the S-B run API. While any run is active the
- * newest run is re-fetched every 2 s (ARCHITECTURE §8 polling fallback —
- * still well inside the PRD's "progress visible within 5 seconds" budget);
- * polling stops as soon as the run reaches a terminal status.
+ * Project pipeline state. The database-backed run API is authoritative;
+ * polling is a recovery path for missed SSE/proxy events and tab suspension.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useProjectApi } from "@/application/providers/api-provider";
 import type { PipelineRunView, StartPipelineRunBody } from "@/domain/ports/project-api.port";
 
 const POLL_INTERVAL_MS = 2000;
-
 const ACTIVE_STATUSES: ReadonlySet<PipelineRunView["status"]> = new Set(["pending", "running"]);
 
 function isActive(run: PipelineRunView | null | undefined): boolean {
@@ -39,96 +34,140 @@ export function usePipelineRuns(projectId: string): UsePipelineRunsReturn {
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [pollTick, setPollTick] = useState(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(true);
+  const requestSequenceRef = useRef(0);
+  const listSequenceRef = useRef(0);
+  const startingRef = useRef(false);
+  const listControllerRef = useRef<AbortController | null>(null);
+  const pollControllerRef = useRef<AbortController | null>(null);
 
   const refresh = useCallback(async () => {
     if (!projectId) return;
+    listControllerRef.current?.abort();
+    const controller = new AbortController();
+    listControllerRef.current = controller;
+    const requestId = ++listSequenceRef.current;
     try {
-      const list = await projectApi.listRuns(projectId);
-      if (!mountedRef.current) return;
+      const list = await projectApi.listRuns(projectId, controller.signal);
+      if (!mountedRef.current || requestId !== listSequenceRef.current) return;
       setRuns(list);
       setError(null);
     } catch (err) {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || requestId !== listSequenceRef.current || controller.signal.aborted) return;
       setError(err instanceof Error ? err.message : "Failed to load pipeline runs");
     } finally {
-      if (mountedRef.current) setLoading(false);
+      if (listControllerRef.current === controller) listControllerRef.current = null;
+      if (mountedRef.current && requestId === listSequenceRef.current) setLoading(false);
     }
   }, [projectApi, projectId]);
 
-  // Initial load.
   useEffect(() => {
     mountedRef.current = true;
+    requestSequenceRef.current += 1;
+    setRuns([]);
+    setLoading(Boolean(projectId));
+    setError(null);
     if (projectId) void refresh();
     else setLoading(false);
+
     return () => {
       mountedRef.current = false;
+      requestSequenceRef.current += 1;
+      listSequenceRef.current += 1;
+      listControllerRef.current?.abort();
+      pollControllerRef.current?.abort();
+      listControllerRef.current = null;
+      pollControllerRef.current = null;
       if (timerRef.current !== null) clearTimeout(timerRef.current);
     };
   }, [projectId, refresh]);
 
-  // Poll the newest run while it is active.
+  // Poll one authoritative run at a time. A failed request schedules another
+  // attempt instead of silently disabling progress updates.
   useEffect(() => {
     const newest = runs[0];
-    if (!isActive(newest)) return;
+    if (!projectId || !isActive(newest)) return;
 
+    const requestId = requestSequenceRef.current;
+    const controller = new AbortController();
+    pollControllerRef.current?.abort();
+    pollControllerRef.current = controller;
     timerRef.current = setTimeout(() => {
       void (async () => {
-        if (!mountedRef.current || !projectId) return;
         try {
-          const fresh = await projectApi.getRun(projectId, newest.id);
-          if (!mountedRef.current) return;
-          setRuns((prev) => {
-            const rest = prev.filter((run) => run.id !== fresh.id);
+          const fresh = await projectApi.getRun(projectId, newest.id, controller.signal);
+          if (!mountedRef.current || requestId !== requestSequenceRef.current) return;
+          setRuns((previous) => {
+            const rest = previous.filter((run) => run.id !== fresh.id);
             return [fresh, ...rest].sort(
               (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
             );
           });
-        } catch {
-          // A transient poll failure must not kill progress; the next tick retries.
+          setError(null);
+        } catch (err) {
+          if (mountedRef.current && requestId === requestSequenceRef.current && !controller.signal.aborted) {
+            setError(err instanceof Error ? err.message : "Could not refresh pipeline progress.");
+          }
+        } finally {
+          if (pollControllerRef.current === controller) pollControllerRef.current = null;
+          if (mountedRef.current && requestId === requestSequenceRef.current && !controller.signal.aborted) {
+            setPollTick((tick) => tick + 1);
+          }
         }
       })();
     }, POLL_INTERVAL_MS);
 
     return () => {
       if (timerRef.current !== null) clearTimeout(timerRef.current);
+      controller.abort();
+      if (pollControllerRef.current === controller) pollControllerRef.current = null;
     };
-  }, [runs, projectId, projectApi]);
+  }, [runs, projectId, projectApi, pollTick]);
 
-  const start = useCallback(
-    async (body: StartPipelineRunBody): Promise<PipelineRunView> => {
-      setStarting(true);
-      setError(null);
-      try {
-        const run = await projectApi.startRun(projectId, body);
-        setRuns((prev) => {
-          const rest = prev.filter((existing) => existing.id !== run.id);
-          return [run, ...rest];
-        });
-        return run;
-      } finally {
-        if (mountedRef.current) setStarting(false);
+  const start = useCallback(async (body: StartPipelineRunBody): Promise<PipelineRunView> => {
+    if (startingRef.current) throw new Error("A pipeline run is already being started.");
+    const requestId = requestSequenceRef.current;
+    startingRef.current = true;
+    setStarting(true);
+    setError(null);
+    try {
+      const run = await projectApi.startRun(projectId, body);
+      if (mountedRef.current && requestId === requestSequenceRef.current) {
+        setRuns((previous) => [run, ...previous.filter((existing) => existing.id !== run.id)]);
       }
-    },
-    [projectApi, projectId],
-  );
+      return run;
+    } catch (err) {
+      if (mountedRef.current && requestId === requestSequenceRef.current) {
+        setError(err instanceof Error ? err.message : "Failed to start pipeline run.");
+      }
+      throw err;
+    } finally {
+      startingRef.current = false;
+      if (mountedRef.current) setStarting(false);
+    }
+  }, [projectApi, projectId]);
 
-  const cancel = useCallback(
-    async (runId: string): Promise<void> => {
-      setCancelling(true);
-      setError(null);
-      try {
-        const updated = await projectApi.cancelRun(projectId, runId);
-        setRuns((prev) => prev.map((run) => (run.id === updated.id ? updated : run)));
-      } finally {
-        if (mountedRef.current) setCancelling(false);
+  const cancel = useCallback(async (runId: string): Promise<void> => {
+    const requestId = requestSequenceRef.current;
+    setCancelling(true);
+    setError(null);
+    try {
+      const updated = await projectApi.cancelRun(projectId, runId);
+      if (mountedRef.current && requestId === requestSequenceRef.current) {
+        setRuns((previous) => previous.map((run) => (run.id === updated.id ? updated : run)));
       }
-    },
-    [projectApi, projectId],
-  );
+    } catch (err) {
+      if (mountedRef.current && requestId === requestSequenceRef.current) {
+        setError(err instanceof Error ? err.message : "Failed to cancel pipeline run.");
+      }
+      throw err;
+    } finally {
+      if (mountedRef.current) setCancelling(false);
+    }
+  }, [projectApi, projectId]);
 
   const activeRun = runs.find((run) => isActive(run)) ?? null;
-
   return { runs, activeRun, loading, error, starting, cancelling, start, cancel, refresh };
 }

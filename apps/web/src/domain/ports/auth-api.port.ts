@@ -37,6 +37,6 @@ export interface AuthApiPort {
   /** Starts the Google OAuth flow; the browser then navigates to the returned URL. */
   getGoogleSignInUrl(callbackUrl: string): Promise<string>;
   logout(): Promise<void>;
-  getProfile(): Promise<UserResponse | null>;
+  getProfile(signal?: AbortSignal): Promise<UserResponse | null>;
   updateProfile(data: { name?: string; preferredLocale?: "en" | "ar" }): Promise<UserResponse>;
 }

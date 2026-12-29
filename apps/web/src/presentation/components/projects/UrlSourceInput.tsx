@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { isValidYoutubeUrl } from "@/domain/entities/youtube-url";
 import { Loader2, Link } from "lucide-react";
 
 interface UrlSourceInputProps {
@@ -11,31 +12,32 @@ interface UrlSourceInputProps {
   disabled?: boolean;
 }
 
-const YOUTUBE_URL_PATTERN =
-  /(?:youtube\.com\/watch\?.*?v=|youtu\.be\/|youtube\.com\/embed\/)[a-zA-Z0-9_-]{11}/;
-
 export function UrlSourceInput({ onAddUrl, disabled }: UrlSourceInputProps) {
   const t = useTranslations("workspace.urlInput");
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const submittingRef = useRef(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingRef.current) return;
     setError(null);
 
-    if (!YOUTUBE_URL_PATTERN.test(url)) {
+    if (!isValidYoutubeUrl(url.trim())) {
       setError(t("invalidUrl"));
       return;
     }
 
+    submittingRef.current = true;
     setLoading(true);
     try {
-      await onAddUrl(url);
+      await onAddUrl(url.trim());
       setUrl("");
     } catch (err) {
       setError(err instanceof Error ? err.message : t("addFailed"));
     } finally {
+      submittingRef.current = false;
       setLoading(false);
     }
   };

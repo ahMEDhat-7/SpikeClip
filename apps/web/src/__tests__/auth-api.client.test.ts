@@ -113,11 +113,38 @@ describe("authApi", () => {
       expect(url).toBe("https://accounts.google.com/o/oauth2/auth?x=1");
     });
 
-    it("throws when the provider omits the redirect URL", async () => {
+    it("rejects a redirect URL that is not Google's HTTPS OAuth endpoint", async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: async () => ({ url: "https://attacker.example/collect" }),
+      });
+
+      await expect(authApi.getGoogleSignInUrl("/projects")).rejects.toThrow(
+        /untrusted authorization URL/,
+      );
+    });
+
+    it("sanitizes an off-origin callback before sending it to Better Auth", async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: async () => ({ url: "https://accounts.google.com/o/oauth2/v2/auth?x=1" }),
+      });
+
+      await authApi.getGoogleSignInUrl("//attacker.example");
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining("/api/auth/sign-in/social"),
+        expect.objectContaining({
+          body: JSON.stringify({ provider: "google", callbackURL: "/" }),
+        }),
+      );
+    });
+
+    it("rejects when the provider omits the redirect URL", async () => {
       mockFetch.mockResolvedValue({ ok: true, json: async () => ({}) });
 
       await expect(authApi.getGoogleSignInUrl("/projects")).rejects.toThrow(
-        /redirect URL/
+        /invalid authorization URL/,
       );
     });
   });
@@ -133,9 +160,49 @@ describe("authApi", () => {
         expect.objectContaining({ method: "POST", credentials: "include" })
       );
     });
+
+    it("surfaces sign-out failures so callers can distinguish an unsuccessful request", async () => {
+      mockFetch.mockResolvedValue({
+        ok: false,
+        status: 503,
+        json: async () => ({ message: "Authentication service unavailable" }),
+      });
+
+      await expect(authApi.logout()).rejects.toThrow("Authentication service unavailable");
+    });
   });
 
   describe("getProfile", () => {
+    it("passes an AbortSignal to profile reads", async () => {
+      const controller = new AbortController();
+      mockFetch.mockResolvedValue({ ok: true, json: async () => profileBody });
+
+      await authApi.getProfile(controller.signal);
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining("/api/me"),
+        expect.objectContaining({ credentials: "include", signal: controller.signal })
+      );
+    });
+
+    it("rejects malformed profile data instead of trusting an unchecked API payload", async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: async () => ({ ...profileBody, plan: "enterprise", analysesUsed: "0" }),
+      });
+
+      await expect(authApi.getProfile()).rejects.toThrow("invalid account profile");
+    });
+
+    it("rejects invalid usage limits from the profile endpoint", async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: async () => ({ ...profileBody, clipsLimit: -2 }),
+      });
+
+      await expect(authApi.getProfile()).rejects.toThrow("invalid account profile");
+    });
+
     it("returns user data on success", async () => {
       mockFetch.mockResolvedValue({
         ok: true,
@@ -150,11 +217,21 @@ describe("authApi", () => {
       );
     });
 
-    it("returns null on non-ok response", async () => {
-      mockFetch.mockResolvedValue({ ok: false });
+    it("returns null only when the session is unauthorized", async () => {
+      mockFetch.mockResolvedValue({ ok: false, status: 401 });
 
       const result = await authApi.getProfile();
       expect(result).toBeNull();
+    });
+
+    it("surfaces profile service failures instead of treating them as sign-out", async () => {
+      mockFetch.mockResolvedValue({
+        ok: false,
+        status: 503,
+        json: async () => ({ message: "Profile service unavailable" }),
+      });
+
+      await expect(authApi.getProfile()).rejects.toThrow("Profile service unavailable");
     });
   });
 

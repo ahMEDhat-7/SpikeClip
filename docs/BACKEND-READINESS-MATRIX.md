@@ -44,7 +44,7 @@ This is a living audit register. Statuses must be updated only with evidence. Th
 | Object storage | Private keys, signed URLs, checksum, cleanup | IN_PROGRESS | MinIO integration and failure injection |
 | Pipeline stages | Contracts, transitions, artifacts, retryability | IN_PROGRESS | Stage-by-stage matrix and integration tests |
 | Queue dispatch | Durable DB-to-queue consistency | IN_PROGRESS | Outbox/reconciliation fault tests |
-| Worker lifecycle | Idempotency, retries, cancellation, cleanup | IN_PROGRESS | Per-worker failure and restart tests |
+| Worker lifecycle | Idempotency, retries, cancellation, cleanup | IN_PROGRESS | PR #69 hardens graceful shutdown: each worker close is isolated so one rejection does not skip later handles; progress-publisher close is isolated before Redis cleanup. Automated shutdown fault-injection test and runtime restart verification remain pending. |
 | AI providers | Runtime schema validation and provenance | IN_PROGRESS | Invalid-response and timeout tests |
 | Spike algorithm | Deterministic scoring and boundary handling | IMPLEMENTED | Golden vectors and edge-case tests |
 | Clip discovery | Completeness, evidence, confidence | TESTED | PR #47 project-pipeline retention integration and fallback tests pass. Representative labeled-media quality evaluation, confidence calibration, and production evaluation remain outstanding. |

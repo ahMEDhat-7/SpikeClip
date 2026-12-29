@@ -70,16 +70,16 @@ export interface PreviewResponse {
 }
 
 export interface JobApiPort {
-  createJob(url: string): Promise<JobResponse>;
-  getJob(id: string): Promise<JobResponse>;
-  getJobs(): Promise<JobResponse[]>;
+  createJob(url: string, signal?: AbortSignal): Promise<JobResponse>;
+  getJob(id: string, signal?: AbortSignal): Promise<JobResponse>;
+  getJobs(signal?: AbortSignal): Promise<JobResponse[]>;
   processJob(id: string): Promise<JobResponse>;
   exportClips(
     id: string,
     scenes: Array<{ start_time: number; end_time: number; peak_intensity?: number }>,
     studioConfig?: StudioExportConfig
   ): Promise<{ jobId: string; clipJobIds: string[] }>;
-  getClips(jobId: string): Promise<ClipResponse[]>;
+  getClips(jobId: string, signal?: AbortSignal): Promise<ClipResponse[]>;
   uploadMusic(file: File): Promise<MusicUploadResponse>;
   deleteMusic(key: string): Promise<void>;
   translatePrompt(
@@ -92,7 +92,7 @@ export interface JobApiPort {
   ): Promise<TranslateResponse>;
   generatePreview(sceneId: string, actions: StudioAction[], platform: string): Promise<PreviewResponse>;
   saveActions(jobId: string, studioEdits: Record<number, StudioAction[]>): Promise<void>;
-  getProject(jobId: string): Promise<{ project: Record<string, unknown> | null }>;
+  getProject(jobId: string, signal?: AbortSignal): Promise<{ project: Record<string, unknown> | null }>;
   saveProject(jobId: string, project: Record<string, unknown> | null): Promise<void>;
   prepareSource(jobId: string, start: number, end: number, force?: boolean): Promise<{ url: string; key: string }>;
 }

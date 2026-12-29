@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useYoutubeApi } from "@/application/providers/api-provider";
 import type { YoutubeConnection, YoutubeChannel } from "@/domain/ports/youtube-api.port";
 
@@ -22,24 +22,44 @@ export function useYoutubeConnection(): UseYoutubeConnectionReturn {
   const [channel, setChannel] = useState<YoutubeChannel | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const requestSequenceRef = useRef(0);
+  const requestControllerRef = useRef<AbortController | null>(null);
 
   const loadStatus = useCallback(async () => {
+    requestControllerRef.current?.abort();
+    const controller = new AbortController();
+    requestControllerRef.current = controller;
+    const requestId = ++requestSequenceRef.current;
     try {
-      const status = await youtubeApi.getStatus();
+      const status = await youtubeApi.getStatus(controller.signal);
+      if (requestId !== requestSequenceRef.current) return;
       setConnected(status.connected);
       setConnections(status.connections);
+      setError(null);
 
       if (status.connected) {
-        const ch = await youtubeApi.getChannel();
-        setChannel(ch);
+        const ch = await youtubeApi.getChannel(controller.signal);
+        if (requestId === requestSequenceRef.current) setChannel(ch);
+      } else {
+        setChannel(null);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load YouTube status");
+      if (requestId === requestSequenceRef.current && !controller.signal.aborted) {
+        setError(err instanceof Error ? err.message : "Failed to load YouTube status");
+      }
+    } finally {
+      if (requestId === requestSequenceRef.current) setLoading(false);
+      if (requestControllerRef.current === controller) requestControllerRef.current = null;
     }
   }, [youtubeApi]);
 
   useEffect(() => {
-    loadStatus().finally(() => setLoading(false));
+    void loadStatus();
+    return () => {
+      requestSequenceRef.current += 1;
+      requestControllerRef.current?.abort();
+      requestControllerRef.current = null;
+    };
   }, [loadStatus]);
 
   useEffect(() => {
@@ -78,11 +98,7 @@ export function useYoutubeConnection(): UseYoutubeConnectionReturn {
 
   const refresh = useCallback(async () => {
     setLoading(true);
-    try {
-      await loadStatus();
-    } finally {
-      setLoading(false);
-    }
+    await loadStatus();
   }, [loadStatus]);
 
   return { connected, connections, channel, loading, error, connect, disconnect, refresh };

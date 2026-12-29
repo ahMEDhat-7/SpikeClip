@@ -211,7 +211,7 @@ function EditorContent() {
   const dirty = pending.length > 0;
 
   const loadDocument = useCallback(
-    async (id: string) => {
+    async (id: string, signal?: AbortSignal) => {
       setDocLoading(true);
       setError(null);
       setNotice(null);
@@ -221,13 +221,14 @@ function EditorContent() {
       setVideoTime(0);
       setRenderJob(null);
       try {
-        const head = await editApi.getHeadRevision(id);
+        const head = await editApi.getHeadRevision(id, signal);
+        if (signal?.aborted) return;
         setDocument(head.document);
         setRevision(head.revision);
       } catch (err) {
-        setError(errorMessage(err) ?? t("errorGeneric"));
+        if (!signal?.aborted) setError(errorMessage(err) ?? t("errorGeneric"));
       } finally {
-        setDocLoading(false);
+        if (!signal?.aborted) setDocLoading(false);
       }
     },
     [setDocument, setPending, setRevision, t],
@@ -238,7 +239,9 @@ function EditorContent() {
       setDocLoading(false);
       return;
     }
-    void loadDocument(clipId);
+    const controller = new AbortController();
+    void loadDocument(clipId, controller.signal);
+    return () => controller.abort();
   }, [clipId, loadDocument]);
 
   /** Apply one typed command locally for immediate preview + buffer it. */
@@ -395,6 +398,8 @@ function EditorContent() {
     if (RENDER_TERMINAL_STATUSES.has(renderJob.status)) return;
 
     let cancelled = false;
+    let polling = false;
+    const pollController = new AbortController();
     let stream: EventSource | null = null;
     let pollTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -415,10 +420,14 @@ function EditorContent() {
     };
 
     const poll = async (): Promise<void> => {
+      if (cancelled || polling) return;
+      polling = true;
       try {
-        apply(await editApi.getRender(clipId, renderJob.id));
+        apply(await editApi.getRender(clipId, renderJob.id, pollController.signal));
       } catch {
         // Transient read failure — the next tick retries.
+      } finally {
+        polling = false;
       }
     };
 
@@ -451,6 +460,7 @@ function EditorContent() {
 
     return () => {
       cancelled = true;
+      pollController.abort();
       stream?.close();
       if (pollTimer !== null) clearInterval(pollTimer);
     };
@@ -653,7 +663,7 @@ function EditorContent() {
     ) : null;
 
   return (
-    <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col lg:min-h-dvh">
+    <div data-testid="editor-workspace" className="flex min-h-[calc(100dvh-3.5rem)] flex-col lg:min-h-dvh">
       {/* Sticky below the mobile app bar, flush on desktop (B10). */}
       <header className="sticky top-14 z-30 border-b border-hairline bg-background/90 backdrop-blur lg:top-0">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-2 px-4 py-2.5 sm:px-6">
@@ -783,7 +793,7 @@ function EditorContent() {
 
       <div className="mx-auto grid w-full max-w-7xl flex-1 gap-6 px-4 py-5 sm:px-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
         {/* Preview */}
-        <section aria-label={t("preview")} className="space-y-4">
+        <section data-testid="editor-preview" aria-label={t("preview")} className="space-y-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex rounded-lg border border-hairline p-0.5" role="radiogroup" aria-label={t("previewMode")}>
               {(

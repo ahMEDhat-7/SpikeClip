@@ -716,7 +716,10 @@
       "toastMakeClipsFailed": "تعذر إنشاء المقاطع",
       "toastAddSourceFailed": "تعذرت إضافة المصدر",
       "toastMediaUploaded": "تم رفع الفيديو الأصلي. المصدر جاهز للمعالجة.",
-      "toastMediaUploadFailed": "تعذر رفع الفيديو الأصلي. حاول مرة أخرى."
+      "toastMediaUploadFailed": "تعذر رفع الفيديو الأصلي. حاول مرة أخرى.",
+      "toastMediaUploadTooLarge": "يتجاوز الفيديو الأصلي حد الرفع البالغ 500 ميجابايت.",
+      "toastMediaUploadInvalidType": "اختر ملف فيديو مدعومًا.",
+      "retry": "حاول مرة أخرى"
     },
     "sources": {
       "rights": "الحقوق",
@@ -733,7 +736,9 @@
       "scanned": "تم الفحص",
       "quickScan": "فحص سريع",
       "quickScanTitle": "فحص إشارات الاحتفاظ: يقترح لحظات مرشحة دون تصيير. يمكن للمعالجة الكاملة إضافة إشارات أخرى.",
-      "uploadOriginal": "رفع الفيديو الأصلي"
+      "uploadOriginal": "رفع الفيديو الأصلي",
+      "uploadingOriginal": "جارٍ رفع الفيديو الأصلي",
+      "cancelUpload": "إلغاء الرفع"
     },
     "urlInput": {
       "invalidUrl": "أدخل رابط YouTube صالحًا للمشاهدة أو youtu.be أو التضمين.",
@@ -782,7 +787,8 @@
         "heatmap": "ذروة الاحتفاظ",
         "semantic": "محتوى قوي",
         "fallback": "عينة موزعة بالتساوي",
-        "unknown": "لحظة"
+        "unknown": "لحظة",
+        "retention": "احتفاظ الجمهور"
       },
       "heatStrip": {
         "aria": "اللحظات على امتداد الفيديو",

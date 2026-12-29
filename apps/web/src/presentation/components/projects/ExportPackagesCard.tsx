@@ -8,7 +8,7 @@
  * issued by `POST /projects/:id/exports/:exportId/download`. Packaging runs in
  * the export-package worker — the card only ever enqueues and re-reads.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Package, Download, Plus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -41,6 +41,8 @@ export function ExportPackagesCard({
   const [creating, setCreating] = useState(false);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const creatingRef = useRef(false);
+  const downloadingRef = useRef(new Set<string>());
 
   const refresh = useCallback(async () => {
     try {
@@ -67,6 +69,8 @@ export function ExportPackagesCard({
   }, [hasActive, refresh]);
 
   const handleCreate = async () => {
+    if (creatingRef.current) return;
+    creatingRef.current = true;
     setCreating(true);
     try {
       await projectApi.createExport(projectId);
@@ -75,11 +79,14 @@ export function ExportPackagesCard({
     } catch (err) {
       toastError(err instanceof Error ? err.message : t("toastCreateFailed"));
     } finally {
+      creatingRef.current = false;
       setCreating(false);
     }
   };
 
   const handleDownload = async (exportId: string) => {
+    if (downloadingRef.current.has(exportId)) return;
+    downloadingRef.current.add(exportId);
     setDownloadingId(exportId);
     try {
       const signed = await projectApi.downloadExport(projectId, exportId);
@@ -87,6 +94,7 @@ export function ExportPackagesCard({
     } catch (err) {
       toastError(err instanceof Error ? err.message : t("toastDownloadFailed"));
     } finally {
+      downloadingRef.current.delete(exportId);
       setDownloadingId(null);
     }
   };

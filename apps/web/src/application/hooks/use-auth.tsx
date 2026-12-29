@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect, useMemo, createContext, useContext, ReactNode } from "react";
+import { useState, useCallback, useEffect, useMemo, createContext, useContext, useRef, ReactNode } from "react";
 import { useAuthApi } from "@/application/providers/api-provider";
 import { toastWarning } from "@/lib/toast";
 import { type PlanTierValue } from "@spikeclip/shared";
@@ -41,6 +41,8 @@ function useAuthProvider(): AuthContextType {
   const authApi = useAuthApi();
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const profileRequestRef = useRef(0);
+  const profileControllerRef = useRef<AbortController | null>(null);
 
   const setUserFromProfile = useCallback((profile: { id: string; email: string; name: string; plan: PlanTierValue; analysesUsed: number; analysesLimit: number; scenesLimit: number; clipsUsed: number; clipsLimit: number; preferredLocale?: "en" | "ar"; createdAt?: string }) => {
     setUser({
@@ -68,39 +70,43 @@ function useAuthProvider(): AuthContextType {
   }, []);
 
   const refreshUser = useCallback(async () => {
+    profileControllerRef.current?.abort();
+    const controller = new AbortController();
+    profileControllerRef.current = controller;
+    const requestId = ++profileRequestRef.current;
     try {
-      const profile = await authApi.getProfile();
-      if (profile) {
-        setUserFromProfile(profile);
-      } else {
-        setUser(null);
-      }
+      const profile = await authApi.getProfile(controller.signal);
+      if (requestId !== profileRequestRef.current || controller.signal.aborted) return;
+      if (profile) setUserFromProfile(profile);
+      else setUser(null);
     } catch (err) {
+      if (requestId !== profileRequestRef.current || controller.signal.aborted) return;
+      // A transient API failure must not turn a valid local session into a
+      // signed-out state. A confirmed 401 is represented by a null profile.
       const isNetworkError = err instanceof TypeError && err.message.includes("fetch");
-      if (isNetworkError) {
-        toastWarning("Connection issue. Please check your network.");
-      }
-      setUser(null);
+      if (isNetworkError) toastWarning("Connection issue. Please check your network.");
+    } finally {
+      if (profileControllerRef.current === controller) profileControllerRef.current = null;
     }
-  }, [setUserFromProfile]);
+  }, [authApi, setUserFromProfile]);
 
   useEffect(() => {
-    authApi
-      .getProfile()
-      .then((profile) => {
-        if (profile) {
-          setUserFromProfile(profile);
-        } else {
-          setUser(null);
-        }
-      })
-      .catch(() => {
-        setUser(null);
-      })
-      .finally(() => setIsLoading(false));
-  }, [setUserFromProfile]);
+    let active = true;
+    void refreshUser().finally(() => {
+      if (active) setIsLoading(false);
+    });
+    return () => {
+      active = false;
+      profileRequestRef.current += 1;
+      profileControllerRef.current?.abort();
+      profileControllerRef.current = null;
+    };
+  }, [refreshUser]);
 
   const logout = useCallback(async () => {
+    profileRequestRef.current += 1;
+    profileControllerRef.current?.abort();
+    profileControllerRef.current = null;
     try {
       await authApi.logout();
     } catch {
@@ -108,7 +114,7 @@ function useAuthProvider(): AuthContextType {
     }
     setUser(null);
     window.location.href = "/login";
-  }, []);
+  }, [authApi]);
 
   const updateProfile = useCallback(async (data: { name?: string; preferredLocale?: "en" | "ar" }) => {
     const updated = await authApi.updateProfile(data);
