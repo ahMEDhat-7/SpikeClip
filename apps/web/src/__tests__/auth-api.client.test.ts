@@ -185,6 +185,24 @@ describe("authApi", () => {
       );
     });
 
+    it("rejects malformed profile data instead of trusting an unchecked API payload", async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: async () => ({ ...profileBody, plan: "enterprise", analysesUsed: "0" }),
+      });
+
+      await expect(authApi.getProfile()).rejects.toThrow("invalid account profile");
+    });
+
+    it("rejects invalid usage limits from the profile endpoint", async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: async () => ({ ...profileBody, clipsLimit: -2 }),
+      });
+
+      await expect(authApi.getProfile()).rejects.toThrow("invalid account profile");
+    });
+
     it("returns user data on success", async () => {
       mockFetch.mockResolvedValue({
         ok: true,
