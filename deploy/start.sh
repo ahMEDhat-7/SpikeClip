@@ -14,6 +14,11 @@ docker compose up -d postgres redis minio
 echo "Waiting for services to be healthy..."
 sleep 5
 
+echo "Starting dedicated worker roles..."
+for role in network compute render package maintenance; do
+  sudo systemctl start "spikeclips-worker@${role}"
+done
+
 echo "Starting API server..."
 sudo systemctl start spikeclip-api
 

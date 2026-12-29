@@ -14,6 +14,11 @@ sudo systemctl stop nginx || true
 echo "Stopping web server..."
 sudo systemctl stop spikeclip-web || true
 
+echo "Stopping dedicated worker roles..."
+for role in maintenance package render compute network; do
+  sudo systemctl stop "spikeclips-worker@${role}" || true
+done
+
 echo "Stopping API server..."
 sudo systemctl stop spikeclip-api || true
 
