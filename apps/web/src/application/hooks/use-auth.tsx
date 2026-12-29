@@ -101,10 +101,12 @@ function useAuthProvider(): AuthContextType {
       profileControllerRef.current?.abort();
       profileControllerRef.current = null;
     };
-  }, [authApi, setUserFromProfile]);
+  }, [refreshUser]);
 
   const logout = useCallback(async () => {
     profileRequestRef.current += 1;
+    profileControllerRef.current?.abort();
+    profileControllerRef.current = null;
     try {
       await authApi.logout();
     } catch {
@@ -112,7 +114,7 @@ function useAuthProvider(): AuthContextType {
     }
     setUser(null);
     window.location.href = "/login";
-  }, []);
+  }, [authApi]);
 
   const updateProfile = useCallback(async (data: { name?: string; preferredLocale?: "en" | "ar" }) => {
     const updated = await authApi.updateProfile(data);
