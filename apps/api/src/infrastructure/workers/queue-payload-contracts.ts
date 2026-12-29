@@ -15,7 +15,7 @@ export function isSourceJobContract(value: unknown): value is SourceJobContract 
   if (!isRecord(value) || !hasOnlyKeys(value, ["jobId", "userId", "start", "end"])) return false;
   return nonEmptyString(value.jobId) && nonEmptyString(value.userId) &&
     typeof value.start === "number" && Number.isFinite(value.start) && value.start >= 0 &&
-    typeof value.end === "number" && Number.isFinite(value.end) && value.end > value.start && value.end <= 10_800;
+    typeof value.end === "number" && Number.isFinite(value.end) && value.end > value.start;
 }
 export interface SceneGenerationJobContract { sourceId: string; projectId: string; userId: string }
 export function isSceneGenerationJobContract(value: unknown): value is SceneGenerationJobContract {
@@ -40,7 +40,7 @@ export function isClipExportJobContract(value: unknown): value is RecordValue {
       !Number.isSafeInteger(value.sceneIndex) || (value.sceneIndex as number) < 0 ||
       typeof value.startTime !== "number" || !Number.isFinite(value.startTime) || value.startTime < 0 ||
       typeof value.endTime !== "number" || !Number.isFinite(value.endTime) ||
-      value.endTime <= value.startTime || value.endTime > 10_800) return false;
+      value.endTime <= value.startTime) return false;
   if (value.vertical !== undefined && typeof value.vertical !== "boolean") return false;
   for (const key of ["platform", "format", "quality", "templateId"] as const) {
     if (value[key] !== undefined && !nonEmptyString(value[key], 64)) return false;
