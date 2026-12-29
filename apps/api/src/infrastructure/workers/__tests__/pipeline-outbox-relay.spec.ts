@@ -17,8 +17,12 @@ function makePrisma(
   const prisma = {
     $queryRawUnsafe: jest.fn().mockResolvedValue(reconcileRows),
     $transaction: jest.fn(async (callback: (tx: unknown) => Promise<unknown>) => callback(tx)),
-    outboxEvent: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    outboxEvent: {
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      createMany: jest.fn().mockResolvedValue({ count: 0 }),
+    },
     stageExecution: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    renderJob: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
   };
   return { prisma, tx };
 }
@@ -53,6 +57,38 @@ describe("pipeline outbox relay", () => {
     expect(prisma.outboxEvent.updateMany).toHaveBeenCalledWith(expect.objectContaining({
       where: { id: "outbox-1", status: "processing", leaseToken: "lease-1" },
       data: expect.objectContaining({ status: "delivered", leaseToken: null, leaseUntil: null }),
+    }));
+  });
+
+  it("dispatches durable render events to the render queue with deterministic ids", async () => {
+    const renderId = "00000000-0000-4000-8000-000000000002";
+    const row = {
+      id: "outbox-render",
+      eventType: "render.job.requested",
+      schemaVersion: 1,
+      payload: { jobId: renderId },
+      attempts: 1,
+      leaseToken: "lease-render",
+    };
+    const { prisma } = makePrisma(row);
+    const pipelineProducer = { add: jest.fn() };
+    const renderProducer = { add: jest.fn().mockResolvedValue({ id: `render-${renderId}` }) };
+    const relay = startPipelineOutboxRelay(
+      prisma as unknown as PrismaService,
+      pipelineProducer as unknown as Queue,
+      renderProducer as unknown as Queue,
+    );
+
+    await flushRelay();
+    await relay.close();
+
+    expect(pipelineProducer.add).not.toHaveBeenCalled();
+    expect(renderProducer.add).toHaveBeenCalledWith("render", { jobId: renderId }, expect.objectContaining({
+      jobId: `render-${renderId}`,
+    }));
+    expect(prisma.renderJob.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: renderId, status: "queued" },
+      data: { bullJobId: `render-${renderId}` },
     }));
   });
 
