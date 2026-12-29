@@ -1,3 +1,10 @@
+import { UnrecoverableError } from "bullmq";
+import { processStageJob, isStageJobData, type PipelineJobDeps, type StageJobData } from "../pipeline.worker";
+import type { PrismaService } from "../../database/prisma.service";
+import type { FfmpegService } from "../../external/ffmpeg.service";
+import type { StorageService } from "../../storage/storage.interface";
+import type { SceneGenerationService } from "../../../application/services/scene-generation.service";
+import { StageExecutionStatus } from "@spikeclip/shared";
 
 describe("pipeline stage queue contract", () => {
   it("accepts only the supported v1 payload with a known stage and UUID", () => {
@@ -20,13 +27,6 @@ describe("pipeline stage queue contract", () => {
   });
 });
 
-import { UnrecoverableError } from "bullmq";
-import { processStageJob, type PipelineJobDeps, type StageJobData } from "../pipeline.worker";
-import type { PrismaService } from "../../database/prisma.service";
-import type { FfmpegService } from "../../external/ffmpeg.service";
-import type { StorageService } from "../../storage/storage.interface";
-import type { SceneGenerationService } from "../../../application/services/scene-generation.service";
-import { StageExecutionStatus } from "@spikeclip/shared";
 
 /**
  * S-B — stage job execution (docs/specs/SB-PIPELINE-ORCHESTRATOR.md).
@@ -121,7 +121,7 @@ function depsWith(
   };
 }
 
-const JOB: StageJobData = { runId: RUN_ID, stage: "scene-generation" };
+const JOB: StageJobData = { schemaVersion: 1, runId: RUN_ID, stage: "scene-generation" };
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -166,7 +166,7 @@ describe("processStageJob", () => {
     const deps = depsWith(prisma);
 
     await expect(
-      processStageJob(deps, { runId: RUN_ID, stage: "export" }),
+      processStageJob(deps, { schemaVersion: 1, runId: RUN_ID, stage: "export" }),
     ).resolves.toBe(false);
     expect(prisma.stageExecution.updateMany).not.toHaveBeenCalled();
   });
@@ -220,7 +220,7 @@ describe("processStageJob", () => {
     // Chain: the NEXT auto stage is enqueued with its deterministic jobId.
     expect(deps.queue.add).toHaveBeenCalledWith(
       "stage",
-      { runId: RUN_ID, stage: "boundary-optimization" },
+      { schemaVersion: 1, runId: RUN_ID, stage: "boundary-optimization" },
       expect.objectContaining({ jobId: `${RUN_ID}-boundary-optimization` }),
     );
   });
@@ -281,7 +281,7 @@ describe("processStageJob", () => {
     const deps = depsWith(prisma);
 
     await expect(
-      processStageJob(deps, { runId: RUN_ID, stage: "render" }),
+      processStageJob(deps, { schemaVersion: 1, runId: RUN_ID, stage: "render" }),
     ).rejects.toBeInstanceOf(UnrecoverableError);
     expect(deps.queue.add).not.toHaveBeenCalled();
   });
