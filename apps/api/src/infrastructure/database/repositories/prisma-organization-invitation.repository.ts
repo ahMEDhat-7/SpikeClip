@@ -30,6 +30,31 @@ export class PrismaOrganizationInvitationRepository implements OrganizationInvit
     return createOrganizationInvitation(record);
   }
 
+  async accept(id: string, userId: string, fallbackRole: string) {
+    return this.prisma.$transaction(async (tx) => {
+      // The invitation row is the single-use claim lock. A second accepter or
+      // rejector waits, then observes the terminal status and cannot join.
+      await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "OrganizationInvitation" WHERE "id" = ${id} FOR UPDATE`;
+      const current = await tx.organizationInvitation.findUnique({ where: { id } });
+      if (!current || current.status !== "pending" || current.expiresAt.getTime() <= Date.now()) return null;
+      const existing = await tx.organizationMember.findUnique({
+        where: { organizationId_userId: { organizationId: current.organizationId, userId } },
+      });
+      const memberRecord = existing ?? await tx.organizationMember.create({
+        data: { organizationId: current.organizationId, userId, role: fallbackRole },
+      });
+      const updated = await tx.organizationInvitation.update({
+        where: { id },
+        data: { status: "accepted", resolvedAt: new Date() },
+      });
+      return {
+        invitation: createOrganizationInvitation(updated),
+        member: createOrganizationMember(memberRecord),
+        wasMember: existing !== null,
+      };
+    });
+  }
+
   async findByToken(token: string): Promise<OrganizationInvitation | null> {
     const record = await this.prisma.organizationInvitation.findUnique({ where: { token: hashInvitationToken(token) } });
     return record ? createOrganizationInvitation(record) : null;

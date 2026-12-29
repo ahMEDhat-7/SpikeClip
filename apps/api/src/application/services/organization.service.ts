@@ -398,16 +398,18 @@ export class OrganizationService {
     const organization = await this.orgRepo.findById(invitation.organizationId);
     if (organization === null) throw new NotFoundException("Invitation not found");
 
-    const existing = await this.orgRepo.findMember(organization.id, userId);
-    const role: OrganizationRole = existing?.validRole() ?? invitation.validRole() ?? "viewer";
-    const member =
-      existing ?? (await this.orgRepo.addMember({ organizationId: organization.id, userId, role }));
-
-    // Close the invitation either way. If they were already a member the
-    // invitation must not silently change the role they hold — membership is
-    // only ever added, never re-roled, by accepting an invite.
-    await this.invitationRepo.resolve(invitation.id, "accepted");
-    if (existing === null) {
+    // Claim and membership creation share one row-locked transaction. This
+    // prevents two different accounts from accepting the same bearer link.
+    const accepted = await this.invitationRepo.accept(
+      invitation.id,
+      userId,
+      invitation.validRole() ?? "viewer",
+    );
+    if (accepted === null) {
+      throw new ConflictException("This invitation is no longer available");
+    }
+    const { member, wasMember } = accepted;
+    if (!wasMember) {
       this.logger.log(`invitation accepted org=${organization.id} user=${userId} role=${role}`);
     }
     await this.audit.record({
@@ -416,7 +418,7 @@ export class OrganizationService {
       action: "organization.invitation_accepted",
       targetType: "invitation",
       targetId: invitation.id,
-      metadata: { email: invitation.email, role: member.role, wasMember: existing !== null },
+      metadata: { email: invitation.email, role: member.role, wasMember },
     });
 
     return { organization: organization.toRaw(), role: member.role, memberCount: await this.countMembers(organization.id) };

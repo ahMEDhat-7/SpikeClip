@@ -157,6 +157,17 @@ function makeService(state: FakeOrgState) {
       return invitation;
     },
     findByToken: async (token) => state.invitations.find((i) => i.token === token) ?? null,
+    accept: async (id, userId, fallbackRole) => {
+      const idx = state.invitations.findIndex((i) => i.id === id);
+      const invitation = state.invitations[idx];
+      if (!invitation || !invitation.isPending() || invitation.isExpired()) return null;
+      const existing = state.members.find((m) => m.organizationId === invitation.organizationId && m.userId === userId) ?? null;
+      const member = existing ?? createOrganizationMember({ id: `m-accepted-${id}`, organizationId: invitation.organizationId, userId, role: fallbackRole, createdAt: iso(), updatedAt: iso() });
+      if (!existing) state.members.push(member);
+      const updated = createOrganizationInvitation({ ...invitation.toRaw(), status: "accepted", resolvedAt: iso(), updatedAt: iso() });
+      state.invitations[idx] = updated;
+      return { invitation: updated, member, wasMember: existing !== null };
+    },
     findById: async (id) => state.invitations.find((i) => i.id === id) ?? null,
     findPendingByOrganization: async (orgId) =>
       state.invitations.filter((i) => i.organizationId === orgId && i.status === "pending"),
