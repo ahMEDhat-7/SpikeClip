@@ -31,8 +31,8 @@ export function isHeatmapJobContract(value: unknown): value is HeatmapJobContrac
 }
 const CLIP_OPTIONAL_KEYS = ["vertical", "platform", "format", "quality", "captions", "music", "templateId", "templateConfig", "actions"] as const;
 export function isClipExportJobContract(value: unknown): value is RecordValue {
-  if (!isRecord(value) || !hasOnlyKeys(value, ["jobId", "clipId", "sceneIndex", "startTime", "endTime"], CLIP_OPTIONAL_KEYS)) return false;
-  if (!nonEmptyString(value.jobId) || !nonEmptyString(value.clipId) ||
+  if (!isRecord(value) || !hasOnlyKeys(value, ["jobId", "clipId", "sceneIndex", "videoUrl", "startTime", "endTime"], CLIP_OPTIONAL_KEYS)) return false;
+  if (!nonEmptyString(value.jobId) || !nonEmptyString(value.clipId) || !nonEmptyString(value.videoUrl, 2048) || !YoutubeUrl.isValid(value.videoUrl) ||
       !Number.isSafeInteger(value.sceneIndex) || (value.sceneIndex as number) < 0 ||
       typeof value.startTime !== "number" || !Number.isFinite(value.startTime) || value.startTime < 0 ||
       typeof value.endTime !== "number" || !Number.isFinite(value.endTime) ||

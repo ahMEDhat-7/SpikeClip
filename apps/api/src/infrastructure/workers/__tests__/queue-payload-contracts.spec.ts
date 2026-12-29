@@ -27,7 +27,7 @@ describe("legacy BullMQ payload contracts", () => {
   });
 
   it("bounds clip time ranges and rejects unknown top-level fields", () => {
-    const valid = { jobId: "j", clipId: "c", sceneIndex: 0, startTime: 1, endTime: 10 };
+    const valid = { jobId: "j", clipId: "c", sceneIndex: 0, videoUrl: "https://www.youtube.com/watch?v=abcdefghijk", startTime: 1, endTime: 10 };
     expect(isClipExportJobContract(valid)).toBe(true);
     expect(isClipExportJobContract({ ...valid, endTime: 1 })).toBe(false);
     expect(isClipExportJobContract({ ...valid, extra: "unexpected" })).toBe(false);
