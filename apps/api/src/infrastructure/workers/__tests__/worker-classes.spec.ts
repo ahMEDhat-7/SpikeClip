@@ -3,6 +3,7 @@ import {
   allWorkerClasses,
   isWorkerClass,
   parseWorkerClasses,
+  parseWorkerConcurrency,
   queuesForClasses,
   WORKER_CLASSES,
   WORKER_CLASS_PROFILES,
@@ -135,5 +136,29 @@ describe("isWorkerClass", () => {
     expect(isWorkerClass("none")).toBe(false);
     expect(isWorkerClass("all")).toBe(false);
     expect(isWorkerClass(42)).toBe(false);
+  });
+});
+
+
+describe("parseWorkerConcurrency", () => {
+  it("uses a safe default when unset", () => {
+    expect(parseWorkerConcurrency(undefined, 2)).toBe(2);
+    expect(parseWorkerConcurrency("  ", 3)).toBe(3);
+  });
+
+  it("accepts bounded positive integer overrides", () => {
+    expect(parseWorkerConcurrency("1", 2)).toBe(1);
+    expect(parseWorkerConcurrency("8", 2, 8)).toBe(8);
+  });
+
+  it("rejects non-integer, non-positive and excessive overrides", () => {
+    for (const value of ["0", "-1", "1.5", "NaN", "9", "999"]) {
+      expect(() => parseWorkerConcurrency(value, 2, 8)).toThrow(/between 1 and 8/);
+    }
+  });
+
+  it("rejects an invalid fallback", () => {
+    expect(() => parseWorkerConcurrency(undefined, 0)).toThrow(/fallback/);
+    expect(() => parseWorkerConcurrency(undefined, 9, 8)).toThrow(/fallback/);
   });
 });
