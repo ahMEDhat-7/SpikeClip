@@ -43,7 +43,7 @@ export const MAX_STAGE_ATTEMPTS = 3;
 export interface StageEnqueuer {
   add(
     name: string,
-    data: { runId: string; stage: PipelineStage },
+    data: { schemaVersion: 1; runId: string; stage: PipelineStage },
     opts?: StageJobOptions,
   ): Promise<unknown>;
 }
@@ -105,7 +105,7 @@ function enqueueStage(
   // `${runId}-${stage}` is collision-free across runs and stages.
   return deps.queue.add(
     JOB_NAME,
-    { runId, stage },
+    { schemaVersion: 1, runId, stage },
     {
       jobId: `${runId}-${stage}`,
       attempts: MAX_STAGE_ATTEMPTS,

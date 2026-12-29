@@ -64,14 +64,27 @@ export interface PipelineWorkerDeps {
 export type PipelineJobDeps = PipelineStageDeps & { readonly queue: StageEnqueuer };
 
 export interface StageJobData {
+  readonly schemaVersion: 1;
   readonly runId: string;
   readonly stage: PipelineStage;
 }
 
-function isStageJobData(value: unknown): value is StageJobData {
-  if (typeof value !== "object" || value === null) return false;
-  const candidate = value as { runId?: unknown; stage?: unknown };
-  return typeof candidate.runId === "string" && typeof candidate.stage === "string";
+/** Strict v1 contract: reject unknown fields, malformed IDs and obsolete stages before DB access. */
+export function isStageJobData(value: unknown): value is StageJobData {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const candidate = value as Record<string, unknown>;
+  const keys = Object.keys(candidate).sort();
+  return (
+    keys.length === 3 &&
+    keys[0] === "runId" &&
+    keys[1] === "schemaVersion" &&
+    keys[2] === "stage" &&
+    candidate.schemaVersion === 1 &&
+    typeof candidate.runId === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidate.runId) &&
+    typeof candidate.stage === "string" &&
+    (AUTO_STAGES as readonly string[]).includes(candidate.stage)
+  );
 }
 
 /**

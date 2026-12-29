@@ -123,7 +123,7 @@ describe("startRun", () => {
     expect(queue.add).toHaveBeenCalledTimes(1);
     const [name, data, opts] = queue.add.mock.calls[0];
     expect(name).toBe("stage");
-    expect(data).toEqual({ runId: RUN_ID, stage: AUTO_STAGES[0] });
+    expect(data).toEqual({ schemaVersion: 1, runId: RUN_ID, stage: AUTO_STAGES[0] });
     expect(opts).toMatchObject({
       jobId: `${RUN_ID}-${AUTO_STAGES[0]}`,
       attempts: 3,

@@ -143,7 +143,7 @@ export class BullMQQueueService implements QueueService, OnModuleDestroy {
    * second job while one is pending.
    */
   async addPipelineStage(
-    data: { runId: string; stage: string },
+    data: { schemaVersion: 1; runId: string; stage: string },
     opts?: StageJobOptions
   ): Promise<void> {
     await this.pipelineQueue.add("stage", data, {
