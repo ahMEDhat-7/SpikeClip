@@ -332,7 +332,7 @@ export function startPipelineOutboxRelay(
     inFlight = drain()
       .catch((error: unknown) => {
         // A DB outage leaves the committed rows durable for the next poll.
-        console.error("Pipeline outbox relay poll failed", error);
+        console.error("Pipeline outbox relay poll failed: " + sanitizeErrorMessage(error));
       })
       .finally(() => { inFlight = null; });
     return inFlight;
