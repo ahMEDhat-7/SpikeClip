@@ -8,7 +8,7 @@ topology and known risks).
 
 **First rule of triage:** start from the user-visible symptom and a time
 range, then work down this order — **metrics** (`/api/metrics`) → **health**
-(`/api/health`) → **logs** → **data** (stage executions, queue states). Every
+(`/api/health/ready`) → **logs** → **data** (stage executions, queue states). Every
 incident below lists its first command.
 
 ---
@@ -36,7 +36,7 @@ run `WORKER_CLASSES=network pnpm --filter @spikeclip/api start:worker`.
 
 ## 2. Health checks
 
-`GET http://127.0.0.1:3001/api/health` (public through nginx at `/api/health`).
+`GET http://127.0.0.1:3001/api/health/ready` (public through nginx at `/api/health/ready`).
 
 | Field                    | Meaning when `"error"`                                   | First action                                                                       |
 | ------------------------ | -------------------------------------------------------- | ---------------------------------------------------------------------------------- |
@@ -99,7 +99,7 @@ Notes:
   worker modules; watch them via `spikeclip_queue_jobs` when workers share the
   process, or via worker logs otherwise.
 - If Redis hovers unreachable, gauges keep their last values (the scrape
-  stays green by design) — cross-check with `/api/health`.
+  stays green by design) — cross-check with `/api/health/ready`.
 
 ---
 
@@ -138,7 +138,7 @@ ls -lt /var/backups/spikeclip/
 
 # 3. Verify the API comes back against the restored data
 sudo systemctl restart spikeclips-api
-curl -s http://127.0.0.1:3001/api/health
+curl -s http://127.0.0.1:3001/api/health/ready
 ```
 
 The load runs with `ON_ERROR_STOP=1`: any SQL error aborts non-zero instead
@@ -168,7 +168,7 @@ and runs `scripts/deploy-vps.sh`, which executes the procedure below against
 one commit SHA — `git fetch` → checkout SHA → `pnpm install --frozen-lockfile`
 → shared build → `prisma migrate deploy` → `pnpm build` →
 `systemctl restart spikeclips-api spikeclips-web` → health gate (polls
-`/api/health` until `"status":"ok"`, default 60 s).
+`/api/health/ready` until `"status":"ok"`, default 60 s).
 
 - **Secrets to activate it** (job is a green no-op until both required ones
   exist): `VPS_HOST` and `VPS_SSH_KEY` (OpenSSH/PEM private key, real
@@ -176,7 +176,7 @@ one commit SHA — `git fetch` → checkout SHA → `pnpm install --frozen-lockf
   `VPS_DEPLOY_DIR` (default `/opt/SpikeClip`), `VPS_ENV_FILE` (env file
   sourced on the server before `migrate deploy` — must provide
   `DATABASE_URL`), `VPS_HEALTH_URL` (default
-  `http://127.0.0.1:3001/api/health`). The SSH user must be root or have
+  `http://127.0.0.1:3001/api/health/ready`). The SSH user must be root or have
   passwordless `sudo` for `systemctl`.
 - **Automatic rollback:** any failure after the checkout — install, migrate,
   build, restart, or a health gate that never turns `ok` — resets the repo to
@@ -199,7 +199,7 @@ pnpm --filter @spikeclip/shared build
 pnpm --filter @spikeclip/api exec prisma migrate deploy   # additive migrations only
 pnpm build
 sudo systemctl restart spikeclips-api spikeclips-web
-curl -s http://127.0.0.1:3001/api/health
+curl -s http://127.0.0.1:3001/api/health/ready
 ```
 
 Rules: migrations are **additive** (expand/contract); the API must run the
@@ -213,7 +213,7 @@ are backward compatible with the previous release).
 
 ### Pipeline stuck at a stage
 
-1. `curl -s http://127.0.0.1:3001/api/health` → are `queues` ok? Is the API
+1. `curl -s http://127.0.0.1:3001/api/health/ready` → are `queues` ok? Is the API
    log showing `Workers started (classes: ...)`?
 2. Backlog on `spikeclip_queue_jobs{state="waiting"}`? Workers are down or
    the wrong class is selected. `WORKER_CLASSES` (unset = all classes) must
@@ -353,7 +353,7 @@ or audit events.
 
 ```bash
 ./scripts/backup-drill.sh          # backup → restore → verify (also runs in CI)
-curl -s http://127.0.0.1:3001/api/health
+curl -s http://127.0.0.1:3001/api/health/ready
 curl -s -H "Authorization: Bearer $METRICS_TOKEN" http://127.0.0.1:3001/api/metrics | grep spikeclip_build_info
 docker compose ps                   # all healthy
 df -h                               # disk headroom

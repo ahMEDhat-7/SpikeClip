@@ -22,13 +22,25 @@ describe("Health Check (e2e)", () => {
     await app.close();
   });
 
-  it("GET /api/health returns 200", () => {
+  it("GET /api/health/live returns 200 without dependency details", () => {
     return request(app.getHttpServer())
-      .get("/api/health")
+      .get("/api/health/live")
       .expect(200)
       .expect((res) => {
-        expect(res.body).toHaveProperty("status");
-        expect(res.body.status).toBe("ok");
+        expect(res.body).toHaveProperty("status", "ok");
+        expect(res.body).not.toHaveProperty("checks");
+      });
+  });
+
+
+  it("GET /api/health/ready returns 200 when required dependencies are available", () => {
+    return request(app.getHttpServer())
+      .get("/api/health/ready")
+      .expect(200)
+      .expect((res) => {
+        expect(res.body).toHaveProperty("status", "ok");
+        expect(res.body).not.toHaveProperty("checks");
+        expect(res.body).not.toHaveProperty("queueCounts");
       });
   });
 
@@ -67,7 +79,7 @@ describe("Health Check (e2e)", () => {
   // was inert. 25 rapid requests to one route must all succeed.
   it("rate-limits a normal route at the default 100/min tier, not a leaked 20/min (C7)", async () => {
     for (let i = 0; i < 25; i++) {
-      await request(app.getHttpServer()).get("/api/health").expect(200);
+      await request(app.getHttpServer()).get("/api/health/live").expect(200);
     }
   });
 });

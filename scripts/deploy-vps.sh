@@ -21,7 +21,7 @@
 #   DEPLOY_ENV_FILE       env file sourced on the VPS before `migrate deploy`
 #                         (must provide DATABASE_URL)     (default: none)
 #   DEPLOY_HEALTH_URL     health endpoint to gate on
-#                         (default: http://127.0.0.1:3001/api/health)
+#                         (default: http://127.0.0.1:3001/api/health/ready)
 #   DEPLOY_HEALTH_TIMEOUT seconds to wait for status "ok" (default: 60)
 #   DEPLOY_SERVICES       systemd units to restart
 #                         (default: spikeclips-api spikeclips-web)
@@ -44,7 +44,7 @@ DEPLOY_SSH_KEY="${DEPLOY_SSH_KEY:-}"
 DEPLOY_DIR="${DEPLOY_DIR:-/opt/SpikeClip}"
 DEPLOY_SHA="${DEPLOY_SHA:-$(git rev-parse HEAD)}"
 DEPLOY_ENV_FILE="${DEPLOY_ENV_FILE:-}"
-DEPLOY_HEALTH_URL="${DEPLOY_HEALTH_URL:-http://127.0.0.1:3001/api/health}"
+DEPLOY_HEALTH_URL="${DEPLOY_HEALTH_URL:-http://127.0.0.1:3001/api/health/ready}"
 DEPLOY_HEALTH_TIMEOUT="${DEPLOY_HEALTH_TIMEOUT:-60}"
 DEPLOY_SERVICES="${DEPLOY_SERVICES:-spikeclips-api spikeclips-worker@network spikeclips-worker@compute spikeclips-worker@render spikeclips-worker@package spikeclips-web}"
 
