@@ -27,6 +27,7 @@ import {
 } from "@spikeclip/shared";
 import { publishClipProgress } from "../redis/progress-publisher";
 import { isClipExportJobContract } from "./queue-payload-contracts";
+import { parseWorkerConcurrency } from "./worker-classes";
 
 const execFileAsync = promisify(execFile);
 const FFMPEG_TIMEOUT_MS = 10 * 60 * 1_000;
@@ -340,7 +341,7 @@ export function createClipWorker(
     },
     {
       connection: connectionOptions,
-      concurrency: Math.max(1, Number.parseInt(process.env.CLIP_WORKER_CONCURRENCY || "3", 10) || 3),
+      concurrency: parseWorkerConcurrency(process.env.CLIP_WORKER_CONCURRENCY, 3),
     }
   );
 
