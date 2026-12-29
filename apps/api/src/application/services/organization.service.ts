@@ -26,7 +26,6 @@ import {
   ORGANIZATION_INVITATION_REPOSITORY,
   type OrganizationInvitationRepository,
 } from "../../domain/repositories/organization-invitation.repository";
-import { PROJECT_REPOSITORY, type ProjectRepository } from "../../domain/repositories/project.repository";
 import { USER_REPOSITORY, type UserRepository } from "../../domain/repositories/user.repository";
 import { EMAIL_PROVIDER, type EmailProvider } from "../../infrastructure/email/email-provider.interface";
 import type {
@@ -67,7 +66,6 @@ export class OrganizationService {
     @Inject(ORGANIZATION_REPOSITORY) private readonly orgRepo: OrganizationRepository,
     @Inject(ORGANIZATION_INVITATION_REPOSITORY)
     private readonly invitationRepo: OrganizationInvitationRepository,
-    @Inject(PROJECT_REPOSITORY) private readonly projectRepo: ProjectRepository,
     @Inject(USER_REPOSITORY) private readonly userRepo: UserRepository,
     private readonly audit: AuditService,
     @Inject(EMAIL_PROVIDER) private readonly email: EmailProvider,

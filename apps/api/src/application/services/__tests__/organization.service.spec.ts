@@ -16,7 +16,6 @@ import {
 import { createProject } from "../../../domain/entities/project.entity";
 import type { OrganizationRepository } from "../../../domain/repositories/organization.repository";
 import type { OrganizationInvitationRepository } from "../../../domain/repositories/organization-invitation.repository";
-import type { ProjectRepository } from "../../../domain/repositories/project.repository";
 import type { UserRepository } from "../../../domain/repositories/user.repository";
 
 const OWNER = "user-owner";
@@ -179,51 +178,6 @@ function makeService(state: FakeOrgState) {
     },
   };
 
-  const projectRepo: ProjectRepository = {
-    findById: async (id) => state.projects.get(id) ?? null,
-    findByUserId: async () => [],
-    findByOrganizationIds: async (ids) =>
-      [...state.projects.values()].filter((p) => p.organizationId !== null && ids.includes(p.organizationId)),
-    create: async (data) => {
-      seq += 1;
-      const project = createProject({
-        id: `proj-${seq}`,
-        organizationId: null,
-        youtubeConnectionId: null,
-        description: null,
-        status: "active",
-        createdAt: iso(),
-        updatedAt: iso(),
-        ...data,
-      });
-      state.projects.set(project.id, project);
-      return project;
-    },
-    update: async (id, data) => {
-      const project = state.projects.get(id);
-      if (project === undefined) throw new Error("update on missing project");
-      const updated = createProject({ ...project.toRaw(), ...data, updatedAt: iso(1000) });
-      state.projects.set(id, updated);
-      return updated;
-    },
-    delete: async (id) => {
-      state.projects.delete(id);
-    },
-    transferFromOrganization: async (organizationId, userId) => {
-      let count = 0;
-      for (const [id, project] of state.projects) {
-        if (project.organizationId === organizationId) {
-          state.projects.set(
-            id,
-            createProject({ ...project.toRaw(), organizationId: null, userId, updatedAt: iso(1000) }),
-          );
-          count += 1;
-        }
-      }
-      return count;
-    },
-  };
-
   const userRepo: UserRepository = {
     findById: async (id: string) => ({ id, email: `${id}@example.test`, name: id } as never),
     findByEmail: async (email: string) => {
@@ -237,7 +191,7 @@ function makeService(state: FakeOrgState) {
 
   const audit = { record: jest.fn(async () => undefined) } as unknown as AuditService;
   const email = { send: jest.fn(async () => undefined) } as unknown as EmailProvider;
-  const service = new OrganizationService(orgRepo, invitationRepo, projectRepo, userRepo, audit, email);
+  const service = new OrganizationService(orgRepo, invitationRepo, userRepo, audit, email);
   return { service, state, email, orgRepo };
 }
 
