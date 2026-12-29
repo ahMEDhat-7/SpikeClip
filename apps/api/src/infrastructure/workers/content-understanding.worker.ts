@@ -9,6 +9,7 @@ import { pipeline } from "node:stream/promises";
 import { PrismaService } from "../database/prisma.service";
 import { FfmpegService } from "../external/ffmpeg.service";
 import type { StorageService } from "../storage/storage.interface";
+import { isTranscriptionJobContract } from "./queue-payload-contracts";
 import {
   TranscriptionError,
   type TranscriptionProvider,
@@ -38,12 +39,8 @@ const TMP_DIR = "/tmp/spikeclips-transcription";
 const SCOPED_KEY_PREFIX = "sources/scoped/";
 
 function assertPayload(raw: unknown): asserts raw is TranscriptionJobData {
-  if (typeof raw !== "object" || raw === null) {
-    throw new UnrecoverableError("Transcription job payload must be an object");
-  }
-  const { projectId, sourceId } = raw as Record<string, unknown>;
-  if (typeof projectId !== "string" || projectId.length === 0 || typeof sourceId !== "string" || sourceId.length === 0) {
-    throw new UnrecoverableError("Transcription job payload requires projectId and sourceId strings");
+  if (!isTranscriptionJobContract(raw)) {
+    throw new UnrecoverableError("Invalid transcription queue payload.");
   }
 }
 
