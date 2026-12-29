@@ -28,6 +28,26 @@ describe("EditApiClient read cancellation", () => {
     expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({ signal: controller.signal });
   });
 
+
+  it("passes an AbortSignal to render status reads", async () => {
+    const controller = new AbortController();
+    const fetchMock = jest.fn().mockResolvedValue(
+      new Response(JSON.stringify({
+        id: "render-1",
+        status: "running",
+        progress: 25,
+        qaOutcome: null,
+        errorCode: null,
+        errorMessage: null,
+      }), { status: 200 }),
+    );
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    await client.getRender("clip-1", "render-1", controller.signal);
+
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ signal: controller.signal });
+  });
+
   it("keeps the signal optional for existing callers", async () => {
     const fetchMock = jest.fn().mockResolvedValue(
       new Response(JSON.stringify([]), { status: 200 }),
