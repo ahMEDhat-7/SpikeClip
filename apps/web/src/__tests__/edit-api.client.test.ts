@@ -45,7 +45,7 @@ describe("EditApiClient read cancellation", () => {
 
     await client.getRender("clip-1", "render-1", controller.signal);
 
-    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ signal: controller.signal });
+    expect(fetchMock.mock.calls[0]?.[1]?.signal).toBe(controller.signal);
   });
 
   it("keeps the signal optional for existing callers", async () => {
