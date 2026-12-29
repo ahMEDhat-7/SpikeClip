@@ -648,3 +648,29 @@ model PatternPreset {
 
   @@index([genre])
 }
+
+
+/// Durable dispatch intent. PostgreSQL is the source of truth; BullMQ is a
+/// delivery/coordination layer. Rows are claimed with SKIP LOCKED and retained
+/// for operator inspection after delivery or dead-lettering.
+model OutboxEvent {
+  id            String    @id @default(uuid())
+  eventType     String
+  aggregateId   String
+  schemaVersion Int       @default(1)
+  dedupeKey     String    @unique
+  payload       Json
+  status        String    @default("pending") // pending | processing | delivered | dead
+  attempts      Int       @default(0)
+  availableAt   DateTime  @default(now())
+  leaseToken    String?
+  leaseUntil    DateTime?
+  lastError     String?
+  deliveredAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([status, availableAt, createdAt])
+  @@index([status, leaseUntil])
+  @@index([aggregateId, createdAt])
+}
