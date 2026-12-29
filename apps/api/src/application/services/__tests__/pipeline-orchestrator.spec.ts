@@ -128,25 +128,19 @@ describe("startRun", () => {
     expect(queue.add).not.toHaveBeenCalled();
   });
 
-  it("marks the newly-created run failed when the first stage cannot be enqueued", async () => {
+  it("commits the dispatch intent without requiring Redis to be available", async () => {
     prisma.project.findUnique.mockResolvedValue({ id: PROJECT_ID, settingsJson: null });
     prisma.projectSource.findFirst.mockResolvedValue({ id: SOURCE_ID, rightsConfirmed: true, mediaStatus: "available", storageKey: "sources/project-1/source-1/original.mp4" });
-    queue.add.mockRejectedValue(new Error("Redis connection refused"));
 
-    await expect(startRun(depsWith(prisma, queue), {
+    const result = await startRun(depsWith(prisma, queue), {
       projectId: PROJECT_ID,
       sourceId: SOURCE_ID,
       userId: "user-1",
-    })).rejects.toBeInstanceOf(ServiceUnavailableException);
+    });
 
-    expect(prisma.stageExecution.updateMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { runId: RUN_ID, stage: AUTO_STAGES[0], status: { in: ["pending", "running"] } },
-      data: expect.objectContaining({ status: StageExecutionStatus.FAILED }),
-    }));
-    expect(prisma.pipelineRun.updateMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { id: RUN_ID, status: { in: ["pending", "running"] } },
-      data: expect.objectContaining({ status: PipelineRunStatus.FAILED }),
-    }));
+    expect(result.created).toBe(true);
+    expect(prisma.tx.outboxEvent.create).toHaveBeenCalledTimes(1);
+    expect(queue.add).not.toHaveBeenCalled();
   });
 
   it("returns the existing run for a repeated idempotencyKey (no duplicate)", async () => {
