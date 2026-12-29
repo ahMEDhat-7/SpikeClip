@@ -87,7 +87,7 @@ export function createClipWorker(
       if (!isClipExportJobContract(bullJob.data)) {
         throw new UnrecoverableError("Invalid clip-export queue payload.");
       }
-      const data = bullJob.data as ClipExportJobData;
+      const data = bullJob.data as unknown as ClipExportJobData;
       const {
         jobId, clipId, sceneIndex, startTime, endTime,
         vertical, captions, music, templateConfig, actions,
