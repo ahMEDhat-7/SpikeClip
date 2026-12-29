@@ -1,3 +1,4 @@
+import { YoutubeUrl } from "../../domain/value-objects/youtube-url";
 type RecordValue = Record<string, unknown>;
 function isRecord(value: unknown): value is RecordValue {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -26,12 +27,7 @@ export interface HeatmapJobContract { jobId: string; url: string; userId: string
 export function isHeatmapJobContract(value: unknown): value is HeatmapJobContract {
   if (!isRecord(value) || !hasOnlyKeys(value, ["jobId", "url", "userId"])) return false;
   if (!nonEmptyString(value.jobId) || !nonEmptyString(value.userId) || !nonEmptyString(value.url, 2048)) return false;
-  try {
-    const url = new URL(value.url);
-    return url.protocol === "https:" &&
-      (url.hostname === "youtube.com" || url.hostname.endsWith(".youtube.com") ||
-       url.hostname === "youtu.be" || url.hostname === "www.youtube-nocookie.com");
-  } catch { return false; }
+  return YoutubeUrl.isValid(value.url); catch { return false; }
 }
 const CLIP_OPTIONAL_KEYS = ["vertical", "platform", "format", "quality", "captions", "music", "templateId", "templateConfig", "actions"] as const;
 export function isClipExportJobContract(value: unknown): value is RecordValue {
