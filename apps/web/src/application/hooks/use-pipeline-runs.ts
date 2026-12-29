@@ -55,7 +55,7 @@ export function usePipelineRuns(projectId: string): UsePipelineRunsReturn {
       setRuns(list);
       setError(null);
     } catch (err) {
-      if (!mountedRef.current || requestId !== requestSequenceRef.current || controller.signal.aborted) return;
+      if (!mountedRef.current || requestId !== listSequenceRef.current || controller.signal.aborted) return;
       setError(err instanceof Error ? err.message : "Failed to load pipeline runs");
     } finally {
       if (listControllerRef.current === controller) listControllerRef.current = null;
@@ -75,6 +75,7 @@ export function usePipelineRuns(projectId: string): UsePipelineRunsReturn {
     return () => {
       mountedRef.current = false;
       requestSequenceRef.current += 1;
+      listSequenceRef.current += 1;
       listControllerRef.current?.abort();
       pollControllerRef.current?.abort();
       listControllerRef.current = null;
