@@ -300,10 +300,11 @@ describe("advanceRun", () => {
   });
 
   it("does not resurrect a run that was cancelled/failed concurrently", async () => {
-    prisma.pipelineRun.updateMany.mockResolvedValue({ count: 0 });
+    prisma.tx.pipelineRun.updateMany.mockResolvedValue({ count: 0 });
 
     await advanceRun(depsWith(prisma, queue), RUN_ID, "acquisition");
 
+    expect(prisma.tx.outboxEvent.create).not.toHaveBeenCalled();
     expect(queue.add).not.toHaveBeenCalled();
   });
 
