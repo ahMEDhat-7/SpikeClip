@@ -8,7 +8,7 @@ const optionalUrl = z.preprocess(
 const optionalInteger = (min: number, max: number) =>
   z.preprocess(
     (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
-    z.string().regex(/^\\d+$/).optional().refine(
+    z.string().regex(/^\d+$/).optional().refine(
       (value) => value === undefined || (Number(value) >= min && Number(value) <= max),
     ),
   );
@@ -34,7 +34,7 @@ const runtimeEnvironmentSchema = z.object({
     return value.split(",").every((entry) => {
       try {
         const parsed = new URL(entry.trim());
-        return parsed.origin === entry.trim().replace(/\\/$/, "");
+        return parsed.origin === entry.trim().replace(/\/$/, "");
       } catch {
         return false;
       }
