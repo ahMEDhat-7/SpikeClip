@@ -347,6 +347,7 @@ export class OrganizationService {
       throw new ConflictException(`Invitation is already ${invitation.status}`);
     }
     const revoked = await this.invitationRepo.resolve(invitation.id, "revoked");
+    if (revoked === null) throw new ConflictException("This invitation is no longer available");
     await this.audit.record({
       actorUserId: userId,
       organizationId,
