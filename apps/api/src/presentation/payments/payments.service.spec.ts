@@ -35,6 +35,7 @@ describe("PaymentsService Stripe webhook ledger", () => {
       stripeWebhookEvent: {
         create: jest.fn().mockResolvedValue({ eventId: "evt_test" }),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: jest.fn().mockResolvedValue(null),
       },
     };
     users = { findByStripeCustomerId: jest.fn().mockResolvedValue(null) };
@@ -107,6 +108,23 @@ describe("PaymentsService Stripe webhook ledger", () => {
     );
   });
 
+  it("ignores an older subscription event after a newer event for that subscription was processed", async () => {
+    const subscriptionEvent = {
+      ...event("evt_old_subscription"),
+      type: "customer.subscription.deleted",
+      data: { object: { id: "sub_test", customer: "cus_test" } },
+      created: 1_800_000_000,
+    } as unknown as Stripe.Event;
+    prisma.stripeWebhookEvent.findFirst.mockResolvedValue({ eventId: "evt_newer_subscription" });
+    await service.handleWebhook(subscriptionEvent);
+    expect(prisma.stripeWebhookEvent.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ stripeObjectId: "sub_test", status: "processed" }),
+    }));
+    expect(users.findByStripeCustomerId).not.toHaveBeenCalled();
+    expect(prisma.stripeWebhookEvent.updateMany).toHaveBeenLastCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ status: "processed" }),
+    }));
+  });
   it("marks a failed handler retryable without storing provider payloads", async () => {
     (users.findByStripeCustomerId as jest.Mock).mockRejectedValue(new Error("sensitive provider response"));
     await expect(service.handleWebhook(event("evt_failed"))).rejects.toThrow("sensitive provider response");

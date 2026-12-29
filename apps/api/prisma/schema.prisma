@@ -687,6 +687,8 @@ model StripeWebhookEvent {
   eventId       String    @id
   eventType     String
   stripeCreatedAt DateTime?
+  stripeObjectId String?
+  stripeCustomerId String?
   status        String    @default("processing") // processing | processed | failed
   attempts      Int       @default(1)
   leaseUntil    DateTime?
@@ -697,4 +699,5 @@ model StripeWebhookEvent {
 
   @@index([status, leaseUntil])
   @@index([eventType, createdAt])
+  @@index([stripeObjectId, status, stripeCreatedAt])
 }

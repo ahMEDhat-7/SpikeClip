@@ -115,6 +115,33 @@ export class PaymentsService {
     return { url: session.url };
   }
 
+  private webhookIdentifiers(event: Stripe.Event): { objectId: string | null; customerId: string | null } {
+    const object = event.data.object as unknown as { id?: unknown; customer?: unknown };
+    const customer = object.customer;
+    const customerId = typeof customer === "string" ? customer :
+      typeof customer === "object" && customer !== null && "id" in customer && typeof (customer as { id?: unknown }).id === "string"
+        ? (customer as { id: string }).id : null;
+    return {
+      objectId: typeof object.id === "string" ? object.id : null,
+      customerId,
+    };
+  }
+
+  private async isStaleSubscriptionEvent(event: Stripe.Event): Promise<boolean> {
+    if (event.type !== "customer.subscription.updated" && event.type !== "customer.subscription.deleted") return false;
+    const { objectId } = this.webhookIdentifiers(event);
+    if (!objectId) return false;
+    const newer = await this.prisma.stripeWebhookEvent.findFirst({
+      where: {
+        stripeObjectId: objectId,
+        status: "processed",
+        eventType: { in: ["customer.subscription.updated", "customer.subscription.deleted"] },
+        stripeCreatedAt: { gt: new Date(event.created * 1000) },
+      },
+      select: { eventId: true },
+    });
+    return newer !== null;
+  }
   async handleWebhook(event: Stripe.Event): Promise<void> {
     if (!this.stripe) {
       this.logger.warn("Stripe not configured — ignoring webhook event");
@@ -123,6 +150,7 @@ export class PaymentsService {
 
     const now = new Date();
     const leaseUntil = new Date(now.getTime() + 5 * 60 * 1000);
+    const identifiers = this.webhookIdentifiers(event);
     let claimed = false;
     try {
       await this.prisma.stripeWebhookEvent.create({
@@ -130,6 +158,8 @@ export class PaymentsService {
           eventId: event.id,
           eventType: event.type,
           stripeCreatedAt: new Date(event.created * 1000),
+          stripeObjectId: identifiers.objectId,
+          stripeCustomerId: identifiers.customerId,
           status: "processing",
           attempts: 1,
           leaseUntil,
@@ -155,6 +185,8 @@ export class PaymentsService {
         data: {
           eventType: event.type,
           stripeCreatedAt: new Date(event.created * 1000),
+          stripeObjectId: identifiers.objectId,
+          stripeCustomerId: identifiers.customerId,
           status: "processing",
           attempts: { increment: 1 },
           leaseUntil,
@@ -170,7 +202,11 @@ export class PaymentsService {
     }
 
     try {
-      await this.processWebhookEvent(event);
+      if (await this.isStaleSubscriptionEvent(event)) {
+        this.logger.debug(`Ignoring stale Stripe subscription event ${event.id}`);
+      } else {
+        await this.processWebhookEvent(event);
+      }
       await this.prisma.stripeWebhookEvent.updateMany({
         where: { eventId: event.id, status: "processing" },
         data: { status: "processed", processedAt: new Date(), leaseUntil: null, lastError: null },
