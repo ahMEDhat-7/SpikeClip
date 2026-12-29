@@ -56,6 +56,7 @@ function makeService(options: {
       upsert: jest.fn().mockResolvedValue({}),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
+    $transaction: jest.fn(async (callback: (tx: typeof prisma) => Promise<unknown>) => callback(prisma)),
   };
   const service = new ProjectExportService(
     sourceRepo as never,
