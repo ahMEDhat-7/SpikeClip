@@ -303,9 +303,34 @@ const OUTBOX_MAX_ATTEMPTS = 12;
 export function startPipelineOutboxRelay(
   prisma: PrismaService,
   producer: Queue,
+  renderProducer?: Queue,
 ): { close: () => Promise<void> } {
   let inFlight: Promise<void> | null = null;
   let stopped = false;
+
+  const reconcileMissingRenderOutbox = async (): Promise<void> => {
+    // A process can die after the RenderJob transaction commits but before the
+    // API records dispatch intent. Reconstruct missing intent from PostgreSQL.
+    const missing = await prisma.$queryRawUnsafe<Array<{ id: string }>>(
+      'SELECT render."id" FROM "RenderJob" render ' +
+      'WHERE render."status" = \'queued\' AND NOT EXISTS (' +
+      'SELECT 1 FROM "OutboxEvent" event WHERE event."eventType" = \'render.job.requested\' ' +
+      'AND event."aggregateId" = render."id") ORDER BY render."createdAt" ASC LIMIT $1',
+      OUTBOX_BATCH_SIZE,
+    );
+    if (missing.length > 0) {
+      await prisma.outboxEvent.createMany({
+        data: missing.map(({ id }) => ({
+          eventType: "render.job.requested",
+          aggregateId: id,
+          schemaVersion: 1,
+          dedupeKey: `render.job.requested:${id}`,
+          payload: { jobId: id },
+        })),
+        skipDuplicates: true,
+      });
+    }
+  };
 
   const reconcileDelivered = async (): Promise<void> => {
     // Join against active durable pipeline state so completed historical rows
@@ -358,6 +383,7 @@ export function startPipelineOutboxRelay(
   };
 
   const drain = async (): Promise<void> => {
+    await reconcileMissingRenderOutbox();
     await reconcileDelivered();
     const token = randomUUID();
     const rows = await prisma.$transaction(async (tx) =>
@@ -381,16 +407,39 @@ export function startPipelineOutboxRelay(
 
     for (const row of rows) {
       try {
-        if (row.eventType !== "pipeline.stage.requested" || row.schemaVersion !== 1 || !isStageJobData(row.payload)) {
-          throw new UnrecoverableError("Unsupported pipeline outbox event contract");
+        if (row.eventType === "pipeline.stage.requested" && row.schemaVersion === 1 && isStageJobData(row.payload)) {
+          await producer.add("stage", row.payload, {
+            jobId: row.payload.runId + "-" + row.payload.stage,
+            attempts: STAGE_JOB_ATTEMPTS,
+            backoff: { type: "custom" },
+            removeOnComplete: { age: 3600, count: 100 },
+            removeOnFail: { age: 86_400, count: 100 },
+          });
+        } else if (
+          row.eventType === "render.job.requested" &&
+          row.schemaVersion === 1 &&
+          renderProducer !== undefined &&
+          typeof row.payload === "object" &&
+          row.payload !== null &&
+          !Array.isArray(row.payload) &&
+          typeof (row.payload as Record<string, unknown>).jobId === "string" &&
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test((row.payload as { jobId: string }).jobId) &&
+          Object.keys(row.payload).length === 1
+        ) {
+          const renderId = (row.payload as { jobId: string }).jobId;
+          const bullJobId = `render-${renderId}`;
+          await renderProducer.add("render", { jobId: renderId }, {
+            jobId: bullJobId,
+            removeOnComplete: { age: 3600, count: 100 },
+            removeOnFail: { age: 86400, count: 50 },
+          });
+          await prisma.renderJob.updateMany({
+            where: { id: renderId, status: "queued" },
+            data: { bullJobId },
+          });
+        } else {
+          throw new UnrecoverableError("Unsupported or unavailable outbox event contract");
         }
-        await producer.add("stage", row.payload, {
-          jobId: row.payload.runId + "-" + row.payload.stage,
-          attempts: STAGE_JOB_ATTEMPTS,
-          backoff: { type: "custom" },
-          removeOnComplete: { age: 3600, count: 100 },
-          removeOnFail: { age: 86_400, count: 100 },
-        });
         await prisma.outboxEvent.updateMany({
           where: { id: row.id, status: "processing", leaseToken: row.leaseToken },
           data: { status: "delivered", deliveredAt: new Date(), leaseToken: null, leaseUntil: null, lastError: null },
@@ -439,11 +488,12 @@ export function startPipelineOutboxRelay(
 /** Dedicated maintenance-role relay; independent of pipeline job consumption. */
 export function createPipelineOutboxRelay(prisma: PrismaService): { close: () => Promise<void> } {
   const producer = new Queue(QueueName.PIPELINE, { connection: CONNECTION });
-  const relay = startPipelineOutboxRelay(prisma, producer);
+  const renderProducer = new Queue(QueueName.RENDER, { connection: CONNECTION });
+  const relay = startPipelineOutboxRelay(prisma, producer, renderProducer);
   return {
     close: async () => {
       await relay.close();
-      await producer.close();
+      await Promise.all([producer.close(), renderProducer.close()]);
     },
   };
 }
