@@ -43,16 +43,18 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export class EditApiClient {
   /** Read a stored revision (0 synthesizes the bootstrap document). */
-  async getRevision(clipId: string, revision: number): Promise<EditRevisionResponse> {
+  async getRevision(clipId: string, revision: number, signal?: AbortSignal): Promise<EditRevisionResponse> {
     return request<EditRevisionResponse>(
       `/api/v1/clips/${encodeURIComponent(clipId)}/edits/${revision}`,
+      { signal },
     );
   }
 
   /** List stored revision summaries, newest first. */
-  async listRevisions(clipId: string): Promise<readonly EditRevisionSummary[]> {
+  async listRevisions(clipId: string, signal?: AbortSignal): Promise<readonly EditRevisionSummary[]> {
     return request<readonly EditRevisionSummary[]>(
       `/api/v1/clips/${encodeURIComponent(clipId)}/edits`,
+      { signal },
     );
   }
 
@@ -60,13 +62,13 @@ export class EditApiClient {
    * Load the newest revision, falling back to the synthesized bootstrap
    * document (revision 0) when nothing has been persisted yet.
    */
-  async getHeadRevision(clipId: string): Promise<EditRevisionResponse> {
-    const summaries = await this.listRevisions(clipId);
+  async getHeadRevision(clipId: string, signal?: AbortSignal): Promise<EditRevisionResponse> {
+    const summaries = await this.listRevisions(clipId, signal);
     const newest = summaries.reduce<EditRevisionSummary | null>(
       (max, row) => (max === null || row.revision > max.revision ? row : max),
       null,
     );
-    return this.getRevision(clipId, newest?.revision ?? 0);
+    return this.getRevision(clipId, newest?.revision ?? 0, signal);
   }
 
   /**
