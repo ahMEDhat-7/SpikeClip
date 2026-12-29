@@ -21,8 +21,8 @@ describe("legacy BullMQ payload contracts", () => {
   });
 
   it("accepts only HTTPS YouTube analysis URLs", () => {
-    expect(isHeatmapJobContract({ jobId: "j", userId: "u", url: "https://www.youtube.com/watch?v=abc" })).toBe(true);
-    expect(isHeatmapJobContract({ jobId: "j", userId: "u", url: "http://youtube.com/watch?v=abc" })).toBe(false);
+    expect(isHeatmapJobContract({ jobId: "j", userId: "u", url: "https://www.youtube.com/watch?v=abcdefghijk" })).toBe(true);
+    expect(isHeatmapJobContract({ jobId: "j", userId: "u", url: "http://youtube.com/watch?v=abcdefghijk" })).toBe(false);
     expect(isHeatmapJobContract({ jobId: "j", userId: "u", url: "https://example.com/video" })).toBe(false);
   });
 

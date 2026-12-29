@@ -27,7 +27,7 @@ export interface HeatmapJobContract { jobId: string; url: string; userId: string
 export function isHeatmapJobContract(value: unknown): value is HeatmapJobContract {
   if (!isRecord(value) || !hasOnlyKeys(value, ["jobId", "url", "userId"])) return false;
   if (!nonEmptyString(value.jobId) || !nonEmptyString(value.userId) || !nonEmptyString(value.url, 2048)) return false;
-  return YoutubeUrl.isValid(value.url); catch { return false; }
+  return YoutubeUrl.isValid(value.url);
 }
 const CLIP_OPTIONAL_KEYS = ["vertical", "platform", "format", "quality", "captions", "music", "templateId", "templateConfig", "actions"] as const;
 export function isClipExportJobContract(value: unknown): value is RecordValue {
