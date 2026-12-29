@@ -272,7 +272,7 @@ function ProjectDetailContent() {
   const hasCompletedClips = data.clips.some((clip) => clip.status === "completed");
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:py-8">
+    <div data-testid="project-workspace" className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:py-8">
       {/* Header */}
       <div className="space-y-3">
         <nav aria-label={t("breadcrumb")} className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -300,7 +300,7 @@ function ProjectDetailContent() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         {/* Rail first on mobile: you add a source before you see moments. */}
-        <aside className="space-y-4 lg:order-2" aria-label={t("sourcesAria")}>
+        <aside data-testid="project-sources" className="space-y-4 lg:order-2" aria-label={t("sourcesAria")}>
           <Panel className="space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-base font-semibold">
@@ -366,6 +366,7 @@ function ProjectDetailContent() {
           </Panel>
 
           <Panel>
+            <div data-testid="project-pipeline">
             <PipelineRunPanel
               projectId={projectId}
               onRunSettled={refresh}
@@ -377,6 +378,7 @@ function ProjectDetailContent() {
                 mediaStatus: source.mediaStatus,
               }))}
             />
+            </div>
           </Panel>
 
           <div className="hidden lg:block">
@@ -384,7 +386,7 @@ function ProjectDetailContent() {
           </div>
         </aside>
 
-        <div className="min-w-0 space-y-8 lg:order-1">
+        <div data-testid="project-moments" className="min-w-0 space-y-8 lg:order-1">
           <MomentBoard
             scenes={data.scenes}
             sources={data.sources}
@@ -403,7 +405,7 @@ function ProjectDetailContent() {
           />
 
           {deliveredClips.length > 0 && (
-            <section aria-labelledby="delivery-title" className="space-y-3">
+            <section data-testid="project-delivered-clips" aria-labelledby="delivery-title" className="space-y-3">
               <div>
                 <h2 id="delivery-title" className="text-lg font-semibold">
                   {t("clipsTitle")} <span className="text-muted-foreground tabular">({deliveredClips.length})</span>
@@ -454,7 +456,9 @@ function ProjectDetailContent() {
             </section>
           )}
 
-          <ExportPackagesCard projectId={projectId} hasCompletedClips={hasCompletedClips} />
+          <div data-testid="project-export-packages">
+            <ExportPackagesCard projectId={projectId} hasCompletedClips={hasCompletedClips} />
+          </div>
 
           <div className="lg:hidden">
             <ProjectUsageCard projectId={projectId} />
