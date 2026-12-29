@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Worker, Queue, UnrecoverableError, type Job } from "bullmq";
 import {
   AUTO_STAGES,
@@ -28,6 +29,7 @@ import {
   advanceRun,
   failRunStage,
   recoverInflightRuns,
+  sanitizeErrorMessage,
 } from "../../application/services/pipeline-orchestrator";
 
 /**
@@ -250,10 +252,109 @@ export async function recoverPipelineRuns(prisma: PrismaService): Promise<number
   }
 }
 
+type PipelineOutboxRow = {
+  id: string;
+  eventType: string;
+  schemaVersion: number;
+  payload: unknown;
+  attempts: number;
+  leaseToken: string | null;
+};
+
+const OUTBOX_BATCH_SIZE = 25;
+const OUTBOX_MAX_ATTEMPTS = 12;
+
+/** At-least-once delivery; deterministic BullMQ job IDs make republish safe. */
+export function startPipelineOutboxRelay(
+  prisma: PrismaService,
+  producer: Queue,
+): { close: () => Promise<void> } {
+  let inFlight: Promise<void> | null = null;
+  let stopped = false;
+
+  const drain = async (): Promise<void> => {
+    const token = randomUUID();
+    const rows = await prisma.$transaction(async (tx) =>
+      tx.$queryRawUnsafe<PipelineOutboxRow[]>(
+        'WITH candidates AS (' +
+          ' SELECT "id" FROM "OutboxEvent"' +
+          ' WHERE (("status" = ''pending'' AND "availableAt" <= NOW())' +
+          ' OR ("status" = ''processing'' AND "leaseUntil" <= NOW()))' +
+          ' ORDER BY "createdAt" ASC FOR UPDATE SKIP LOCKED LIMIT $2' +
+          ') UPDATE "OutboxEvent" AS event' +
+          ' SET "status" = ''processing'', "leaseToken" = $1,' +
+          ' "leaseUntil" = NOW() + INTERVAL ''30 seconds'',' +
+          ' "attempts" = event."attempts" + 1, "updatedAt" = NOW()' +
+          ' FROM candidates WHERE event."id" = candidates."id"' +
+          ' RETURNING event."id", event."eventType", event."schemaVersion",' +
+          ' event."payload", event."attempts", event."leaseToken"',
+        token,
+        OUTBOX_BATCH_SIZE,
+      ),
+    );
+
+    for (const row of rows) {
+      try {
+        if (row.eventType !== "pipeline.stage.requested" || row.schemaVersion !== 1 || !isStageJobData(row.payload)) {
+          throw new UnrecoverableError("Unsupported pipeline outbox event contract");
+        }
+        await producer.add("stage", row.payload, {
+          jobId: row.payload.runId + "-" + row.payload.stage,
+          attempts: STAGE_JOB_ATTEMPTS,
+          backoff: { type: "custom" },
+          removeOnComplete: { age: 3600, count: 100 },
+          removeOnFail: { age: 86_400, count: 100 },
+        });
+        await prisma.outboxEvent.updateMany({
+          where: { id: row.id, status: "processing", leaseToken: row.leaseToken },
+          data: { status: "delivered", deliveredAt: new Date(), leaseToken: null, leaseUntil: null, lastError: null },
+        });
+      } catch (error) {
+        const dead = row.attempts >= OUTBOX_MAX_ATTEMPTS || error instanceof UnrecoverableError;
+        const delayMs = Math.min(3_600_000, 2_000 * 2 ** Math.min(row.attempts - 1, 10));
+        await prisma.outboxEvent.updateMany({
+          where: { id: row.id, status: "processing", leaseToken: row.leaseToken },
+          data: {
+            status: dead ? "dead" : "pending",
+            availableAt: new Date(Date.now() + delayMs),
+            leaseToken: null,
+            leaseUntil: null,
+            lastError: sanitizeErrorMessage(error),
+          },
+        });
+      }
+    }
+  };
+
+  const pump = (): Promise<void> => {
+    if (stopped) return Promise.resolve();
+    if (inFlight) return inFlight;
+    inFlight = drain()
+      .catch((error: unknown) => {
+        // A DB outage leaves the committed rows durable for the next poll.
+        console.error("Pipeline outbox relay poll failed", error);
+      })
+      .finally(() => { inFlight = null; });
+    return inFlight;
+  };
+
+  const timer = setInterval(() => { void pump(); }, 1_000);
+  void pump();
+
+  return {
+    close: async () => {
+      stopped = true;
+      clearInterval(timer);
+      if (inFlight) await inFlight;
+    },
+  };
+}
+
 export function createPipelineWorker(deps: PipelineWorkerDeps): PipelineWorkerHandle {
   // Producer handle for chaining the NEXT stage after one completes
   // (`advanceRun`). One queue connection shared by all jobs of this worker.
   const producer = new Queue(QueueName.PIPELINE, { connection: CONNECTION });
+  const outboxRelay = startPipelineOutboxRelay(deps.prisma, producer);
   const stageEnqueuer: StageEnqueuer = {
     add: (name, data, opts) => producer.add(name, data, opts),
   };
@@ -308,6 +409,7 @@ export function createPipelineWorker(deps: PipelineWorkerDeps): PipelineWorkerHa
   return {
     worker,
     close: async () => {
+      await outboxRelay.close();
       await worker.close();
       await producer.close();
     },
