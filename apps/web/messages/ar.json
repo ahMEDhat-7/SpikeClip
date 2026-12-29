@@ -718,7 +718,8 @@
       "toastMediaUploaded": "تم رفع الفيديو الأصلي. المصدر جاهز للمعالجة.",
       "toastMediaUploadFailed": "تعذر رفع الفيديو الأصلي. حاول مرة أخرى.",
       "toastMediaUploadTooLarge": "يتجاوز الفيديو الأصلي حد الرفع البالغ 500 ميجابايت.",
-      "toastMediaUploadInvalidType": "اختر ملف فيديو مدعومًا."
+      "toastMediaUploadInvalidType": "اختر ملف فيديو مدعومًا.",
+      "retry": "حاول مرة أخرى"
     },
     "sources": {
       "rights": "الحقوق",
