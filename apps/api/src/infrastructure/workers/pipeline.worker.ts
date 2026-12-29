@@ -333,7 +333,7 @@ export function startPipelineOutboxRelay(
           aggregateId: row.id,
           schemaVersion: 1,
           dedupeKey: `project.export.requested:${row.id}`,
-          payload: row.payload as object,
+          payload: row.payload as never,
         })),
         skipDuplicates: true,
       });
