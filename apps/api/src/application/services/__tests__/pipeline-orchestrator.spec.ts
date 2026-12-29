@@ -268,42 +268,32 @@ describe("startRun", () => {
 });
 
 describe("advanceRun", () => {
-  it("moves to the next auto stage and enqueues it with a deterministic jobId", async () => {
+  it("advances with a compare-and-set and persists the next dispatch intent", async () => {
     await advanceRun(depsWith(prisma, queue), RUN_ID, "acquisition");
 
-    expect(prisma.pipelineRun.updateMany).toHaveBeenCalledWith({
-      where: { id: RUN_ID, status: { in: ["pending", "running"] } },
+    expect(prisma.tx.pipelineRun.updateMany).toHaveBeenCalledWith({
+      where: { id: RUN_ID, currentStage: "acquisition", status: { in: ["pending", "running"] } },
       data: { status: PipelineRunStatus.RUNNING, currentStage: "preparation" },
     });
-    expect(queue.add).toHaveBeenCalledWith(
-      "stage",
-      { runId: RUN_ID, stage: "preparation" },
-      expect.objectContaining({ jobId: `${RUN_ID}-preparation` }),
-    );
+    expect(prisma.tx.outboxEvent.create).toHaveBeenCalledWith({
+      data: {
+        eventType: "pipeline.stage.requested",
+        aggregateId: RUN_ID,
+        schemaVersion: 1,
+        dedupeKey: "pipeline:" + RUN_ID + ":preparation:v1",
+        payload: { schemaVersion: 1, runId: RUN_ID, stage: "preparation" },
+      },
+    });
+    expect(queue.add).not.toHaveBeenCalled();
   });
 
-  it("marks the next stage and run failed when stage chaining cannot enqueue", async () => {
-    queue.add.mockRejectedValue(new Error("Redis connection refused"));
-
-    await expect(advanceRun(depsWith(prisma, queue), RUN_ID, "acquisition"))
-      .rejects.toBeInstanceOf(ServiceUnavailableException);
-
-    expect(prisma.stageExecution.updateMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { runId: RUN_ID, stage: "preparation", status: { in: ["pending", "running"] } },
-      data: expect.objectContaining({ status: StageExecutionStatus.FAILED }),
-    }));
-    expect(prisma.pipelineRun.updateMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { id: RUN_ID, status: { in: ["pending", "running"] } },
-      data: expect.objectContaining({ status: PipelineRunStatus.FAILED }),
-    }));
-  });
 
   it("completes the run after the last auto stage without enqueuing anything", async () => {
     const lastStage = AUTO_STAGES[AUTO_STAGES.length - 1];
     await advanceRun(depsWith(prisma, queue), RUN_ID, lastStage);
 
     expect(prisma.pipelineRun.updateMany).toHaveBeenCalledWith({
-      where: { id: RUN_ID, status: { in: ["pending", "running"] } },
+      where: { id: RUN_ID, currentStage: lastStage, status: { in: ["pending", "running"] } },
       data: { status: PipelineRunStatus.COMPLETED, completedAt: expect.any(Date) },
     });
     expect(queue.add).not.toHaveBeenCalled();
