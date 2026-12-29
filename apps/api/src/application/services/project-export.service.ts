@@ -148,21 +148,29 @@ export class ProjectExportService {
         // Mark the durable row as queued before recording dispatch intent;
         // maintenance can reconstruct an outbox event if this process dies
         // between these writes.
-        await this.prisma.generatedClip.updateMany({
-          where: { id: clip.id, status: "draft" },
-          data: { status: "queued" },
-        });
         const dedupeKey = `project.export.requested:${clip.id}`;
-        await this.prisma.outboxEvent.upsert({
-          where: { dedupeKey },
-          create: {
-            eventType: "project.export.requested",
-            aggregateId: clip.id,
-            schemaVersion: 1,
-            dedupeKey,
-            payload,
-          },
-          update: {},
+        // The queued domain transition and its dispatch intent are one commit.
+        // A crash can therefore leave either a draft clip with no intent, or a
+        // queued clip with a durable intent, never queued work without intent.
+        await this.prisma.$transaction(async (tx) => {
+          const queued = await tx.generatedClip.updateMany({
+            where: { id: clip.id, status: "draft" },
+            data: { status: "queued" },
+          });
+          if (queued.count !== 1) {
+            throw new Error(`Clip ${clip.id} could not transition from draft to queued`);
+          }
+          await tx.outboxEvent.upsert({
+            where: { dedupeKey },
+            create: {
+              eventType: "project.export.requested",
+              aggregateId: clip.id,
+              schemaVersion: 1,
+              dedupeKey,
+              payload,
+            },
+            update: {},
+          });
         });
         try {
           await this.queueService.addProjectExportJob(payload);
