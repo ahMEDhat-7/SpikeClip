@@ -77,10 +77,11 @@ export function createClipWorker(
       if (!isClipExportJobContract(bullJob.data)) {
         throw new UnrecoverableError("Invalid clip-export queue payload.");
       }
+      const data = bullJob.data as ClipExportJobData;
       const {
         jobId, clipId, sceneIndex, startTime, endTime,
         vertical, captions, music, templateConfig, actions,
-      } = bullJob.data as ClipExportJobData;
+      } = data;
       logger.log(`Processing clip ${clipId} (scene ${sceneIndex}) for job ${jobId}`);
 
       await mkdir(TMP_DIR, { recursive: true });
@@ -190,9 +191,9 @@ export function createClipWorker(
             currentFile,
             actionsOutput,
             actions,
-            PLATFORM_CAST[bullJob.data.platform || Platform.YOUTUBE_SHORTS] || "youtube-shorts",
-            (bullJob.data.quality as QualityValue) || Quality.P1080,
-            (bullJob.data.format as FormatValue) || Format.MP4,
+            PLATFORM_CAST[data.platform || Platform.YOUTUBE_SHORTS] || "youtube-shorts",
+            (data.quality as QualityValue) || Quality.P1080,
+            (data.format as FormatValue) || Format.MP4,
             0,
             duration
           );
