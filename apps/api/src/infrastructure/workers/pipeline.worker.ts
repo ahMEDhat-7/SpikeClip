@@ -403,6 +403,58 @@ export function startPipelineOutboxRelay(
         },
       });
     }
+
+    if (renderProducer !== undefined) {
+      const renderRows = await prisma.$queryRawUnsafe<Array<{ id: string; payload: unknown }>>(
+        'SELECT event."id", event."payload" FROM "OutboxEvent" event ' +
+        'JOIN "RenderJob" render ON render."id" = event."aggregateId" ' +
+        'WHERE event."eventType" = \'render.job.requested\' AND event."status" = \'delivered\' ' +
+        'AND render."status" = \'queued\' ORDER BY event."deliveredAt" DESC NULLS LAST LIMIT $1',
+        OUTBOX_BATCH_SIZE,
+      );
+      for (const row of renderRows) {
+        const payload = row.payload;
+        if (typeof payload !== "object" || payload === null || Array.isArray(payload) ||
+            typeof (payload as Record<string, unknown>).jobId !== "string") continue;
+        const renderId = (payload as { jobId: string }).jobId;
+        if (await renderProducer.getJob(`render-${renderId}`)) continue;
+        await prisma.outboxEvent.updateMany({
+          where: { id: row.id, status: "delivered" },
+          data: {
+            status: "pending",
+            availableAt: new Date(),
+            deliveredAt: null,
+            lastError: "Redis render delivery missing; reconciled from durable render state",
+          },
+        });
+      }
+    }
+
+    if (packageProducer !== undefined) {
+      const packageRows = await prisma.$queryRawUnsafe<Array<{ id: string; payload: unknown }>>(
+        'SELECT event."id", event."payload" FROM "OutboxEvent" event ' +
+        'JOIN "ExportPackage" package ON package."id" = event."aggregateId" ' +
+        'WHERE event."eventType" = \'export.package.requested\' AND event."status" = \'delivered\' ' +
+        'AND package."status" = \'queued\' ORDER BY event."deliveredAt" DESC NULLS LAST LIMIT $1',
+        OUTBOX_BATCH_SIZE,
+      );
+      for (const row of packageRows) {
+        const payload = row.payload;
+        if (typeof payload !== "object" || payload === null || Array.isArray(payload) ||
+            typeof (payload as Record<string, unknown>).exportId !== "string") continue;
+        const exportId = (payload as { exportId: string }).exportId;
+        if (await packageProducer.getJob(`exportpkg-${exportId}`)) continue;
+        await prisma.outboxEvent.updateMany({
+          where: { id: row.id, status: "delivered" },
+          data: {
+            status: "pending",
+            availableAt: new Date(),
+            deliveredAt: null,
+            lastError: "Redis package delivery missing; reconciled from durable export state",
+          },
+        });
+      }
+    }
   };
 
   const drain = async (): Promise<void> => {
