@@ -1,0 +1,97 @@
+import type { Queue } from "bullmq";
+import type { PrismaService } from "../../database/prisma.service";
+import { startPipelineOutboxRelay } from "../pipeline.worker";
+
+const payload = {
+  schemaVersion: 1 as const,
+  runId: "00000000-0000-4000-8000-000000000001",
+  stage: "acquisition" as const,
+};
+
+function makePrisma(row: Record<string, unknown>) {
+  const tx = { $queryRawUnsafe: jest.fn().mockResolvedValue([row]) };
+  const prisma = {
+    $transaction: jest.fn(async (callback: (tx: unknown) => Promise<unknown>) => callback(tx)),
+    outboxEvent: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+  };
+  return { prisma, tx };
+}
+
+async function flushRelay(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 10));
+}
+
+describe("pipeline outbox relay", () => {
+  it("publishes a committed event with a deterministic BullMQ id and acknowledges it", async () => {
+    const row = {
+      id: "outbox-1",
+      eventType: "pipeline.stage.requested",
+      schemaVersion: 1,
+      payload,
+      attempts: 1,
+      leaseToken: "lease-1",
+    };
+    const { prisma, tx } = makePrisma(row);
+    const producer = { add: jest.fn().mockResolvedValue({ id: "job-1" }) };
+    const relay = startPipelineOutboxRelay(prisma as unknown as PrismaService, producer as unknown as Queue);
+
+    await flushRelay();
+    await relay.close();
+
+    expect(tx.$queryRawUnsafe).toHaveBeenCalled();
+    expect(tx.$queryRawUnsafe.mock.calls[0][0]).toContain("SKIP LOCKED");
+    expect(producer.add).toHaveBeenCalledWith("stage", payload, expect.objectContaining({
+      jobId: payload.runId + "-" + payload.stage,
+      attempts: 3,
+    }));
+    expect(prisma.outboxEvent.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: "outbox-1", status: "processing", leaseToken: "lease-1" },
+      data: expect.objectContaining({ status: "delivered", leaseToken: null, leaseUntil: null }),
+    }));
+  });
+
+  it("returns a failed publish to pending with a bounded retry time", async () => {
+    const row = {
+      id: "outbox-2",
+      eventType: "pipeline.stage.requested",
+      schemaVersion: 1,
+      payload,
+      attempts: 2,
+      leaseToken: "lease-2",
+    };
+    const { prisma } = makePrisma(row);
+    const producer = { add: jest.fn().mockRejectedValue(new Error("Redis connection refused")) };
+    const relay = startPipelineOutboxRelay(prisma as unknown as PrismaService, producer as unknown as Queue);
+
+    await flushRelay();
+    await relay.close();
+
+    expect(prisma.outboxEvent.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: "outbox-2", status: "processing", leaseToken: "lease-2" },
+      data: expect.objectContaining({ status: "pending", lastError: "Redis connection refused" }),
+    }));
+  });
+
+  it("dead-letters an unsupported event without publishing it", async () => {
+    const row = {
+      id: "outbox-3",
+      eventType: "pipeline.stage.requested",
+      schemaVersion: 2,
+      payload,
+      attempts: 1,
+      leaseToken: "lease-3",
+    };
+    const { prisma } = makePrisma(row);
+    const producer = { add: jest.fn() };
+    const relay = startPipelineOutboxRelay(prisma as unknown as PrismaService, producer as unknown as Queue);
+
+    await flushRelay();
+    await relay.close();
+
+    expect(producer.add).not.toHaveBeenCalled();
+    expect(prisma.outboxEvent.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: "outbox-3", status: "processing", leaseToken: "lease-3" },
+      data: expect.objectContaining({ status: "dead" }),
+    }));
+  });
+});
