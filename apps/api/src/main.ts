@@ -5,7 +5,7 @@ import cookieParser = require("cookie-parser");
 import helmet from "helmet";
 import { toNodeHandler } from "better-auth/node";
 import { AppModule } from "./app.module";
-import { auth } from "./infrastructure/auth/better-auth.config";
+import { auth, closeBetterAuthPrisma } from "./infrastructure/auth/better-auth.config";
 import { GlobalExceptionFilter } from "./presentation/filters/exception.filter";
 import { v1BodyCapMiddleware } from "./presentation/v1/v1-body-cap.middleware";
 import { uploadCapMiddleware } from "./presentation/upload-cap.middleware";
@@ -31,6 +31,7 @@ async function shutdown(signal: string): Promise<void> {
       await stopWorkers();
       const app = globalApp;
       if (app) await app.close();
+      await closeBetterAuthPrisma();
     } catch (error) {
       logger.error("Graceful shutdown failed", error instanceof Error ? error.stack : String(error));
       process.exitCode = 1;

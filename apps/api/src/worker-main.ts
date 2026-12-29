@@ -4,6 +4,7 @@ import { AppModule } from "./app.module";
 import { startWorkers, stopWorkers } from "./infrastructure/workers";
 import { PrismaService } from "./infrastructure/database/prisma.service";
 import { AuthService } from "./infrastructure/auth/auth.service";
+import { closeBetterAuthPrisma } from "./infrastructure/auth/better-auth.config";
 import { FFMPEG_SERVICE } from "./infrastructure/external/external.module";
 
 const logger = new Logger("WorkerBootstrap");
@@ -17,6 +18,7 @@ async function shutdown(signal: string): Promise<void> {
     try {
       await stopWorkers();
       if (app) await app.close();
+      await closeBetterAuthPrisma();
     } catch (error) {
       logger.error("Worker shutdown failed", error instanceof Error ? error.stack : String(error));
       process.exitCode = 1;
