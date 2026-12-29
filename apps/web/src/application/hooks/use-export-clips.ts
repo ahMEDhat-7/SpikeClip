@@ -18,12 +18,15 @@ export function useExportClips(jobId: string | null) {
   const [isExporting, setIsExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const eventSourceRef = useRef<EventSource | null>(null);
+  const pollControllerRef = useRef<AbortController | null>(null);
   const pollingRef = useRef<NodeJS.Timeout | null>(null);
   const pollCountRef = useRef(0);
   const exportingRef = useRef(false);
   const lifecycleRef = useRef(0);
 
   const cleanup = useCallback(() => {
+    pollControllerRef.current?.abort();
+    pollControllerRef.current = null;
     if (eventSourceRef.current) {
       eventSourceRef.current.close();
       eventSourceRef.current = null;
@@ -38,6 +41,10 @@ export function useExportClips(jobId: string | null) {
   const startSSE = useCallback(
     (jid: string, lifecycle: number) => {
       cleanup();
+      const pollController = new AbortController();
+      pollControllerRef.current = pollController;
+      let polling = false;
+      let refreshingClips = false;
 
       const es = new EventSource(`/api/clips/job/${jid}/progress`, {
         withCredentials: true,
@@ -50,8 +57,9 @@ export function useExportClips(jobId: string | null) {
           const data = JSON.parse(event.data) as ProgressEvent;
 
           // Refresh clip list when a clip completes or fails
-          if (data.step === "completed" || data.step === "failed") {
-            jobApi.getClips(jid).then((currentClips) => {
+          if ((data.step === "completed" || data.step === "failed") && !refreshingClips) {
+            refreshingClips = true;
+            void jobApi.getClips(jid, pollController.signal).then((currentClips) => {
               if (lifecycle !== lifecycleRef.current) return;
               setClips(currentClips);
               const allDone = currentClips.every(
@@ -62,7 +70,11 @@ export function useExportClips(jobId: string | null) {
                 es.close();
                 if (eventSourceRef.current === es) eventSourceRef.current = null;
               }
-            }).catch(() => {});
+            }).catch(() => {
+              // The next event or polling fallback can refresh the list.
+            }).finally(() => {
+              refreshingClips = false;
+            });
           }
 
           // Update individual clip progress if clipId is present
@@ -89,6 +101,8 @@ export function useExportClips(jobId: string | null) {
         // Fallback: poll every 2s
         pollCountRef.current = 0;
         pollingRef.current = setInterval(async () => {
+          if (polling) return;
+          polling = true;
           pollCountRef.current++;
           if (pollCountRef.current >= 120) {
             cleanup();
@@ -97,7 +111,7 @@ export function useExportClips(jobId: string | null) {
             return;
           }
           try {
-            const currentClips = await jobApi.getClips(jid);
+            const currentClips = await jobApi.getClips(jid, pollController.signal);
             if (lifecycle !== lifecycleRef.current) return;
             setClips(currentClips);
             const allDone = currentClips.every(
@@ -109,6 +123,8 @@ export function useExportClips(jobId: string | null) {
             }
           } catch {
             // polling error — ignore, will retry
+          } finally {
+            polling = false;
           }
         }, 2000);
       };
