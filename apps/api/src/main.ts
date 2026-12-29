@@ -112,7 +112,7 @@ async function bootstrap(): Promise<void> {
     const authService = app.get(AuthService);
     const storage = app.get("STORAGE_SERVICE");
     const ffmpeg = app.get(FFMPEG_SERVICE);
-    await startWorkers(prisma, authService, storage, ffmpeg);
+    // API processes are worker-free by default. Set WORKER_CLASSES explicitly\n    // only for the legacy combined deployment; dedicated worker processes use\n    // the worker entrypoint and default to all configured classes.\n    process.env.WORKER_CLASSES ??= "none";\n    await startWorkers(prisma, authService, storage, ffmpeg);
   } catch (error) {
     logger.error("Worker startup failed", error instanceof Error ? error.stack : String(error));
     throw error;

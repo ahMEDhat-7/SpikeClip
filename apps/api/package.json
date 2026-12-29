@@ -7,7 +7,7 @@
     "dev": "prisma generate && nest start --watch",
     "postinstall": "prisma generate",
     "start": "node dist/main",
-    "start:prod": "node dist/main",
+    "start:prod": "node dist/main",\n    "start:worker": "node dist/worker-main",\n    "start:worker:prod": "node dist/worker-main",
     "lint": "tsc --noEmit",
     "test": "jest",
     "test:e2e": "jest --config ./test/jest-e2e.js",
