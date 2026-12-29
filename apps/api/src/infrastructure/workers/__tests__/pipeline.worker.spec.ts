@@ -62,6 +62,8 @@ interface PrismaMockShape {
   contentMap: { findFirst: jest.Mock };
   projectScene: { findMany: jest.Mock; update: jest.Mock };
   mediaAsset: { findFirst: jest.Mock; create: jest.Mock };
+  outboxEvent: { create: jest.Mock };
+  $transaction: jest.Mock;
 }
 
 function createPrismaMock(over: Partial<PrismaMockShape> = {}): PrismaMockShape {
@@ -81,6 +83,13 @@ function createPrismaMock(over: Partial<PrismaMockShape> = {}): PrismaMockShape 
       update: jest.fn().mockResolvedValue(undefined),
     },
     mediaAsset: { findFirst: jest.fn().mockResolvedValue(null), create: jest.fn() },
+    outboxEvent: { create: jest.fn().mockResolvedValue({ id: "outbox-1" }) },
+    $transaction: jest.fn(async (callback: (tx: unknown) => Promise<unknown>) =>
+      callback({
+        pipelineRun: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+        outboxEvent: { create: jest.fn().mockResolvedValue({ id: "outbox-advance" }) },
+      }),
+    ),
     ...over,
   };
 }
