@@ -278,12 +278,12 @@ export function startPipelineOutboxRelay(
       tx.$queryRawUnsafe<PipelineOutboxRow[]>(
         'WITH candidates AS (' +
           ' SELECT "id" FROM "OutboxEvent"' +
-          ' WHERE (("status" = ''pending'' AND "availableAt" <= NOW())' +
-          ' OR ("status" = ''processing'' AND "leaseUntil" <= NOW()))' +
+          " WHERE ((\"status\" = 'pending' AND \"availableAt\" <= NOW())" +
+          " OR (\"status\" = 'processing' AND \"leaseUntil\" <= NOW()))" +
           ' ORDER BY "createdAt" ASC FOR UPDATE SKIP LOCKED LIMIT $2' +
           ') UPDATE "OutboxEvent" AS event' +
-          ' SET "status" = ''processing'', "leaseToken" = $1,' +
-          ' "leaseUntil" = NOW() + INTERVAL ''30 seconds'',' +
+          " SET \"status\" = 'processing', \"leaseToken\" = $1," +
+          " \"leaseUntil\" = NOW() + INTERVAL '30 seconds'," +
           ' "attempts" = event."attempts" + 1, "updatedAt" = NOW()' +
           ' FROM candidates WHERE event."id" = candidates."id"' +
           ' RETURNING event."id", event."eventType", event."schemaVersion",' +
