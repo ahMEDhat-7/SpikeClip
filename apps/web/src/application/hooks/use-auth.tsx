@@ -42,6 +42,7 @@ function useAuthProvider(): AuthContextType {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const profileRequestRef = useRef(0);
+  const profileControllerRef = useRef<AbortController | null>(null);
 
   const setUserFromProfile = useCallback((profile: { id: string; email: string; name: string; plan: PlanTierValue; analysesUsed: number; analysesLimit: number; scenesLimit: number; clipsUsed: number; clipsLimit: number; preferredLocale?: "en" | "ar"; createdAt?: string }) => {
     setUser({
@@ -69,38 +70,36 @@ function useAuthProvider(): AuthContextType {
   }, []);
 
   const refreshUser = useCallback(async () => {
+    profileControllerRef.current?.abort();
+    const controller = new AbortController();
+    profileControllerRef.current = controller;
     const requestId = ++profileRequestRef.current;
     try {
-      const profile = await authApi.getProfile();
-      if (requestId !== profileRequestRef.current) return;
+      const profile = await authApi.getProfile(controller.signal);
+      if (requestId !== profileRequestRef.current || controller.signal.aborted) return;
       if (profile) setUserFromProfile(profile);
       else setUser(null);
     } catch (err) {
-      if (requestId !== profileRequestRef.current) return;
+      if (requestId !== profileRequestRef.current || controller.signal.aborted) return;
       // A transient API failure must not turn a valid local session into a
       // signed-out state. A confirmed 401 is represented by a null profile.
       const isNetworkError = err instanceof TypeError && err.message.includes("fetch");
       if (isNetworkError) toastWarning("Connection issue. Please check your network.");
+    } finally {
+      if (profileControllerRef.current === controller) profileControllerRef.current = null;
     }
   }, [authApi, setUserFromProfile]);
 
   useEffect(() => {
-    const requestId = ++profileRequestRef.current;
-    authApi
-      .getProfile()
-      .then((profile) => {
-        if (requestId !== profileRequestRef.current) return;
-        if (profile) setUserFromProfile(profile);
-        else setUser(null);
-      })
-      .catch(() => {
-        // Keep the anonymous initial state on an unavailable profile service.
-      })
-      .finally(() => {
-        if (requestId === profileRequestRef.current) setIsLoading(false);
-      });
+    let active = true;
+    void refreshUser().finally(() => {
+      if (active) setIsLoading(false);
+    });
     return () => {
+      active = false;
       profileRequestRef.current += 1;
+      profileControllerRef.current?.abort();
+      profileControllerRef.current = null;
     };
   }, [authApi, setUserFromProfile]);
 
