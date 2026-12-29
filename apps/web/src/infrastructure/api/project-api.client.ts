@@ -23,7 +23,7 @@ export class ProjectApiClient implements ProjectApiPort {
   async getDetails(projectId: string, signal?: AbortSignal): Promise<ProjectWithDetails> {
     return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/details`, { signal });
   }
-  async listSources(projectId: string): Promise<ProjectSource[]> { return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/sources`); }
+  async listSources(projectId: string, signal?: AbortSignal): Promise<ProjectSource[]> { return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/sources`, { signal }); }
   async addSource(projectId: string, videoId: string): Promise<ProjectSource> { return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/sources/${encodeURIComponent(videoId)}`, { method: "POST" }); }
   async addSourceByUrl(projectId: string, url: string): Promise<ProjectSource> {
     return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/sources/by-url`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) });
@@ -57,7 +57,7 @@ export class ProjectApiClient implements ProjectApiPort {
       request.send(form);
     });
   }
-  async listScenes(projectId: string): Promise<ProjectScene[]> { return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/scenes`); }
+  async listScenes(projectId: string, signal?: AbortSignal): Promise<ProjectScene[]> { return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/scenes`, { signal }); }
   async generateScenes(projectId: string, sourceId: string): Promise<{ status: string; bullJobId?: string; sourceId?: string; message?: string }> {
     return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/scenes/generate/${encodeURIComponent(sourceId)}`, { method: "POST" });
   }
@@ -65,8 +65,8 @@ export class ProjectApiClient implements ProjectApiPort {
     return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/scenes/${encodeURIComponent(sceneId)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
   }
   async removeScene(projectId: string, sceneId: string): Promise<void> { await fetchJson(`/api/projects/${encodeURIComponent(projectId)}/scenes/${encodeURIComponent(sceneId)}`, { method: "DELETE" }); }
-  async listClips(projectId: string): Promise<GeneratedClip[]> { return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/clips`); }
-  async getClip(projectId: string, clipId: string): Promise<GeneratedClip> { return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/clips/${encodeURIComponent(clipId)}`); }
+  async listClips(projectId: string, signal?: AbortSignal): Promise<GeneratedClip[]> { return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/clips`, { signal }); }
+  async getClip(projectId: string, clipId: string, signal?: AbortSignal): Promise<GeneratedClip> { return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/clips/${encodeURIComponent(clipId)}`, { signal }); }
   async removeClip(projectId: string, clipId: string): Promise<void> { await fetchJson(`/api/projects/${encodeURIComponent(projectId)}/clips/${encodeURIComponent(clipId)}`, { method: "DELETE" }); }
   async exportClips(projectId: string, sceneIds: string[], config?: { platform?: string; quality?: string; format?: string }): Promise<{ clipIds: string[]; count: number }> {
     return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/clips/export`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sceneIds, ...config }) });
@@ -75,7 +75,7 @@ export class ProjectApiClient implements ProjectApiPort {
   async startRun(projectId: string, body: StartPipelineRunBody): Promise<PipelineRunView> { return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/pipeline-runs`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
   async getRun(projectId: string, runId: string, signal?: AbortSignal): Promise<PipelineRunView> { return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/pipeline-runs/${encodeURIComponent(runId)}`, { signal }); }
   async cancelRun(projectId: string, runId: string): Promise<PipelineRunView> { return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/pipeline-runs/${encodeURIComponent(runId)}/cancel`, { method: "POST" }); }
-  async listExports(projectId: string): Promise<ExportPackageView[]> { return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/exports`); }
+  async listExports(projectId: string, signal?: AbortSignal): Promise<ExportPackageView[]> { return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/exports`, { signal }); }
   async createExport(projectId: string): Promise<ExportPackageView> { return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/exports`, { method: "POST" }); }
   async downloadExport(projectId: string, exportId: string): Promise<{ url: string }> {
     return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/exports/${encodeURIComponent(exportId)}/download`, { method: "POST" });
