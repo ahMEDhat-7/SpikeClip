@@ -70,8 +70,8 @@ describe("MetricsService (C5, audit S-5)", () => {
     ]);
     prisma.outboxEvent.findFirst.mockResolvedValue({ createdAt: new Date(Date.now() - 35_000) });
     const { body } = await service.render();
-    expect(body).toMatch(/spikeclip_outbox_events\\{status="pending"\\} 4/);
-    expect(body).toMatch(/spikeclip_outbox_events\\{status="dead"\\} 2/);
+    expect(body).toContain('spikeclip_outbox_events{status="pending"} 4');
+    expect(body).toContain('spikeclip_outbox_events{status="dead"} 2');
     expect(body).toMatch(/spikeclip_outbox_oldest_pending_age_seconds 3[0-9]/);
   });
   it("fails soft when queue counts cannot be read (Redis down)", async () => {
