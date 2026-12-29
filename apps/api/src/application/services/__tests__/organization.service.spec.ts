@@ -90,8 +90,24 @@ function makeService(state: FakeOrgState) {
       state.members[idx] = updated;
       return updated;
     },
+    updateMemberRolePreservingOwner: async (orgId, memberId, role) => {
+      const member = state.members.find((m) => m.id === memberId && m.organizationId === orgId);
+      if (!member) return null;
+      if (member.role === "owner" && role !== "owner" && state.members.filter((m) => m.organizationId === orgId && m.role === "owner").length <= 1) return null;
+      const idx = state.members.findIndex((m) => m.id === memberId);
+      const updated = createOrganizationMember({ ...member.toRaw(), role, updatedAt: iso(1000) });
+      state.members[idx] = updated;
+      return updated;
+    },
     removeMember: async (memberId) => {
       state.members = state.members.filter((m) => m.id !== memberId);
+    },
+    removeMemberPreservingOwner: async (orgId, memberId) => {
+      const member = state.members.find((m) => m.id === memberId && m.organizationId === orgId);
+      if (!member) return false;
+      if (member.role === "owner" && state.members.filter((m) => m.organizationId === orgId && m.role === "owner").length <= 1) return false;
+      state.members = state.members.filter((m) => m.id !== memberId);
+      return true;
     },
     countOwners: async (orgId) =>
       state.members.filter((m) => m.organizationId === orgId && m.role === "owner").length,

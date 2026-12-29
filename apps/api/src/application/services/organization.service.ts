@@ -198,7 +198,10 @@ export class OrganizationService {
 
     await this.guardLastOwner(organizationId, target, nextRole);
 
-    const updated = await this.orgRepo.updateMemberRole(target.id, nextRole);
+    const updated = await this.orgRepo.updateMemberRolePreservingOwner(organizationId, target.id, nextRole);
+    if (updated === null) {
+      throw new ConflictException("An organization must keep at least one owner — promote someone else first");
+    }
     this.logger.log(
       `member role changed org=${organizationId} actor=${userId} target=${targetUserId} role=${nextRole}`,
     );
@@ -236,7 +239,10 @@ export class OrganizationService {
     }
 
     await this.guardLastOwner(organizationId, target, null);
-    await this.orgRepo.removeMember(target.id);
+    const removed = await this.orgRepo.removeMemberPreservingOwner(organizationId, target.id);
+    if (!removed) {
+      throw new ConflictException("An organization must keep at least one owner — promote someone else first");
+    }
     this.logger.log(
       `member ${isSelf ? "left" : "removed"} org=${organizationId} actor=${userId} target=${targetUserId}`,
     );

@@ -69,8 +69,42 @@ export class PrismaOrganizationRepository implements OrganizationRepository {
     return createOrganizationMember(record);
   }
 
+  async updateMemberRolePreservingOwner(
+    organizationId: string,
+    memberId: string,
+    role: string,
+  ): Promise<OrganizationMember | null> {
+    return this.prisma.$transaction(async (tx) => {
+      // Serialize owner-affecting changes for this organization. A count-then-write
+      // outside a transaction allows two concurrent requests to remove both owners.
+      await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "Organization" WHERE "id" = ${organizationId} FOR UPDATE`;
+      const member = await tx.organizationMember.findFirst({ where: { id: memberId, organizationId } });
+      if (!member) return null;
+      if (member.role === "owner" && role !== "owner") {
+        const owners = await tx.organizationMember.count({ where: { organizationId, role: "owner" } });
+        if (owners <= 1) return null;
+      }
+      const updated = await tx.organizationMember.update({ where: { id: memberId }, data: { role } });
+      return createOrganizationMember(updated);
+    });
+  }
+
   async removeMember(memberId: string): Promise<void> {
     await this.prisma.organizationMember.delete({ where: { id: memberId } });
+  }
+
+  async removeMemberPreservingOwner(organizationId: string, memberId: string): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "Organization" WHERE "id" = ${organizationId} FOR UPDATE`;
+      const member = await tx.organizationMember.findFirst({ where: { id: memberId, organizationId } });
+      if (!member) return false;
+      if (member.role === "owner") {
+        const owners = await tx.organizationMember.count({ where: { organizationId, role: "owner" } });
+        if (owners <= 1) return false;
+      }
+      await tx.organizationMember.delete({ where: { id: memberId } });
+      return true;
+    });
   }
 
   async countOwners(organizationId: string): Promise<number> {
