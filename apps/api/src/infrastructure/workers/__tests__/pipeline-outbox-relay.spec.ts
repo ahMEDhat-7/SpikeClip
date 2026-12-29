@@ -12,7 +12,11 @@ function makePrisma(row: Record<string, unknown>) {
   const tx = { $queryRawUnsafe: jest.fn().mockResolvedValue([row]) };
   const prisma = {
     $transaction: jest.fn(async (callback: (tx: unknown) => Promise<unknown>) => callback(tx)),
-    outboxEvent: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    outboxEvent: {
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
+    stageExecution: { findFirst: jest.fn() , updateMany: jest.fn() },
   };
   return { prisma, tx };
 }
