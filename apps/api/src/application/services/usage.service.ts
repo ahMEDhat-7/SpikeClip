@@ -121,9 +121,14 @@ export class UsageService {
     for (const cm of contentMaps) {
       const key = `${cm.provider}\u0000${cm.model}`;
       const parsed = parseStoredTranscript(cm.segments);
-      const minutes = parsed.ok
-        ? parsed.segments.reduce((sum, s) => sum + Math.max(0, s.end - s.start), 0) / 60
-        : 0;
+      // Never under-report usage when persisted accounting input is corrupt.
+      // The budget gate already fails closed on this condition; the report must
+      // not contradict it by presenting malformed rows as zero-cost work.
+      if (!parsed.ok) {
+        throw new Error("Stored transcript is invalid; project usage cannot be accounted safely.");
+      }
+      const minutes =
+        parsed.segments.reduce((sum, s) => sum + Math.max(0, s.end - s.start), 0) / 60;
       transcriptionMinutes += minutes;
       const row = byProviderMap.get(key) ?? {
         provider: cm.provider,
