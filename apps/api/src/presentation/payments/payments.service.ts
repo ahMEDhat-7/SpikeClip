@@ -5,6 +5,8 @@ import { UserRepository, USER_REPOSITORY } from "../../domain/repositories/user.
 import { Inject } from "@nestjs/common";
 import { PlanTier, type PlanTierValue, PLAN_LIMITS, BillingInterval } from "@spikeclip/shared";
 
+const PLACEHOLDER_PRICE_IDS = new Set(["price_pro_monthly", "price_pro_yearly", "price_team_monthly", "price_team_yearly"]);
+
 const PLAN_PRICES: Record<string, { monthly: string; yearly: string }> = {
   [PlanTier.PRO]: {
     monthly: process.env.STRIPE_PRO_MONTHLY_PRICE_ID || "",
@@ -68,7 +70,7 @@ export class PaymentsService {
     }
 
     const priceId = PLAN_PRICES[plan][interval];
-    if (!/^price_[A-Za-z0-9]+$/.test(priceId)) {
+    if (!/^price_[A-Za-z0-9]+$/.test(priceId) || PLACEHOLDER_PRICE_IDS.has(priceId)) {
       throw new ServiceUnavailableException("The selected subscription price is not configured");
     }
     const idempotencyKey = requestIdempotencyKey ?? randomUUID();
