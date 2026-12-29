@@ -45,7 +45,7 @@ const runtimeEnvironmentSchema = z.object({
   RETENTION_AUDIT_DAYS: optionalInteger(0, 3_650),
   WORKER_CLASSES: z.string().optional().refine((value) => {
     if (!value?.trim()) return true;
-    const allowed = new Set(["network", "compute", "render", "package", "all", "none"]);
+    const allowed = new Set(["network", "compute", "render", "package", "maintenance", "all", "none"]);
     const parts = value.split(",").map((part) => part.trim().toLowerCase()).filter(Boolean);
     return parts.length > 0 &&
       parts.every((part) => allowed.has(part)) &&
