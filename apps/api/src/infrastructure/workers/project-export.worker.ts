@@ -10,6 +10,7 @@ import { createWriteStream } from "fs";
 import { pipeline } from "stream/promises";
 import { join } from "path";
 import { ProjectExportJobData } from "../../domain/services/queue";
+import { parseWorkerConcurrency } from "./worker-classes";
 import {
   ClipStatus,
   FfmpegCodec,
@@ -246,7 +247,7 @@ export function createProjectExportWorker(
     },
     {
       connection: connectionOptions,
-      concurrency: Math.max(1, Number.parseInt(process.env.PROJECT_EXPORT_WORKER_CONCURRENCY || "3", 10) || 3),
+      concurrency: parseWorkerConcurrency(process.env.PROJECT_EXPORT_WORKER_CONCURRENCY, 3),
     }
   );
 
