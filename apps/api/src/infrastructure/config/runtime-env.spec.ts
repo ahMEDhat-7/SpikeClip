@@ -40,6 +40,55 @@ describe("validateRuntimeEnvironment", () => {
     }
   });
 
+  it("rejects production defaults and missing durable storage without echoing secret values", () => {
+    const env = {
+      NODE_ENV: "production",
+      DATABASE_URL: "postgresql://user:pass@db.example:5432/spikeclip",
+      FRONTEND_URL: "https://app.example",
+      BACKEND_URL: "https://api.example",
+      ALLOWED_ORIGINS: "https://app.example",
+      STORAGE_DRIVER: "local",
+      JWT_SECRET: "spikeclips-dev-jwt-secret-change-in-production",
+      CLIP_SIGNING_SECRET: "spikeclips-dev-signing-secret-change-in-production",
+      TOKEN_ENCRYPTION_KEY: "not-a-key",
+      METRICS_TOKEN: "short",
+      REDIS_PASSWORD: "short",
+    };
+    try {
+      validateRuntimeEnvironment(env);
+      throw new Error("expected production validation to fail");
+    } catch (error) {
+      expect((error as Error).message).toContain("STORAGE_DRIVER");
+      expect((error as Error).message).not.toContain(env.JWT_SECRET);
+      expect((error as Error).message).not.toContain(env.CLIP_SIGNING_SECRET);
+    }
+  });
+
+  it("rejects documented placeholder Stripe prices in production", () => {
+    expect(() => validateRuntimeEnvironment({
+      NODE_ENV: "production",
+      DATABASE_URL: "postgresql://user:pass@db.example:5432/spikeclip",
+      FRONTEND_URL: "https://app.example",
+      BACKEND_URL: "https://api.example",
+      ALLOWED_ORIGINS: "https://app.example",
+      STORAGE_DRIVER: "minio",
+      MINIO_ENDPOINT: "minio.internal",
+      MINIO_ACCESS_KEY: "spikeclip-prod-access",
+      MINIO_SECRET_KEY: "a-strong-minio-secret-with-more-than-24",
+      REDIS_PASSWORD: "a-strong-redis-password",
+      BETTER_AUTH_SECRET: "a".repeat(48),
+      CLIP_SIGNING_SECRET: "b".repeat(48),
+      TOKEN_ENCRYPTION_KEY: "c".repeat(64),
+      METRICS_TOKEN: "d".repeat(48),
+      STRIPE_SECRET_KEY: "sk_live_example",
+      STRIPE_WEBHOOK_SECRET: "whsec_example",
+      STRIPE_PRO_MONTHLY_PRICE_ID: "price_pro_monthly",
+      STRIPE_PRO_YEARLY_PRICE_ID: "price_pro_yearly",
+      STRIPE_TEAM_MONTHLY_PRICE_ID: "price_team_monthly",
+      STRIPE_TEAM_YEARLY_PRICE_ID: "price_team_yearly",
+    })).toThrow(/STRIPE_PRO_MONTHLY_PRICE_ID/);
+  });
+
   it("preserves unrelated environment values for existing consumers", () => {
     expect(
       validateRuntimeEnvironment({
