@@ -443,11 +443,40 @@ describe("recoverInflightRuns", () => {
 
     expect(recovered).toBe(1);
     expect(prisma.stageExecution.updateMany).toHaveBeenCalledWith({
-      where: { runId: RUN_ID, stage: "acquisition", status: StageExecutionStatus.RUNNING },
-      data: { status: StageExecutionStatus.PENDING },
+      where: {
+        runId: RUN_ID,
+        stage: "acquisition",
+        status: StageExecutionStatus.RUNNING,
+        OR: [{ leaseExpiresAt: null }, { leaseExpiresAt: { lte: expect.any(Date) } }],
+      },
+      data: {
+        status: StageExecutionStatus.PENDING,
+        claimToken: null,
+        leaseExpiresAt: null,
+        heartbeatAt: null,
+      },
     });
     expect(prisma.outboxEvent.create).toHaveBeenCalledTimes(1);
     expect(queue.add).not.toHaveBeenCalled();
+  });
+
+  it("does not reset or redispatch a stage with a live worker lease", async () => {
+    prisma.pipelineRun.findMany.mockResolvedValue([
+      {
+        id: RUN_ID,
+        stageExecutions: [{
+          stage: "acquisition",
+          status: "running",
+          leaseExpiresAt: new Date(Date.now() + 60_000),
+        }],
+      },
+    ]);
+
+    const recovered = await recoverInflightRuns(depsWith(prisma, queue));
+
+    expect(recovered).toBe(0);
+    expect(prisma.stageExecution.updateMany).not.toHaveBeenCalled();
+    expect(prisma.outboxEvent.create).not.toHaveBeenCalled();
   });
 
   it("continues recovery beyond the first 100 active runs", async () => {
