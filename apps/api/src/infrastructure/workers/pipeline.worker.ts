@@ -14,6 +14,7 @@ import type { FfmpegService } from "../external/ffmpeg.service";
 import type { TranscriptionProvider } from "../external/transcription/transcription-provider.interface";
 import type { SceneGenerationService } from "../../application/services/scene-generation.service";
 import { isValidProjectExportJobData } from "./project-export.worker";
+import { parseWorkerConcurrency } from "./worker-classes";
 import type { StageEnqueuer } from "../../application/services/pipeline-orchestrator";
 import {
   PermanentStageError,
@@ -714,7 +715,7 @@ export function createPipelineWorker(deps: PipelineWorkerDeps): PipelineWorkerHa
     },
     {
       connection: CONNECTION,
-      concurrency: Math.max(1, Number.parseInt(process.env.PIPELINE_WORKER_CONCURRENCY || "2", 10) || 2),
+      concurrency: parseWorkerConcurrency(process.env.PIPELINE_WORKER_CONCURRENCY, 2),
       // Full-jitter exponential backoff (PRD §12): uniform random in
       // [1 ms, min(30 s, 2 s · 2^(n−1))) — avoids retry herds across runs.
       settings: {
