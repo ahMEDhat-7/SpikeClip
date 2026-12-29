@@ -24,7 +24,7 @@
 #                         (default: http://127.0.0.1:3001/api/health/ready)
 #   DEPLOY_HEALTH_TIMEOUT seconds to wait for status "ok" (default: 60)
 #   DEPLOY_SERVICES       systemd units to restart
-#                         (default: spikeclips-api spikeclips-web)
+#                         (default: spikeclips-api spikeclips-worker@network spikeclips-worker@compute spikeclips-worker@render spikeclips-worker@package spikeclips-worker@maintenance spikeclips-web)
 #
 # Exit codes: 0 = deployed and healthy; 1 = failed, rolled back to the
 # previous SHA (healthy); 2 = failed AND rollback unhealthy — manual
@@ -46,7 +46,7 @@ DEPLOY_SHA="${DEPLOY_SHA:-$(git rev-parse HEAD)}"
 DEPLOY_ENV_FILE="${DEPLOY_ENV_FILE:-}"
 DEPLOY_HEALTH_URL="${DEPLOY_HEALTH_URL:-http://127.0.0.1:3001/api/health/ready}"
 DEPLOY_HEALTH_TIMEOUT="${DEPLOY_HEALTH_TIMEOUT:-60}"
-DEPLOY_SERVICES="${DEPLOY_SERVICES:-spikeclips-api spikeclips-worker@network spikeclips-worker@compute spikeclips-worker@render spikeclips-worker@package spikeclips-web}"
+DEPLOY_SERVICES="${DEPLOY_SERVICES:-spikeclips-api spikeclips-worker@network spikeclips-worker@compute spikeclips-worker@render spikeclips-worker@package spikeclips-worker@maintenance spikeclips-web}"
 
 # Only hex SHAs cross the SSH boundary — keeps every remote git argument inert.
 [[ "$DEPLOY_SHA" =~ ^[0-9a-fA-F]{7,40}$ ]] \

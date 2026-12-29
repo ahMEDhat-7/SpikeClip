@@ -26,11 +26,11 @@ incident below lists its first command.
 Dev machine equivalents: `pnpm dev:api` / `pnpm dev:web` (they read
 `apps/api/.env`). The example env keeps `WORKER_CLASSES=all` for combined local
 development. For production, the API unit sets `WORKER_CLASSES=none`; each systemd worker
-instance sets its own class (`network`, `compute`, `render`, or `package`) so
+instance sets its own class (`network`, `compute`, `render`, `package`, or `maintenance`) so
 resource-heavy work can be placed and scaled independently. For local testing,
 run `WORKER_CLASSES=network pnpm --filter @spikeclip/api start:worker`.
 
-**Startup verification:** the API log should show Nest startup and the API listener; it must not start BullMQ consumers. The worker log should show `Worker process ready (classes: ...)` only after configured workers and pipeline recovery have initialized. A worker startup recovery failure is logged as degraded and retried. Check both units independently with `systemctl status spikeclips-api spikeclips-worker@network spikeclips-worker@compute spikeclips-worker@render spikeclips-worker@package`.
+**Startup verification:** the API log should show Nest startup and the API listener; it must not start BullMQ consumers. The worker log should show `Worker process ready (classes: ...)` only after configured workers and pipeline recovery have initialized. A worker startup recovery failure is logged as degraded and retried. Check both units independently with `systemctl status spikeclips-api spikeclips-worker@network spikeclips-worker@compute spikeclips-worker@render spikeclips-worker@package spikeclips-worker@maintenance`.
 
 ---
 
