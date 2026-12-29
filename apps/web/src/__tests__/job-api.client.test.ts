@@ -109,6 +109,34 @@ describe("jobApi", () => {
     });
   });
 
+  describe("getJobs", () => {
+    it("passes an AbortSignal to job history reads", async () => {
+      const controller = new AbortController();
+      mockFetch.mockResolvedValue({ ok: true, json: async () => [] });
+
+      await jobApi.getJobs(controller.signal);
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining("/api/jobs"),
+        expect.objectContaining({ credentials: "include", signal: controller.signal })
+      );
+    });
+  });
+
+  describe("getProject", () => {
+    it("passes an AbortSignal to studio project reads", async () => {
+      const controller = new AbortController();
+      mockFetch.mockResolvedValue({ ok: true, json: async () => ({ project: null }) });
+
+      await jobApi.getProject("job-1", controller.signal);
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining("/api/studio/job-1/project"),
+        expect.objectContaining({ credentials: "include", signal: controller.signal })
+      );
+    });
+  });
+
   describe("getClips", () => {
     it("passes an optional AbortSignal to job clip reads", async () => {
       const controller = new AbortController();
