@@ -7,6 +7,12 @@ import type { StorageService } from "../../storage/storage.interface";
 import { createProjectExportWorker } from "../project-export.worker";
 
 jest.mock("bullmq", () => ({
+  UnrecoverableError: class UnrecoverableError extends Error {
+    constructor(message: string) {
+      super(message);
+      this.name = "UnrecoverableError";
+    }
+  },
   Worker: class {
     readonly processor: (job: unknown) => Promise<void>;
     readonly on = jest.fn().mockReturnThis();
