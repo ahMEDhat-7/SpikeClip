@@ -282,18 +282,28 @@ export async function failRunStage(
   runId: string,
   stage: PipelineStage,
   error: unknown,
+  claimToken?: string,
 ): Promise<void> {
   const message = sanitizeErrorMessage(error);
   const { prisma } = deps;
 
-  await prisma.stageExecution.updateMany({
-    where: { runId, stage, status: { in: NON_TERMINAL_STAGE_STATUSES } },
+  const stageFailed = await prisma.stageExecution.updateMany({
+    where: {
+      runId,
+      stage,
+      status: { in: NON_TERMINAL_STAGE_STATUSES },
+      ...(claimToken ? { claimToken } : {}),
+    },
     data: {
       status: StageExecutionStatus.FAILED,
       errorMessage: message,
       completedAt: new Date(),
+      claimToken: null,
+      leaseExpiresAt: null,
+      heartbeatAt: null,
     },
   });
+  if (stageFailed.count === 0) return;
   const failed = await prisma.pipelineRun.updateMany({
     where: { id: runId, status: { in: ACTIVE_RUN_STATUSES } },
     data: {
@@ -370,7 +380,7 @@ export async function recoverInflightRuns(deps: OrchestratorDeps): Promise<numbe
         id: true,
         stageExecutions: {
           orderBy: { order: "asc" },
-          select: { stage: true, status: true },
+          select: { stage: true, status: true, leaseExpiresAt: true },
         },
       },
     });
@@ -390,10 +400,23 @@ export async function recoverInflightRuns(deps: OrchestratorDeps): Promise<numbe
         continue;
       }
       if (unfinished.status === StageExecutionStatus.RUNNING) {
-        await prisma.stageExecution.updateMany({
-          where: { runId: run.id, stage: unfinished.stage, status: StageExecutionStatus.RUNNING },
-          data: { status: StageExecutionStatus.PENDING },
+        const now = new Date();
+        if (unfinished.leaseExpiresAt !== null && unfinished.leaseExpiresAt > now) continue;
+        const reclaimed = await prisma.stageExecution.updateMany({
+          where: {
+            runId: run.id,
+            stage: unfinished.stage,
+            status: StageExecutionStatus.RUNNING,
+            OR: [{ leaseExpiresAt: null }, { leaseExpiresAt: { lte: now } }],
+          },
+          data: {
+            status: StageExecutionStatus.PENDING,
+            claimToken: null,
+            leaseExpiresAt: null,
+            heartbeatAt: null,
+          },
         });
+        if (reclaimed.count !== 1) continue;
       }
       // Recovery emits a fresh durable dispatch intent. Duplicate events are
       // harmless because the relay uses the stable (run, stage) BullMQ jobId.

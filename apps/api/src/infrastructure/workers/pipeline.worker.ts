@@ -114,7 +114,7 @@ export async function processStageJob(
       sourceId: true,
       project: { select: { userId: true } },
       settingsJson: true,
-      stageExecutions: { select: { stage: true, status: true } },
+      stageExecutions: { select: { stage: true, status: true, leaseExpiresAt: true } },
     },
   });
   if (run === null) return false; // run deleted — nothing to do
@@ -150,57 +150,85 @@ export async function processStageJob(
     settings,
   };
 
-  // First stage pickup: pending → running (status predicate keeps the flip
-  // idempotent and prevents a redelivered job from re-stamping startedAt).
-  await prisma.pipelineRun.updateMany({
-    where: { id: runId, status: PipelineRunStatus.PENDING },
-    data: { status: PipelineRunStatus.RUNNING, startedAt: new Date() },
-  });
-
-  await prisma.stageExecution.updateMany({
-    where: { runId, stage, status: { in: [StageExecutionStatus.PENDING, StageExecutionStatus.RUNNING] } },
+  // Claim with a fencing token. Only one delivery can move a pending stage
+  // into running; a live lease is never stolen by a duplicate or another replica.
+  const claimToken = randomUUID();
+  const claimedAt = new Date();
+  const leaseExpiresAt = new Date(claimedAt.getTime() + 5 * 60 * 1000);
+  const claim = await prisma.stageExecution.updateMany({
+    where: {
+      runId,
+      stage,
+      OR: [
+        { status: StageExecutionStatus.PENDING },
+        { status: StageExecutionStatus.RUNNING, leaseExpiresAt: { lt: claimedAt } },
+        { status: StageExecutionStatus.RUNNING, leaseExpiresAt: null },
+      ],
+    },
     data: {
       status: StageExecutionStatus.RUNNING,
       attempt: { increment: 1 },
-      startedAt: new Date(),
+      startedAt: claimedAt,
+      claimToken,
+      leaseExpiresAt,
+      heartbeatAt: claimedAt,
     },
   });
+  if (claim.count !== 1) return false;
+
+  await prisma.pipelineRun.updateMany({
+    where: { id: runId, status: PipelineRunStatus.PENDING },
+    data: { status: PipelineRunStatus.RUNNING, startedAt: claimedAt },
+  });
+
+  const heartbeat = setInterval(() => {
+    const now = new Date();
+    void prisma.stageExecution.updateMany({
+      where: { runId, stage, status: StageExecutionStatus.RUNNING, claimToken },
+      data: { heartbeatAt: now, leaseExpiresAt: new Date(now.getTime() + 5 * 60 * 1000) },
+    }).catch(() => undefined);
+  }, 30_000);
 
   const startedAt = Date.now();
   try {
     const artifact = await runStage(deps, ctx, stage);
     const durationMs = Date.now() - startedAt;
-
-    await prisma.stageExecution.updateMany({
-      where: { runId, stage, status: StageExecutionStatus.RUNNING },
+    const completed = await prisma.stageExecution.updateMany({
+      where: { runId, stage, status: StageExecutionStatus.RUNNING, claimToken },
       data: {
         status: StageExecutionStatus.COMPLETED,
         artifactJson: artifact ?? {},
         durationMs,
         errorMessage: null,
         completedAt: new Date(),
+        claimToken: null,
+        leaseExpiresAt: null,
+        heartbeatAt: null,
       },
     });
+    if (completed.count !== 1) return false;
     await advanceRun(deps, runId, stage);
     return true;
   } catch (error) {
-    if (error instanceof PermanentStageError) {
-      await failRunStage(deps, runId, stage, error);
-      throw new UnrecoverableError(error.message);
-    }
-    if (error instanceof UnrecoverableError) {
-      await failRunStage(deps, runId, stage, error);
+    if (error instanceof PermanentStageError || error instanceof UnrecoverableError) {
+      await failRunStage(deps, runId, stage, error, claimToken);
+      if (error instanceof PermanentStageError) throw new UnrecoverableError(error.message);
       throw error;
     }
-    // Transient: record the latest attempt error and rethrow — BullMQ
-    // retries with exponential backoff + jitter. Terminal-failing the run is
-    // the JOB WRAPPER's decision (it can see `attemptsMade`).
     const message = error instanceof Error ? error.message.slice(0, 200) : "Stage failed";
     await prisma.stageExecution.updateMany({
-      where: { runId, stage, status: StageExecutionStatus.RUNNING },
-      data: { errorMessage: message },
+      where: { runId, stage, status: StageExecutionStatus.RUNNING, claimToken },
+      data: {
+        status: StageExecutionStatus.PENDING,
+        errorMessage: message,
+        claimToken: null,
+        leaseExpiresAt: null,
+        heartbeatAt: null,
+      },
     });
     throw error;
+  } finally {
+    clearInterval(heartbeat);
   }
 }
 

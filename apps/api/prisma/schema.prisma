@@ -484,6 +484,10 @@ model StageExecution {
   attempt      Int       @default(0)
   startedAt    DateTime?
   completedAt  DateTime?
+  /// Fencing token and renewable lease: a worker that lost ownership cannot commit.
+  claimToken   String?
+  leaseExpiresAt DateTime?
+  heartbeatAt  DateTime?
   /// Sanitized, capped failure reason.
   errorMessage String?
   /// Wall-clock duration of the last attempt (ms).
@@ -496,6 +500,7 @@ model StageExecution {
 
   @@unique([runId, stage])
   @@index([runId, status])
+  @@index([status, leaseExpiresAt])
 }
 
 model MediaAsset {
