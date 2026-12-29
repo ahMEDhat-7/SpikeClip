@@ -1,4 +1,5 @@
 import { BadRequestException, UnauthorizedException } from "@nestjs/common";
+import { mkdir, writeFile, unlink } from "node:fs/promises";
 import { SourceService } from "../source.service";
 
 function makeService(getPublicVideo = jest.fn()) {
@@ -18,7 +19,23 @@ function makeService(getPublicVideo = jest.fn()) {
   return { service: new SourceService(sourceRepo as never, access as never, youtube as never, audit as never, storage as never), sourceRepo, youtube, storage };
 }
 
+const UPLOAD_ROOT = "/tmp/spikeclip-source-uploads";
+const UPLOAD_PATH = UPLOAD_ROOT + "/video.mp4";
+
 describe("SourceService official YouTube metadata ingestion", () => {
+  beforeAll(async () => {
+    await mkdir(UPLOAD_ROOT, { recursive: true });
+  });
+
+  beforeEach(async () => {
+    const fixture = Buffer.alloc(1024);
+    fixture.write("ftypisom", 4, "ascii");
+    await writeFile(UPLOAD_PATH, fixture);
+  });
+
+  afterAll(async () => {
+    await unlink(UPLOAD_PATH).catch(() => undefined);
+  });
 
   it("requires a rights confirmation before accepting source media", async () => {
     const { service, sourceRepo, storage } = makeService();
@@ -26,7 +43,7 @@ describe("SourceService official YouTube metadata ingestion", () => {
       projectId: "project-1", rightsConfirmed: false,
     });
     await expect(service.uploadAuthorizedMedia("user-1", "project-1", "source-1", {
-      path: "/tmp/video.mp4", size: 100, mimetype: "video/mp4", originalname: "video.mp4",
+      path: UPLOAD_PATH, size: 100, mimetype: "video/mp4", originalname: "video.mp4",
     })).rejects.toThrow(BadRequestException);
     expect(storage.uploadFromFile).not.toHaveBeenCalled();
   });
@@ -36,7 +53,7 @@ describe("SourceService official YouTube metadata ingestion", () => {
     sourceRepo.findById.mockResolvedValue({ id: "source-1", projectId: "project-1", rightsConfirmed: true });
     sourceRepo.update.mockResolvedValue({ toRaw: () => ({ mediaStatus: "available", storageKey: "sources/project-1/source-1/original-test-id" }) });
     const result = await service.uploadAuthorizedMedia("user-1", "project-1", "source-1", {
-      path: "/tmp/video.mp4", size: 1024, mimetype: "video/mp4", originalname: "../../untrusted-name.mp4",
+      path: UPLOAD_PATH, size: 1024, mimetype: "video/mp4", originalname: "../../untrusted-name.mp4",
     });
     expect(storage.uploadFromFile).toHaveBeenCalledWith("/tmp/video.mp4", expect.stringMatching(/^sources\/project-1\/source-1\/original-[a-f0-9-]+$/), "video/mp4");
     expect(sourceRepo.update).toHaveBeenCalledWith("source-1", expect.objectContaining({ mediaStatus: "available", storageKey: expect.stringContaining("original-") }));
@@ -44,6 +61,24 @@ describe("SourceService official YouTube metadata ingestion", () => {
   });
 
 
+  it("rejects a spoofed MIME type when the file signature does not match", async () => {
+    const { service, sourceRepo, storage } = makeService();
+    sourceRepo.findById.mockResolvedValue({ id: "source-1", projectId: "project-1", rightsConfirmed: true });
+    await writeFile(UPLOAD_PATH, Buffer.alloc(1024, 0x41));
+    await expect(service.uploadAuthorizedMedia("user-1", "project-1", "source-1", {
+      path: UPLOAD_PATH, size: 1024, mimetype: "video/mp4", originalname: "video.mp4",
+    })).rejects.toThrow(BadRequestException);
+    expect(storage.uploadFromFile).not.toHaveBeenCalled();
+  });
+
+  it("rejects a temporary upload outside the managed staging directory", async () => {
+    const { service, sourceRepo, storage } = makeService();
+    sourceRepo.findById.mockResolvedValue({ id: "source-1", projectId: "project-1", rightsConfirmed: true });
+    await expect(service.uploadAuthorizedMedia("user-1", "project-1", "source-1", {
+      path: "/tmp/unmanaged-video.mp4", size: 1024, mimetype: "video/mp4", originalname: "video.mp4",
+    })).rejects.toThrow(BadRequestException);
+    expect(storage.uploadFromFile).not.toHaveBeenCalled();
+  });
   it("keeps uploaded media when the database committed but the update response failed", async () => {
     const { service, sourceRepo, storage } = makeService();
     const persisted = {
@@ -60,7 +95,7 @@ describe("SourceService official YouTube metadata ingestion", () => {
     sourceRepo.update.mockRejectedValueOnce(new Error("connection reset after commit"));
 
     const result = await service.uploadAuthorizedMedia("user-1", "project-1", "source-1", {
-      path: "/tmp/video.mp4", size: 1024, mimetype: "video/mp4", originalname: "video.mp4",
+      path: UPLOAD_PATH, size: 1024, mimetype: "video/mp4", originalname: "video.mp4",
     });
 
     expect(result.mediaStatus).toBe("available");
@@ -75,7 +110,7 @@ describe("SourceService official YouTube metadata ingestion", () => {
     sourceRepo.update.mockRejectedValue(new Error("connection reset"));
 
     await expect(service.uploadAuthorizedMedia("user-1", "project-1", "source-1", {
-      path: "/tmp/video.mp4", size: 1024, mimetype: "video/mp4", originalname: "video.mp4",
+      path: UPLOAD_PATH, size: 1024, mimetype: "video/mp4", originalname: "video.mp4",
     })).rejects.toThrow(BadRequestException);
 
     expect(storage.uploadFromFile).toHaveBeenCalledTimes(1);

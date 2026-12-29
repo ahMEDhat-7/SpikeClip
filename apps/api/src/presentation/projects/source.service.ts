@@ -1,5 +1,5 @@
 import { Injectable, Inject, NotFoundException, BadRequestException, UnauthorizedException, ForbiddenException, Logger } from "@nestjs/common";
-import { unlink, lstat, realpath } from "node:fs/promises";
+import { unlink, lstat, realpath, open, stat } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { resolve, relative, sep, isAbsolute } from "node:path";
 import {
@@ -165,6 +165,29 @@ export class SourceService {
   }
 
 
+  private async assertUploadFile(path: string, declaredSize: number, mimetype: string): Promise<void> {
+    const info = await stat(path);
+    if (!info.isFile() || info.size <= 0 || info.size !== declaredSize) {
+      throw new BadRequestException("Uploaded video file is empty or its size could not be verified.");
+    }
+    if (info.size > 2 * 1024 * 1024 * 1024) {
+      throw new BadRequestException("Video file exceeds the 2 GiB upload limit.");
+    }
+    const handle = await open(path, "r");
+    const header = Buffer.alloc(16);
+    let bytesRead = 0;
+    try {
+      ({ bytesRead } = await handle.read(header, 0, header.length, 0));
+    } finally {
+      await handle.close();
+    }
+    const isIsoBmff = bytesRead >= 12 && header.toString("ascii", 4, 8) === "ftyp";
+    const isEbml = bytesRead >= 4 && header.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]));
+    const signatureMatches = mimetype === "video/webm" || mimetype === "video/x-matroska" ? isEbml : isIsoBmff;
+    if (!signatureMatches) {
+      throw new BadRequestException("Video content does not match the declared media format.");
+    }
+  }
   /**
    * Persist a user-supplied, rights-authorized source file. YouTube's Data API
    * exposes metadata, not downloadable media streams; this is the supported
@@ -181,6 +204,8 @@ export class SourceService {
     // Multer has already written the temporary file. Always remove it, even
     // when authorization, validation, or persistence fails.
     try {
+      const safeTempPath = await this.resolveSafeUploadTempPath(file.path);
+      if (!safeTempPath) throw new BadRequestException("Upload temporary file is outside the permitted staging directory.");
       await this.access.requireEdit(projectId, userId);
       const source = await this.sourceRepo.findById(sourceId);
       if (!source || source.projectId !== projectId) throw new NotFoundException("Source not found");
@@ -203,15 +228,13 @@ export class SourceService {
       if (!supportedMimeTypes.has(file.mimetype)) {
         throw new BadRequestException("Unsupported video format. Upload MP4, MOV, M4V, WebM, or MKV media.");
       }
-      if (file.size > 2 * 1024 * 1024 * 1024) {
-        throw new BadRequestException("Video file exceeds the 2 GiB upload limit.");
-      }
+      await this.assertUploadFile(safeTempPath, file.size, file.mimetype);
 
       const storageKey = `sources/${source.projectId}/${source.id}/original-${randomUUID()}`;
       let uploadAttempted = false;
       try {
         uploadAttempted = true;
-        await this.storage.uploadFromFile(file.path, storageKey, file.mimetype);
+        await this.storage.uploadFromFile(safeTempPath, storageKey, file.mimetype);
 
         let updated: Awaited<ReturnType<ProjectSourceRepository["update"]>>;
         try {
