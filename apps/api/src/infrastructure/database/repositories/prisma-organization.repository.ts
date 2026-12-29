@@ -48,6 +48,17 @@ export class PrismaOrganizationRepository implements OrganizationRepository {
     await this.prisma.organization.delete({ where: { id } });
   }
 
+  async deleteAndTransferProjects(id: string, newOwnerUserId: string): Promise<number> {
+    return this.prisma.$transaction(async (tx) => {
+      const transferred = await tx.project.updateMany({
+        where: { organizationId: id },
+        data: { organizationId: null, userId: newOwnerUserId },
+      });
+      await tx.organization.delete({ where: { id } });
+      return transferred.count;
+    });
+  }
+
   async findMembers(organizationId: string): Promise<OrganizationMember[]> {
     const records = await this.prisma.organizationMember.findMany({
       where: { organizationId },

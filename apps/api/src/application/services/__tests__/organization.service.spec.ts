@@ -81,6 +81,19 @@ function makeService(state: FakeOrgState) {
       state.members = state.members.filter((m) => m.organizationId !== id);
       state.invitations = state.invitations.filter((i) => i.organizationId !== id);
     },
+    deleteAndTransferProjects: async (id, newOwnerUserId) => {
+      let transferred = 0;
+      for (const [projectId, project] of state.projects) {
+        if (project.organizationId === id) {
+          state.projects.set(projectId, createProject({ ...project.toRaw(), organizationId: null, userId: newOwnerUserId, updatedAt: iso(1000) }));
+          transferred += 1;
+        }
+      }
+      state.orgs.delete(id);
+      state.members = state.members.filter((m) => m.organizationId !== id);
+      state.invitations = state.invitations.filter((i) => i.organizationId !== id);
+      return transferred;
+    },
     findMembers: async (orgId) => state.members.filter((m) => m.organizationId === orgId),
     findMember: async (orgId, userId) =>
       state.members.find((m) => m.organizationId === orgId && m.userId === userId) ?? null,

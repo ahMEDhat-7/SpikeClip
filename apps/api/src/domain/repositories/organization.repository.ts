@@ -17,6 +17,8 @@ export interface OrganizationRepository {
   updateName(id: string, name: string): Promise<Organization>;
   /** Cascades to members, invitations and (via SET NULL) detaches projects. */
   delete(id: string): Promise<void>;
+  /** Atomically transfer every project and delete its organization. */
+  deleteAndTransferProjects(id: string, newOwnerUserId: string): Promise<number>;
 
   findMembers(organizationId: string): Promise<OrganizationMember[]>;
   findMember(organizationId: string, userId: string): Promise<OrganizationMember | null>;

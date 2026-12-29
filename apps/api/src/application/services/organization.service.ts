@@ -160,8 +160,7 @@ export class OrganizationService {
     if (!hasCapability(role, "deleteOrganization")) {
       throw new ForbiddenException("Only the organization owner can delete it");
     }
-    const transferred = await this.projectRepo.transferFromOrganization(organization.id, userId);
-    await this.orgRepo.delete(organization.id);
+    const transferred = await this.orgRepo.deleteAndTransferProjects(organization.id, userId);
     this.logger.log(
       `organization deleted id=${organization.id} actor=${userId} transferredProjects=${transferred}`,
     );
