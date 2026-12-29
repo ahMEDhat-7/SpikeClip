@@ -718,7 +718,8 @@
       "toastMediaUploaded": "Original video uploaded. Your source is ready for processing.",
       "toastMediaUploadFailed": "Could not upload the original video. Please retry.",
       "toastMediaUploadTooLarge": "The original video exceeds the 500 MiB upload limit.",
-      "toastMediaUploadInvalidType": "Choose a supported video file."
+      "toastMediaUploadInvalidType": "Choose a supported video file.",
+      "retry": "Try again"
     },
     "sources": {
       "rights": "Rights",
