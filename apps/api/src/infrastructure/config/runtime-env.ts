@@ -51,7 +51,83 @@ const runtimeEnvironmentSchema = z.object({
       parts.every((part) => allowed.has(part)) &&
       !(parts.includes("none") && parts.length > 1);
   }),
-}).passthrough();
+  JWT_SECRET: z.string().optional(),
+  BETTER_AUTH_SECRET: z.string().optional(),
+  CLIP_SIGNING_SECRET: z.string().optional(),
+  TOKEN_ENCRYPTION_KEY: z.string().optional(),
+  METRICS_TOKEN: z.string().optional(),
+  STORAGE_DRIVER: z.enum(["local", "minio"]).optional(),
+  MINIO_ENDPOINT: z.string().optional(),
+  MINIO_ACCESS_KEY: z.string().optional(),
+  MINIO_SECRET_KEY: z.string().optional(),
+  REDIS_PASSWORD: z.string().optional(),
+  STRIPE_SECRET_KEY: z.string().optional(),
+  STRIPE_WEBHOOK_SECRET: z.string().optional(),
+  STRIPE_PRO_MONTHLY_PRICE_ID: z.string().optional(),
+  STRIPE_PRO_YEARLY_PRICE_ID: z.string().optional(),
+  STRIPE_TEAM_MONTHLY_PRICE_ID: z.string().optional(),
+  STRIPE_TEAM_YEARLY_PRICE_ID: z.string().optional(),
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
+}).passthrough().superRefine((value, context) => {
+  if (value.NODE_ENV !== "production") return;
+  const issue = (field: string, message: string) => {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: [field], message });
+  };
+  const strongSecret = (secret: string | undefined, minLength = 32) =>
+    typeof secret === "string" &&
+    secret.length >= minLength &&
+    !/change[-_ ]?in[-_ ]?production|spikeclips-dev|development-secret/i.test(secret);
+
+  if (!value.DATABASE_URL) issue("DATABASE_URL", "is required in production");
+  if (!value.BETTER_AUTH_SECRET && !strongSecret(value.JWT_SECRET)) {
+    issue("JWT_SECRET", "or BETTER_AUTH_SECRET must be a strong production secret");
+  }
+  if (value.BETTER_AUTH_SECRET && !strongSecret(value.BETTER_AUTH_SECRET)) {
+    issue("BETTER_AUTH_SECRET", "must be a strong production secret");
+  }
+  if (!strongSecret(value.CLIP_SIGNING_SECRET)) issue("CLIP_SIGNING_SECRET", "must be a strong production secret");
+  if (!value.TOKEN_ENCRYPTION_KEY || !/^[a-fA-F0-9]{64}$/.test(value.TOKEN_ENCRYPTION_KEY)) {
+    issue("TOKEN_ENCRYPTION_KEY", "must be a 32-byte hexadecimal key");
+  }
+  if (!strongSecret(value.METRICS_TOKEN)) issue("METRICS_TOKEN", "must be a strong production secret");
+  if (value.STORAGE_DRIVER !== "minio") issue("STORAGE_DRIVER", "must select durable MinIO storage in production");
+  if (!value.MINIO_ENDPOINT) issue("MINIO_ENDPOINT", "is required for production storage");
+  if (!value.MINIO_ACCESS_KEY || value.MINIO_ACCESS_KEY === "minioadmin") {
+    issue("MINIO_ACCESS_KEY", "must be configured and non-default");
+  }
+  if (!value.MINIO_SECRET_KEY || value.MINIO_SECRET_KEY.length < 24 || value.MINIO_SECRET_KEY === "minioadmin") {
+    issue("MINIO_SECRET_KEY", "must be a strong non-default credential");
+  }
+  if (!value.REDIS_PASSWORD || value.REDIS_PASSWORD.length < 16) {
+    issue("REDIS_PASSWORD", "must be configured with at least 16 characters");
+  }
+  for (const field of ["FRONTEND_URL", "BACKEND_URL"] as const) {
+    const candidate = value[field];
+    if (!candidate || !candidate.startsWith("https://")) issue(field, "must be an HTTPS URL in production");
+  }
+  if (value.ALLOWED_ORIGINS?.split(",").some((origin) => !origin.trim().startsWith("https://"))) {
+    issue("ALLOWED_ORIGINS", "must contain HTTPS origins only in production");
+  }
+  if (value.STRIPE_SECRET_KEY) {
+    if (!value.STRIPE_WEBHOOK_SECRET) issue("STRIPE_WEBHOOK_SECRET", "is required when Stripe is enabled");
+    const priceFields = [
+      "STRIPE_PRO_MONTHLY_PRICE_ID",
+      "STRIPE_PRO_YEARLY_PRICE_ID",
+      "STRIPE_TEAM_MONTHLY_PRICE_ID",
+      "STRIPE_TEAM_YEARLY_PRICE_ID",
+    ] as const;
+    for (const field of priceFields) {
+      const price = value[field];
+      if (!price || !/^price_[A-Za-z0-9]+$/.test(price) || /^price_(pro|team)_(monthly|yearly)$/.test(price)) {
+        issue(field, "must be a real configured Stripe Price ID");
+      }
+    }
+  }
+  if (value.GOOGLE_CLIENT_ID && !value.GOOGLE_CLIENT_SECRET) {
+    issue("GOOGLE_CLIENT_SECRET", "is required when Google OAuth is enabled");
+  }
+});
 
 export type RuntimeEnvironment = z.infer<typeof runtimeEnvironmentSchema>;
 
