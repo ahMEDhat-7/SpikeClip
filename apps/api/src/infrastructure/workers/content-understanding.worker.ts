@@ -10,6 +10,7 @@ import { PrismaService } from "../database/prisma.service";
 import { FfmpegService } from "../external/ffmpeg.service";
 import type { StorageService } from "../storage/storage.interface";
 import { isTranscriptionJobContract } from "./queue-payload-contracts";
+import { parseWorkerConcurrency } from "./worker-classes";
 import {
   TranscriptionError,
   type TranscriptionProvider,
@@ -163,8 +164,7 @@ export async function processTranscriptionJob(
 
 export function createContentUnderstandingWorker(deps: TranscriptionDeps): Worker {
   const logger = new Logger("ContentUnderstandingWorker");
-  const parsedConcurrency = parseInt(process.env.CONTENT_WORKER_CONCURRENCY || "2", 10);
-  const concurrency = Number.isFinite(parsedConcurrency) && parsedConcurrency > 0 ? parsedConcurrency : 2;
+  const concurrency = parseWorkerConcurrency(process.env.CONTENT_WORKER_CONCURRENCY, 2);
 
   const worker = new Worker(
     QueueName.CONTENT_UNDERSTANDING,
