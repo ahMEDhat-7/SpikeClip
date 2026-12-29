@@ -29,7 +29,7 @@ export function createHeatmapWorker(
   const worker = new Worker(
     QueueName.ANALYSIS,
     async (bullJob: BullMQJob<HeatmapJobData>) => {
-      const { jobId, userId } = bullJob.data;
+      const { jobId, userId } = bullJob.data as HeatmapJobData;
       logger.log(`Processing heatmap for job ${jobId}`);
 
       try {

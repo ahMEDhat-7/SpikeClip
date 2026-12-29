@@ -76,7 +76,7 @@ export function createClipWorker(
       const {
         jobId, clipId, sceneIndex, startTime, endTime,
         vertical, captions, music, templateConfig, actions,
-      } = bullJob.data;
+      } = bullJob.data as ClipExportJobData;
       logger.log(`Processing clip ${clipId} (scene ${sceneIndex}) for job ${jobId}`);
 
       await mkdir(TMP_DIR, { recursive: true });

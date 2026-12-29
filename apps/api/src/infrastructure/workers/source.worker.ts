@@ -30,7 +30,7 @@ export function createSourceWorker(prisma: PrismaService): Worker {
   return new Worker(
     QueueName.SOURCE,
     async (bullJob: BullMQJob<SourceJobData>) => {
-      const { jobId } = bullJob.data;
+      const { jobId } = bullJob.data as SourceJobData;
       const message =
         "URL-only media acquisition is no longer supported. Create a project source, confirm processing rights, and upload the original video before running the pipeline.";
       logger.warn(`Rejecting legacy source job ${jobId}: authorized media upload is required`);

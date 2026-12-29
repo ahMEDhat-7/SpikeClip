@@ -43,7 +43,7 @@ export function createSceneGenerationWorker(
   const worker = new Worker(
     "scene-generation",
     async (bullJob: BullMQJob<SceneGenerationJobData>) => {
-      const { sourceId, projectId, userId } = bullJob.data;
+      const { sourceId, projectId, userId } = bullJob.data as SceneGenerationJobData;
       const progressChannel = `progress:scene:${sourceId}`;
       logger.log(`Processing scene generation for source ${sourceId}`);
 
