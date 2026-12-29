@@ -38,6 +38,7 @@ export function usePipelineRuns(projectId: string): UsePipelineRunsReturn {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(true);
   const requestSequenceRef = useRef(0);
+  const listSequenceRef = useRef(0);
   const startingRef = useRef(false);
   const listControllerRef = useRef<AbortController | null>(null);
   const pollControllerRef = useRef<AbortController | null>(null);
@@ -47,10 +48,10 @@ export function usePipelineRuns(projectId: string): UsePipelineRunsReturn {
     listControllerRef.current?.abort();
     const controller = new AbortController();
     listControllerRef.current = controller;
-    const requestId = ++requestSequenceRef.current;
+    const requestId = ++listSequenceRef.current;
     try {
       const list = await projectApi.listRuns(projectId, controller.signal);
-      if (!mountedRef.current || requestId !== requestSequenceRef.current) return;
+      if (!mountedRef.current || requestId !== listSequenceRef.current) return;
       setRuns(list);
       setError(null);
     } catch (err) {
@@ -58,7 +59,7 @@ export function usePipelineRuns(projectId: string): UsePipelineRunsReturn {
       setError(err instanceof Error ? err.message : "Failed to load pipeline runs");
     } finally {
       if (listControllerRef.current === controller) listControllerRef.current = null;
-      if (mountedRef.current && requestId === requestSequenceRef.current) setLoading(false);
+      if (mountedRef.current && requestId === listSequenceRef.current) setLoading(false);
     }
   }, [projectApi, projectId]);
 
