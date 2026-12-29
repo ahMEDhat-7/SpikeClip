@@ -39,13 +39,14 @@ export function usePipelineRuns(projectId: string): UsePipelineRunsReturn {
   const mountedRef = useRef(true);
   const requestSequenceRef = useRef(0);
   const startingRef = useRef(false);
-  const readControllerRef = useRef<AbortController | null>(null);
+  const listControllerRef = useRef<AbortController | null>(null);
+  const pollControllerRef = useRef<AbortController | null>(null);
 
   const refresh = useCallback(async () => {
     if (!projectId) return;
-    readControllerRef.current?.abort();
+    listControllerRef.current?.abort();
     const controller = new AbortController();
-    readControllerRef.current = controller;
+    listControllerRef.current = controller;
     const requestId = ++requestSequenceRef.current;
     try {
       const list = await projectApi.listRuns(projectId, controller.signal);
@@ -56,7 +57,7 @@ export function usePipelineRuns(projectId: string): UsePipelineRunsReturn {
       if (!mountedRef.current || requestId !== requestSequenceRef.current || controller.signal.aborted) return;
       setError(err instanceof Error ? err.message : "Failed to load pipeline runs");
     } finally {
-      if (readControllerRef.current === controller) readControllerRef.current = null;
+      if (listControllerRef.current === controller) listControllerRef.current = null;
       if (mountedRef.current && requestId === requestSequenceRef.current) setLoading(false);
     }
   }, [projectApi, projectId]);
@@ -73,8 +74,10 @@ export function usePipelineRuns(projectId: string): UsePipelineRunsReturn {
     return () => {
       mountedRef.current = false;
       requestSequenceRef.current += 1;
-      readControllerRef.current?.abort();
-      readControllerRef.current = null;
+      listControllerRef.current?.abort();
+      pollControllerRef.current?.abort();
+      listControllerRef.current = null;
+      pollControllerRef.current = null;
       if (timerRef.current !== null) clearTimeout(timerRef.current);
     };
   }, [projectId, refresh]);
@@ -87,8 +90,8 @@ export function usePipelineRuns(projectId: string): UsePipelineRunsReturn {
 
     const requestId = requestSequenceRef.current;
     const controller = new AbortController();
-    readControllerRef.current?.abort();
-    readControllerRef.current = controller;
+    pollControllerRef.current?.abort();
+    pollControllerRef.current = controller;
     timerRef.current = setTimeout(() => {
       void (async () => {
         try {
@@ -106,7 +109,7 @@ export function usePipelineRuns(projectId: string): UsePipelineRunsReturn {
             setError(err instanceof Error ? err.message : "Could not refresh pipeline progress.");
           }
         } finally {
-          if (readControllerRef.current === controller) readControllerRef.current = null;
+          if (pollControllerRef.current === controller) pollControllerRef.current = null;
           if (mountedRef.current && requestId === requestSequenceRef.current && !controller.signal.aborted) {
             setPollTick((tick) => tick + 1);
           }
@@ -117,7 +120,7 @@ export function usePipelineRuns(projectId: string): UsePipelineRunsReturn {
     return () => {
       if (timerRef.current !== null) clearTimeout(timerRef.current);
       controller.abort();
-      if (readControllerRef.current === controller) readControllerRef.current = null;
+      if (pollControllerRef.current === controller) pollControllerRef.current = null;
     };
   }, [runs, projectId, projectApi, pollTick]);
 
