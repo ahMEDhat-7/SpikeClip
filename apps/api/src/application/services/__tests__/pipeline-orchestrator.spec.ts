@@ -33,7 +33,7 @@ const RUN_ID = "run-1";
 interface MockTx {
   pipelineRun: { create: jest.Mock; updateMany: jest.Mock };
   stageExecution: { createMany: jest.Mock };
-  outboxEvent: { create: jest.Mock };
+  outboxEvent: { create: jest.Mock; updateMany: jest.Mock };
 }
 
 interface PrismaMockShape {
@@ -50,7 +50,7 @@ function createPrismaMock(): PrismaMockShape {
   const tx: MockTx = {
     pipelineRun: { create: jest.fn().mockResolvedValue({ id: RUN_ID }), updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     stageExecution: { createMany: jest.fn().mockResolvedValue({ count: AUTO_STAGES.length }) },
-    outboxEvent: { create: jest.fn().mockResolvedValue({ id: "outbox-1" }) },
+    outboxEvent: { create: jest.fn().mockResolvedValue({ id: "outbox-1" }), updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
   };
   return {
     project: { findUnique: jest.fn() },
@@ -61,7 +61,7 @@ function createPrismaMock(): PrismaMockShape {
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     stageExecution: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
-    outboxEvent: { create: jest.fn().mockResolvedValue({ id: "outbox-recovery" }) },
+    outboxEvent: { create: jest.fn().mockResolvedValue({ id: "outbox-recovery" }), updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     $transaction: jest.fn(async (arg: unknown) => {
       if (Array.isArray(arg)) return Promise.all(arg);
       return (arg as (t: MockTx) => Promise<unknown>)(tx);
@@ -362,6 +362,10 @@ describe("cancelRun", () => {
         data: expect.objectContaining({ status: StageExecutionStatus.CANCELLED }),
       }),
     );
+    expect(prisma.outboxEvent.updateMany).toHaveBeenCalledWith({
+      where: { aggregateId: RUN_ID, eventType: "pipeline.stage.requested", status: "pending" },
+      data: { status: "cancelled", lastError: "Pipeline run cancelled" },
+    });
   });
 
   it("is a no-op for an already-terminal run", async () => {
