@@ -211,7 +211,7 @@ function EditorContent() {
   const dirty = pending.length > 0;
 
   const loadDocument = useCallback(
-    async (id: string) => {
+    async (id: string, signal?: AbortSignal) => {
       setDocLoading(true);
       setError(null);
       setNotice(null);
@@ -221,13 +221,14 @@ function EditorContent() {
       setVideoTime(0);
       setRenderJob(null);
       try {
-        const head = await editApi.getHeadRevision(id);
+        const head = await editApi.getHeadRevision(id, signal);
+        if (signal?.aborted) return;
         setDocument(head.document);
         setRevision(head.revision);
       } catch (err) {
-        setError(errorMessage(err) ?? t("errorGeneric"));
+        if (!signal?.aborted) setError(errorMessage(err) ?? t("errorGeneric"));
       } finally {
-        setDocLoading(false);
+        if (!signal?.aborted) setDocLoading(false);
       }
     },
     [setDocument, setPending, setRevision, t],
@@ -238,7 +239,9 @@ function EditorContent() {
       setDocLoading(false);
       return;
     }
-    void loadDocument(clipId);
+    const controller = new AbortController();
+    void loadDocument(clipId, controller.signal);
+    return () => controller.abort();
   }, [clipId, loadDocument]);
 
   /** Apply one typed command locally for immediate preview + buffer it. */
