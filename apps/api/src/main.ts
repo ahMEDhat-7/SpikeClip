@@ -52,7 +52,6 @@ async function bootstrap(): Promise<void> {
 
   const app = await NestFactory.create(AppModule, { rawBody: true });
   globalApp = app;
-  app.enableShutdownHooks(["SIGTERM", "SIGINT"]);
 
   app.setGlobalPrefix("api");
   app.use(cookieParser());
