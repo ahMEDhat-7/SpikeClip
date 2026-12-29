@@ -31,11 +31,10 @@ import type { StageJobOptions } from "../../domain/services/queue";
  *   short-circuits, so at-least-once queue delivery never double-applies (AC-15);
  * - cooperative cancel: terminal run states are guarded by `updateMany` status
  *   predicates, so a racing advance/cancel cannot resurrect a cancelled run;
- * - recovery: `recoverInflightRuns` re-enqueues runs that were mid-flight when
+ * - recovery: `recoverInflightRuns` persists dispatch intents for runs that were mid-flight when
  *   the process died, resuming from the first non-terminal stage.
  */
 
-const JOB_NAME = "stage";
 /** Bounded retry (PRD §12): attempts include the first try. */
 export const MAX_STAGE_ATTEMPTS = 3;
 
@@ -95,8 +94,8 @@ export function sanitizeErrorMessage(error: unknown): string {
 
 
 /**
- * Create (or idempotently return) a run for a source and enqueue its first
- * stage. Authorization, rights and the C3c budget gate belong to the caller
+ * Create (or idempotently return) a run for a source and persist its first
+ * stage dispatch intent in the transactional outbox. Authorization, rights and the C3c budget gate belong to the caller
  * (HTTP service) — this function is also used by recovery/tests.
  */
 export async function startRun(
