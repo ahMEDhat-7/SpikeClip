@@ -38,7 +38,11 @@ export function useJobHistory(userId?: string) {
   }, [userId, jobApi]);
 
   useEffect(() => {
-    if (userId) void loadHistory();
+    if (userId) {
+      void loadHistory();
+    } else {
+      setJobHistory([]);
+    }
     return () => {
       requestSequenceRef.current += 1;
       controllerRef.current?.abort();
