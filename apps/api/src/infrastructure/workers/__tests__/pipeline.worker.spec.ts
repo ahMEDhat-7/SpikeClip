@@ -195,6 +195,32 @@ describe("processStageJob", () => {
     expect(runFail).toBeDefined();
   });
 
+  it("does not execute a stage when another worker owns its live lease", async () => {
+    const prisma = createPrismaMock();
+    prisma.pipelineRun.findUnique.mockResolvedValue(activeRun());
+    prisma.stageExecution.updateMany.mockResolvedValueOnce({ count: 0 });
+    const deps = depsWith(prisma);
+
+    await expect(processStageJob(deps, JOB)).resolves.toBe(false);
+
+    expect(deps.sceneGeneration.generateScenes).not.toHaveBeenCalled();
+    expect(prisma.pipelineRun.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("does not advance the run when the stage lease was lost before commit", async () => {
+    const prisma = createPrismaMock();
+    prisma.pipelineRun.findUnique.mockResolvedValue(activeRun());
+    prisma.stageExecution.updateMany
+      .mockResolvedValueOnce({ count: 1 }) // claim
+      .mockResolvedValueOnce({ count: 0 }); // fenced completion
+    const deps = depsWith(prisma);
+
+    await expect(processStageJob(deps, JOB)).resolves.toBe(false);
+
+    expect(deps.sceneGeneration.generateScenes).toHaveBeenCalledTimes(1);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
   it("runs the stage, records the artifact and advances to the next stage", async () => {
     const prisma = createPrismaMock();
     prisma.pipelineRun.findUnique.mockResolvedValue(activeRun());
