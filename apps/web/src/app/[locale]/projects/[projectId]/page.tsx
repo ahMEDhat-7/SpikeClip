@@ -260,9 +260,14 @@ function ProjectDetailContent() {
         <p className="text-danger" role="alert">
           {error || t("notFound")}
         </p>
-        <Button variant="outline" onClick={() => router.push("/projects")}>
-          {t("backToProjects")}
-        </Button>
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button data-testid="project-retry" variant="outline" onClick={() => void refresh()}>
+            {t("retry")}
+          </Button>
+          <Button variant="ghost" onClick={() => router.push("/projects")}>
+            {t("backToProjects")}
+          </Button>
+        </div>
       </div>
     );
   }
