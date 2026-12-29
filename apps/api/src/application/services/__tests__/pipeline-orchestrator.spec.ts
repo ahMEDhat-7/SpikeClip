@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import {
   AUTO_STAGES,
   PipelineRunStatus,
@@ -31,8 +31,9 @@ const SOURCE_ID = "source-1";
 const RUN_ID = "run-1";
 
 interface MockTx {
-  pipelineRun: { create: jest.Mock };
+  pipelineRun: { create: jest.Mock; updateMany: jest.Mock };
   stageExecution: { createMany: jest.Mock };
+  outboxEvent: { create: jest.Mock };
 }
 
 interface PrismaMockShape {
@@ -40,14 +41,16 @@ interface PrismaMockShape {
   projectSource: { findFirst: jest.Mock };
   pipelineRun: { findUnique: jest.Mock; findMany: jest.Mock; updateMany: jest.Mock };
   stageExecution: { updateMany: jest.Mock };
+  outboxEvent: { create: jest.Mock };
   $transaction: jest.Mock;
   tx: MockTx;
 }
 
 function createPrismaMock(): PrismaMockShape {
   const tx: MockTx = {
-    pipelineRun: { create: jest.fn().mockResolvedValue({ id: RUN_ID }) },
+    pipelineRun: { create: jest.fn().mockResolvedValue({ id: RUN_ID }), updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     stageExecution: { createMany: jest.fn().mockResolvedValue({ count: AUTO_STAGES.length }) },
+    outboxEvent: { create: jest.fn().mockResolvedValue({ id: "outbox-1" }) },
   };
   return {
     project: { findUnique: jest.fn() },
@@ -58,6 +61,7 @@ function createPrismaMock(): PrismaMockShape {
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     stageExecution: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    outboxEvent: { create: jest.fn().mockResolvedValue({ id: "outbox-recovery" }) },
     $transaction: jest.fn(async (arg: unknown) => {
       if (Array.isArray(arg)) return Promise.all(arg);
       return (arg as (t: MockTx) => Promise<unknown>)(tx);
@@ -86,7 +90,7 @@ beforeEach(() => {
 });
 
 describe("startRun", () => {
-  it("creates the run, seeds every auto stage and enqueues stage 02", async () => {
+  it("creates the run, seeds every auto stage and persists its first dispatch intent atomically", async () => {
     prisma.project.findUnique.mockResolvedValue({ id: PROJECT_ID, settingsJson: null });
     prisma.projectSource.findFirst.mockResolvedValue({ id: SOURCE_ID, rightsConfirmed: true, mediaStatus: "available", storageKey: "sources/project-1/source-1/original.mp4" });
 
@@ -120,15 +124,8 @@ describe("startRun", () => {
     expect(seed[0].order).toBe(0);
     expect(seed[seed.length - 1].order).toBe(AUTO_STAGES.length - 1);
 
-    expect(queue.add).toHaveBeenCalledTimes(1);
-    const [name, data, opts] = queue.add.mock.calls[0];
-    expect(name).toBe("stage");
-    expect(data).toEqual({ schemaVersion: 1, runId: RUN_ID, stage: AUTO_STAGES[0] });
-    expect(opts).toMatchObject({
-      jobId: `${RUN_ID}-${AUTO_STAGES[0]}`,
-      attempts: 3,
-      backoff: { type: "custom" },
-    });
+    expect(prisma.tx.outboxEvent.create).toHaveBeenCalledWith({ data: { eventType: "pipeline.stage.requested", aggregateId: RUN_ID, schemaVersion: 1, dedupeKey: "pipeline:" + RUN_ID + ":" + AUTO_STAGES[0] + ":initial", payload: { schemaVersion: 1, runId: RUN_ID, stage: AUTO_STAGES[0] } } });
+    expect(queue.add).not.toHaveBeenCalled();
   });
 
   it("marks the newly-created run failed when the first stage cannot be enqueued", async () => {
