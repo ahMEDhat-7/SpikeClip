@@ -37,7 +37,7 @@ describe("ProjectApiClient cancellation", () => {
     ["listScenes", (client: ProjectApiClient, signal: AbortSignal) => client.listScenes("project-1", signal), "/api/projects/project-1/scenes"],
     ["listClips", (client: ProjectApiClient, signal: AbortSignal) => client.listClips("project-1", signal), "/api/projects/project-1/clips"],
     ["listExports", (client: ProjectApiClient, signal: AbortSignal) => client.listExports("project-1", signal), "/api/projects/project-1/exports"],
-  ])("passes an AbortSignal to %s reads", async (_name, invoke, url) => {
+  ] as const)("passes an AbortSignal to %s reads", async (_name, invoke, url) => {
     mockFetch.mockResolvedValue({ ok: true, json: async () => [] });
     const controller = new AbortController();
 
