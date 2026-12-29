@@ -7,6 +7,7 @@ import { Prisma } from "@prisma/client";
 import { QueueName, JobStatus } from "@spikeclip/shared";
 import { publishJobProgress } from "../redis/progress-publisher";
 import { isHeatmapJobContract } from "./queue-payload-contracts";
+import { parseWorkerConcurrency } from "./worker-classes";
 
 interface HeatmapJobData {
   jobId: string;
@@ -119,7 +120,7 @@ export function createHeatmapWorker(
     },
     {
       connection: connectionOptions,
-      concurrency: Math.max(1, Number.parseInt(process.env.HEATMAP_WORKER_CONCURRENCY || "5", 10) || 5),
+      concurrency: parseWorkerConcurrency(process.env.HEATMAP_WORKER_CONCURRENCY, 5),
     }
   );
 
