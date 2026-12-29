@@ -1,13 +1,6 @@
 import type {
-  ProjectApiPort,
-  Project,
-  ProjectSource,
-  ProjectScene,
-  GeneratedClip,
-  ProjectWithDetails,
-  PipelineRunView,
-  StartPipelineRunBody,
-  ExportPackageView,
+  ProjectApiPort, Project, ProjectSource, ProjectScene, GeneratedClip, ProjectWithDetails,
+  PipelineRunView, StartPipelineRunBody, ExportPackageView,
 } from "../../domain/ports/project-api.port";
 import { throwApiError } from "@/lib/api-error";
 
@@ -18,205 +11,73 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
 }
 
 export class ProjectApiClient implements ProjectApiPort {
-  async list(): Promise<Project[]> {
-    return fetchJson("/api/projects");
-  }
-
-  async get(projectId: string): Promise<Project> {
-    return fetchJson(`/api/projects/${projectId}`);
-  }
-
+  async list(signal?: AbortSignal): Promise<Project[]> { return fetchJson("/api/projects", { signal }); }
+  async get(projectId: string, signal?: AbortSignal): Promise<Project> { return fetchJson(`/api/projects/${encodeURIComponent(projectId)}`, { signal }); }
   async create(data: { name: string; description?: string; youtubeConnectionId?: string; settings?: Record<string, unknown> }): Promise<Project> {
-    return fetchJson("/api/projects", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
-    });
+    return fetchJson("/api/projects", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
   }
-
   async update(projectId: string, data: { name?: string; description?: string; settings?: Record<string, unknown> }): Promise<Project> {
-    return fetchJson(`/api/projects/${projectId}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
-    });
+    return fetchJson(`/api/projects/${encodeURIComponent(projectId)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
   }
-
-  async remove(projectId: string): Promise<void> {
-    await fetchJson(`/api/projects/${projectId}`, { method: "DELETE" });
+  async remove(projectId: string): Promise<void> { await fetchJson(`/api/projects/${encodeURIComponent(projectId)}`, { method: "DELETE" }); }
+  async getDetails(projectId: string, signal?: AbortSignal): Promise<ProjectWithDetails> {
+    return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/details`, { signal });
   }
-
-  async getDetails(projectId: string): Promise<ProjectWithDetails> {
-    return fetchJson(`/api/projects/${projectId}/details`);
-  }
-
-  async listSources(projectId: string): Promise<ProjectSource[]> {
-    return fetchJson(`/api/projects/${projectId}/sources`);
-  }
-
-  async addSource(projectId: string, videoId: string): Promise<ProjectSource> {
-    return fetchJson(`/api/projects/${projectId}/sources/${videoId}`, { method: "POST" });
-  }
-
+  async listSources(projectId: string): Promise<ProjectSource[]> { return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/sources`); }
+  async addSource(projectId: string, videoId: string): Promise<ProjectSource> { return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/sources/${encodeURIComponent(videoId)}`, { method: "POST" }); }
   async addSourceByUrl(projectId: string, url: string): Promise<ProjectSource> {
-    return fetchJson(`/api/projects/${projectId}/sources/by-url`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url }),
-    });
+    return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/sources/by-url`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) });
   }
-
-  async removeSource(projectId: string, sourceId: string): Promise<void> {
-    await fetchJson(`/api/projects/${projectId}/sources/${sourceId}`, { method: "DELETE" });
-  }
-
+  async removeSource(projectId: string, sourceId: string): Promise<void> { await fetchJson(`/api/projects/${encodeURIComponent(projectId)}/sources/${encodeURIComponent(sourceId)}`, { method: "DELETE" }); }
   async confirmSourceRights(projectId: string, sourceId: string): Promise<ProjectSource> {
-    return fetchJson(`/api/projects/${projectId}/sources/${sourceId}/confirm-rights`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ confirmed: true }),
-    });
+    return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/sources/${encodeURIComponent(sourceId)}/confirm-rights`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirmed: true }) });
   }
-
-  async uploadSourceMedia(
-    projectId: string,
-    sourceId: string,
-    file: File,
-    onProgress?: (progress: number) => void,
-    signal?: AbortSignal,
-  ): Promise<ProjectSource> {
-    const form = new FormData();
-    form.append("file", file);
-
-    // XMLHttpRequest is used only for upload progress; the same-origin proxy
-    // and cookie session remain the authorization boundary.
+  async uploadSourceMedia(projectId: string, sourceId: string, file: File, onProgress?: (progress: number) => void, signal?: AbortSignal): Promise<ProjectSource> {
+    const form = new FormData(); form.append("file", file);
     return new Promise<ProjectSource>((resolve, reject) => {
       const request = new XMLHttpRequest();
-      request.open(
-        "POST",
-        `/api/projects/${encodeURIComponent(projectId)}/sources/${encodeURIComponent(sourceId)}/media`,
-      );
+      request.open("POST", `/api/projects/${encodeURIComponent(projectId)}/sources/${encodeURIComponent(sourceId)}/media`);
       request.withCredentials = true;
       const abortRequest = () => request.abort();
       const cleanup = () => signal?.removeEventListener("abort", abortRequest);
-      if (signal?.aborted) {
-        reject(new DOMException("Upload was cancelled.", "AbortError"));
-        return;
-      }
+      if (signal?.aborted) { reject(new DOMException("Upload was cancelled.", "AbortError")); return; }
       signal?.addEventListener("abort", abortRequest, { once: true });
       request.upload.addEventListener("progress", (event) => {
-        if (event.lengthComputable && event.total > 0) {
-          onProgress?.(Math.min(100, Math.round((event.loaded / event.total) * 100)));
-        }
+        if (event.lengthComputable && event.total > 0) onProgress?.(Math.min(100, Math.round(event.loaded / event.total * 100)));
       });
       request.addEventListener("load", () => {
         cleanup();
-        const response = new Response(request.responseText, {
-          status: request.status,
-          statusText: request.statusText,
-          headers: { "Content-Type": request.getResponseHeader("Content-Type") ?? "application/json" },
-        });
-        if (request.status < 200 || request.status >= 300) {
-          void throwApiError(response, "The original media upload failed.", { redirectOnUnauthorized: true }).catch(reject);
-          return;
-        }
-        try {
-          resolve(JSON.parse(request.responseText) as ProjectSource);
-          onProgress?.(100);
-        } catch {
-          reject(new Error("The server returned an invalid upload response."));
-        }
+        const response = new Response(request.responseText, { status: request.status, statusText: request.statusText, headers: { "Content-Type": request.getResponseHeader("Content-Type") ?? "application/json" } });
+        if (request.status < 200 || request.status >= 300) { void throwApiError(response, "The original media upload failed.", { redirectOnUnauthorized: true }).catch(reject); return; }
+        try { resolve(JSON.parse(request.responseText) as ProjectSource); onProgress?.(100); }
+        catch { reject(new Error("The server returned an invalid upload response.")); }
       });
-      request.addEventListener("error", () => {
-        cleanup();
-        reject(new Error("Upload connection failed. Check your network and try again."));
-      });
-      request.addEventListener("abort", () => {
-        cleanup();
-        reject(new DOMException("Upload was cancelled.", "AbortError"));
-      });
+      request.addEventListener("error", () => { cleanup(); reject(new Error("Upload connection failed. Check your network and try again.")); });
+      request.addEventListener("abort", () => { cleanup(); reject(new DOMException("Upload was cancelled.", "AbortError")); });
       request.send(form);
     });
   }
-
-  async listScenes(projectId: string): Promise<ProjectScene[]> {
-    return fetchJson(`/api/projects/${projectId}/scenes`);
-  }
-
+  async listScenes(projectId: string): Promise<ProjectScene[]> { return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/scenes`); }
   async generateScenes(projectId: string, sourceId: string): Promise<{ status: string; bullJobId?: string; sourceId?: string; message?: string }> {
-    return fetchJson(`/api/projects/${projectId}/scenes/generate/${sourceId}`, { method: "POST" });
+    return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/scenes/generate/${encodeURIComponent(sourceId)}`, { method: "POST" });
   }
-
   async updateScene(projectId: string, sceneId: string, data: { startTime?: number; endTime?: number; status?: string }): Promise<ProjectScene> {
-    return fetchJson(`/api/projects/${projectId}/scenes/${sceneId}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
-    });
+    return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/scenes/${encodeURIComponent(sceneId)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
   }
-
-  async removeScene(projectId: string, sceneId: string): Promise<void> {
-    await fetchJson(`/api/projects/${projectId}/scenes/${sceneId}`, { method: "DELETE" });
-  }
-
-  async listClips(projectId: string): Promise<GeneratedClip[]> {
-    return fetchJson(`/api/projects/${projectId}/clips`);
-  }
-
-  async getClip(projectId: string, clipId: string): Promise<GeneratedClip> {
-    return fetchJson(`/api/projects/${projectId}/clips/${clipId}`);
-  }
-
-  async removeClip(projectId: string, clipId: string): Promise<void> {
-    await fetchJson(`/api/projects/${projectId}/clips/${clipId}`, { method: "DELETE" });
-  }
-
+  async removeScene(projectId: string, sceneId: string): Promise<void> { await fetchJson(`/api/projects/${encodeURIComponent(projectId)}/scenes/${encodeURIComponent(sceneId)}`, { method: "DELETE" }); }
+  async listClips(projectId: string): Promise<GeneratedClip[]> { return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/clips`); }
+  async getClip(projectId: string, clipId: string): Promise<GeneratedClip> { return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/clips/${encodeURIComponent(clipId)}`); }
+  async removeClip(projectId: string, clipId: string): Promise<void> { await fetchJson(`/api/projects/${encodeURIComponent(projectId)}/clips/${encodeURIComponent(clipId)}`, { method: "DELETE" }); }
   async exportClips(projectId: string, sceneIds: string[], config?: { platform?: string; quality?: string; format?: string }): Promise<{ clipIds: string[]; count: number }> {
-    return fetchJson(`/api/projects/${projectId}/clips/export`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sceneIds, ...config }),
-    });
+    return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/clips/export`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sceneIds, ...config }) });
   }
-
-  // ── S-C (C5) — pipeline runs (S-B API) ────────────────────────────────────
-
-  async listRuns(projectId: string): Promise<PipelineRunView[]> {
-    return fetchJson(`/api/projects/${projectId}/pipeline-runs`);
-  }
-
-  async startRun(projectId: string, body: StartPipelineRunBody): Promise<PipelineRunView> {
-    return fetchJson(`/api/projects/${projectId}/pipeline-runs`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-  }
-
-  async getRun(projectId: string, runId: string): Promise<PipelineRunView> {
-    return fetchJson(`/api/projects/${projectId}/pipeline-runs/${encodeURIComponent(runId)}`);
-  }
-
-  async cancelRun(projectId: string, runId: string): Promise<PipelineRunView> {
-    return fetchJson(`/api/projects/${projectId}/pipeline-runs/${encodeURIComponent(runId)}/cancel`, {
-      method: "POST",
-    });
-  }
-
-  // ── S-C (C7) — export packages (FR-017) ───────────────────────────────────
-
-  async listExports(projectId: string): Promise<ExportPackageView[]> {
-    return fetchJson(`/api/projects/${projectId}/exports`);
-  }
-
-  async createExport(projectId: string): Promise<ExportPackageView> {
-    return fetchJson(`/api/projects/${projectId}/exports`, { method: "POST" });
-  }
-
+  async listRuns(projectId: string): Promise<PipelineRunView[]> { return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/pipeline-runs`); }
+  async startRun(projectId: string, body: StartPipelineRunBody): Promise<PipelineRunView> { return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/pipeline-runs`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
+  async getRun(projectId: string, runId: string): Promise<PipelineRunView> { return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/pipeline-runs/${encodeURIComponent(runId)}`); }
+  async cancelRun(projectId: string, runId: string): Promise<PipelineRunView> { return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/pipeline-runs/${encodeURIComponent(runId)}/cancel`, { method: "POST" }); }
+  async listExports(projectId: string): Promise<ExportPackageView[]> { return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/exports`); }
+  async createExport(projectId: string): Promise<ExportPackageView> { return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/exports`, { method: "POST" }); }
   async downloadExport(projectId: string, exportId: string): Promise<{ url: string }> {
-    return fetchJson(
-      `/api/projects/${projectId}/exports/${encodeURIComponent(exportId)}/download`,
-      { method: "POST" },
-    );
+    return fetchJson(`/api/projects/${encodeURIComponent(projectId)}/exports/${encodeURIComponent(exportId)}/download`, { method: "POST" });
   }
 }
