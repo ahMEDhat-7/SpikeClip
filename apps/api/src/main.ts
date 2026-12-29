@@ -104,25 +104,23 @@ async function bootstrap(): Promise<void> {
     SwaggerModule.setup("api/docs", app, document);
   }
 
+  // API processes are worker-free by default. If a legacy combined role is
+  // explicitly configured, it must become ready before HTTP starts accepting
+  // traffic. Dedicated worker processes use worker-main.ts instead.
+  process.env.WORKER_CLASSES ??= "none";
+  const prisma = app.get(PrismaService);
+  const authService = app.get(AuthService);
+  const storage = app.get("STORAGE_SERVICE");
+  const ffmpeg = app.get(FFMPEG_SERVICE);
+  const workersReady = await startWorkers(prisma, authService, storage, ffmpeg);
+  if (!workersReady) {
+    throw new Error("Configured worker classes failed to become ready");
+  }
+
   const port = Number(process.env.PORT || 3001);
   const host = process.env.NODE_ENV === "production" ? "127.0.0.1" : "0.0.0.0";
   await app.listen(port, host);
   logger.log(`API listening on ${host}:${port}`);
-
-  try {
-    const prisma = app.get(PrismaService);
-    const authService = app.get(AuthService);
-    const storage = app.get("STORAGE_SERVICE");
-    const ffmpeg = app.get(FFMPEG_SERVICE);
-    // API processes are worker-free by default. Set WORKER_CLASSES explicitly
-    // only for the legacy combined deployment; dedicated worker processes use
-    // the worker entrypoint and default to all configured classes.
-    process.env.WORKER_CLASSES ??= "none";
-    await startWorkers(prisma, authService, storage, ffmpeg);
-  } catch (error) {
-    logger.error("Worker startup failed", error instanceof Error ? error.stack : String(error));
-    throw error;
-  }
 }
 
 process.on("unhandledRejection", (reason) => {

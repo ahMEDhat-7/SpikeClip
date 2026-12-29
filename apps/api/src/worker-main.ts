@@ -43,7 +43,7 @@ async function bootstrap(): Promise<void> {
   if (ready) {
     logger.log("Worker process ready (classes: " + process.env.WORKER_CLASSES + ")");
   } else {
-    logger.warn("Worker process is degraded; startup recovery failed and reconnect is scheduled");
+    throw new Error("Worker classes failed to become ready; let the process supervisor retry startup");
   }
 }
 
