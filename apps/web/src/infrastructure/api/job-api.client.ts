@@ -83,9 +83,10 @@ export class JobApiClient implements JobApiPort {
     return parseJson<{ jobId: string; clipJobIds: string[] }>(res);
   }
 
-  async getClips(jobId: string): Promise<ClipResponse[]> {
+  async getClips(jobId: string, signal?: AbortSignal): Promise<ClipResponse[]> {
     const res = await fetch(`${API_BASE}/clips/job/${jobId}`, {
       credentials: "include",
+      signal,
     });
 
     if (!res.ok) await throwApiError(res, "Failed to get clips", { redirectOnUnauthorized: true });
