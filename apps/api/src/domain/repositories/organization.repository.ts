@@ -11,6 +11,8 @@ export interface OrganizationMembership {
 
 export interface OrganizationRepository {
   create(data: { name: string }): Promise<Organization>;
+  /** Create the workspace and its first owner in one database transaction. */
+  createWithOwner(data: { name: string; userId: string }): Promise<Organization>;
   findById(id: string): Promise<Organization | null>;
   updateName(id: string, name: string): Promise<Organization>;
   /** Cascades to members, invitations and (via SET NULL) detaches projects. */

@@ -20,6 +20,17 @@ export class PrismaOrganizationRepository implements OrganizationRepository {
     return createOrganization(record);
   }
 
+  async createWithOwner(data: { name: string; userId: string }): Promise<Organization> {
+    const record = await this.prisma.$transaction(async (tx) => {
+      const organization = await tx.organization.create({ data: { name: data.name } });
+      await tx.organizationMember.create({
+        data: { organizationId: organization.id, userId: data.userId, role: "owner" },
+      });
+      return organization;
+    });
+    return createOrganization(record);
+  }
+
   async findById(id: string): Promise<Organization | null> {
     const record = await this.prisma.organization.findUnique({ where: { id } });
     return record ? createOrganization(record) : null;

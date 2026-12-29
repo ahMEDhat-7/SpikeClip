@@ -77,8 +77,7 @@ export class OrganizationService {
 
   async create(userId: string, body: unknown) {
     const { name } = parseInput(CreateOrganizationSchema, body);
-    const organization = await this.orgRepo.create({ name });
-    await this.orgRepo.addMember({ organizationId: organization.id, userId, role: "owner" });
+    const organization = await this.orgRepo.createWithOwner({ name, userId });
     this.logger.log(`organization created id=${organization.id} owner=${userId}`);
     await this.audit.record({
       actorUserId: userId,

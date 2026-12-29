@@ -61,6 +61,13 @@ function makeService(state: FakeOrgState) {
       state.orgs.set(org.id, org);
       return org;
     },
+    createWithOwner: async (data) => {
+      seq += 1;
+      const org = createOrganization({ id: `org-new-${seq}`, name: data.name, createdAt: iso(), updatedAt: iso() });
+      state.orgs.set(org.id, org);
+      state.members.push(createOrganizationMember({ id: `m-owner-${seq}`, organizationId: org.id, userId: data.userId, role: "owner", createdAt: iso(), updatedAt: iso() }));
+      return org;
+    },
     findById: async (id) => state.orgs.get(id) ?? null,
     updateName: async (id, name) => {
       const org = state.orgs.get(id);
