@@ -125,6 +125,7 @@ export class EditApiClient {
   async getRender(
     clipId: string,
     renderId: string,
+    signal?: AbortSignal,
   ): Promise<{
     readonly id: string;
     readonly status: string;
@@ -135,6 +136,7 @@ export class EditApiClient {
   }> {
     return request(
       `/api/v1/clips/${encodeURIComponent(clipId)}/renders/${encodeURIComponent(renderId)}`,
+      { signal },
     );
   }
 
