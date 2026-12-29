@@ -1,5 +1,6 @@
 import { Worker, Queue, UnrecoverableError, type Job } from "bullmq";
 import {
+  AUTO_STAGES,
   PipelineRunStatus,
   QueueName,
   StageExecutionStatus,

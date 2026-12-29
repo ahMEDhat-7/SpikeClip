@@ -1,3 +1,25 @@
+
+describe("pipeline stage queue contract", () => {
+  it("accepts only the supported v1 payload with a known stage and UUID", () => {
+    expect(isStageJobData({
+      schemaVersion: 1,
+      runId: "00000000-0000-4000-8000-000000000001",
+      stage: "acquisition",
+    })).toBe(true);
+  });
+
+  it.each([
+    { runId: "not-a-uuid", stage: "acquisition", schemaVersion: 1 },
+    { runId: "00000000-0000-4000-8000-000000000001", stage: "unknown", schemaVersion: 1 },
+    { runId: "00000000-0000-4000-8000-000000000001", stage: "acquisition", schemaVersion: 2 },
+    { runId: "00000000-0000-4000-8000-000000000001", stage: "acquisition", schemaVersion: 1, extra: true },
+    null,
+    [],
+  ])("rejects malformed or unsupported payloads", (payload) => {
+    expect(isStageJobData(payload)).toBe(false);
+  });
+});
+
 import { UnrecoverableError } from "bullmq";
 import { processStageJob, type PipelineJobDeps, type StageJobData } from "../pipeline.worker";
 import type { PrismaService } from "../../database/prisma.service";
