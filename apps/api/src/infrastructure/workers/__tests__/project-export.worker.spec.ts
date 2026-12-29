@@ -50,16 +50,26 @@ function makeHarness(options: {
     status: string;
     outputStorageKey: string | null;
     fileUrl: string | null;
+    projectId: string;
+    sourceId: string;
+    sceneId: string;
   } = {
     status: ClipStatus.PENDING,
     outputStorageKey: null,
     fileUrl: null,
+    projectId: "project-1",
+    sourceId: "source-1",
+    sceneId: "scene-1",
   };
 
   const prisma = {
     generatedClip: {
-      findUnique: jest.fn(async ({ select }: { select?: Record<string, boolean> }) =>
-        select?.projectId ? { projectId: "project-1", sourceId: "source-1", sceneId: "scene-1" } : { ...state }),
+      findUnique: jest.fn(async (_args?: { select?: Record<string, boolean> }) => {
+        if (options.rejectVerificationRead && state.status === ClipStatus.PROCESSING) {
+          throw new Error("database unavailable");
+        }
+        return { ...state };
+      }),
       update: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
         if (data.status === ClipStatus.COMPLETED) {
           if (options.commitCompletionThenReject) {
@@ -72,10 +82,6 @@ function makeHarness(options: {
         }
         Object.assign(state, data);
         return { id: "clip-1", ...state };
-      }),
-      findUnique: jest.fn(async () => {
-        if (options.rejectVerificationRead) throw new Error("database unavailable");
-        return { ...state };
       }),
     },
     projectScene: {
@@ -142,9 +148,10 @@ describe("ProjectExportWorker artifact lifecycle", () => {
 
   it("rejects a clip/project/source/scene mismatch before changing clip state", async () => {
     const harness = makeHarness();
-    harness.prisma.generatedClip.findUnique.mockResolvedValueOnce({
-      projectId: "another-project", sourceId: "source-1", sceneId: "scene-1",
-    });
+    harness.prisma.generatedClip.findUnique.mockImplementationOnce(async () => ({
+      ...harness.state,
+      projectId: "another-project",
+    }));
     await expect(harness.worker.processor(harness.job)).rejects.toThrow("Project-export resource scope mismatch");
     expect(harness.prisma.generatedClip.update).not.toHaveBeenCalled();
     expect(harness.storage.createReadStream).not.toHaveBeenCalled();
