@@ -410,7 +410,7 @@ export class OrganizationService {
     }
     const { member, wasMember } = accepted;
     if (!wasMember) {
-      this.logger.log(`invitation accepted org=${organization.id} user=${userId} role=${role}`);
+      this.logger.log(`invitation accepted org=${organization.id} user=${userId} role=${member.role}`);
     }
     await this.audit.record({
       actorUserId: userId,
@@ -430,6 +430,7 @@ export class OrganizationService {
       throw new ConflictException(`Invitation is already ${invitation.status}`);
     }
     const rejected = await this.invitationRepo.resolve(invitation.id, "rejected");
+    if (rejected === null) throw new ConflictException("This invitation is no longer available");
     this.logger.log(`invitation rejected org=${invitation.organizationId} user=${userId}`);
     await this.audit.record({
       actorUserId: userId,

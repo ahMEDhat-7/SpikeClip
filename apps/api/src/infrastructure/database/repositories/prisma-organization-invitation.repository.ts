@@ -4,6 +4,7 @@ import { PrismaService } from "../prisma.service";
 import {
   OrganizationInvitation,
   createOrganizationInvitation,
+  createOrganizationMember,
 } from "../../../domain/entities/organization.entity";
 import type {
   OrganizationInvitationRepository,
@@ -84,11 +85,13 @@ export class PrismaOrganizationInvitationRepository implements OrganizationInvit
     return record ? createOrganizationInvitation(record) : null;
   }
 
-  async resolve(id: string, status: ResolvableInvitationStatus): Promise<OrganizationInvitation> {
-    const record = await this.prisma.organizationInvitation.update({
-      where: { id },
+  async resolve(id: string, status: ResolvableInvitationStatus): Promise<OrganizationInvitation | null> {
+    const result = await this.prisma.organizationInvitation.updateMany({
+      where: { id, status: "pending" },
       data: { status, resolvedAt: new Date() },
     });
-    return createOrganizationInvitation(record);
+    if (result.count === 0) return null;
+    const record = await this.prisma.organizationInvitation.findUnique({ where: { id } });
+    return record ? createOrganizationInvitation(record) : null;
   }
 }

@@ -177,7 +177,7 @@ function makeService(state: FakeOrgState) {
       ) ?? null,
     resolve: async (id, status) => {
       const idx = state.invitations.findIndex((i) => i.id === id);
-      if (idx < 0) throw new Error("resolve on missing invitation");
+      if (idx < 0 || !state.invitations[idx]?.isPending()) return null;
       const updated = createOrganizationInvitation({
         ...state.invitations[idx].toRaw(),
         status,

@@ -27,5 +27,5 @@ export interface OrganizationInvitationRepository {
   findPendingByOrganization(organizationId: string): Promise<OrganizationInvitation[]>;
   /** Duplicate guard: one live invitation per (organization, email). */
   findPendingForEmail(organizationId: string, email: string): Promise<OrganizationInvitation | null>;
-  resolve(id: string, status: ResolvableInvitationStatus): Promise<OrganizationInvitation>;
+  resolve(id: string, status: ResolvableInvitationStatus): Promise<OrganizationInvitation | null>;
 }
