@@ -24,7 +24,10 @@ incident below lists its first command.
 | Nginx (public port 80 → web + `/api/` → API)             | system nginx, config `docker/nginx.conf` | `sudo systemctl reload nginx`                                       | `/var/log/nginx/error.log`                    |
 
 Dev machine equivalents: `pnpm dev:api` / `pnpm dev:web` (they read
-`apps/api/.env`).
+`apps/api/.env`). The example env keeps `WORKER_CLASSES=all` for combined local
+development. To run roles separately after building, set `WORKER_CLASSES=none`
+for the API and start the worker with `WORKER_CLASSES=network` (or another
+class) via `pnpm --filter @spikeclip/api start:worker`.
 
 **Startup verification:** the API log should show Nest startup and the API listener; it must not start BullMQ consumers. The worker log should show `Worker process ready (classes: ...)` only after configured workers and pipeline recovery have initialized. A worker startup recovery failure is logged as degraded and retried. Check both units independently with `systemctl status spikeclips-api spikeclips-worker`.
 
