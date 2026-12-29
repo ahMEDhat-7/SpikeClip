@@ -156,7 +156,7 @@ export async function startWorkers(
   storage: StorageService,
   ffmpeg?: FfmpegService,
   options?: { classes?: readonly WorkerClass[] }
- ): Promise<boolean> {
+): Promise<boolean> {
   isShuttingDown = false;
   // Explicit classes (tests, future orchestrators) win over the env; a
   // malformed WORKER_CLASSES throws here so a typo can never silently

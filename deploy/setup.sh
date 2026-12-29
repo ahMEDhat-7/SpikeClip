@@ -93,6 +93,7 @@ sudo cp /home/spikeclip/SpikeClip/deploy/spikeclip-api.service /etc/systemd/syst
 sudo cp /home/spikeclip/SpikeClip/deploy/spikeclip-worker.service /etc/systemd/system/
 sudo cp /home/spikeclip/SpikeClip/deploy/spikeclip-web.service /etc/systemd/system/
 sudo systemctl daemon-reload
+sudo systemctl enable spikeclips-api spikeclips-worker spikeclips-web
 
 # ── 12. Configure .env ──
 echo "[12/13] Configuring environment..."

@@ -104,8 +104,6 @@ async function bootstrap(): Promise<void> {
   await app.listen(port, host);
   logger.log(`API listening on ${host}:${port}`);
 
-  // API processes default to no worker classes. Set WORKER_CLASSES explicitly
-  // only for a legacy combined deployment; dedicated workers use worker-main.
   try {
     const prisma = app.get(PrismaService);
     const authService = app.get(AuthService);

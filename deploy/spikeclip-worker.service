@@ -1,6 +1,6 @@
 [Unit]
 Description=SpikeClip Background Workers
-After=network.target docker.service spikeclips-api.service
+After=network.target docker.service
 Requires=docker.service
 
 [Service]
@@ -24,7 +24,6 @@ KillMode=mixed
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=/tmp/spikeclip-clips
 PrivateTmp=yes
 
 [Install]
