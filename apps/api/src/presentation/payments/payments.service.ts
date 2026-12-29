@@ -4,6 +4,7 @@ import Stripe from "stripe";
 import { UserRepository, USER_REPOSITORY } from "../../domain/repositories/user.repository";
 import { Inject } from "@nestjs/common";
 import { PlanTier, type PlanTierValue, PLAN_LIMITS, BillingInterval } from "@spikeclip/shared";
+import { PrismaService } from "../../infrastructure/database/prisma.service";
 
 const PLACEHOLDER_PRICE_IDS = new Set(["price_pro_monthly", "price_pro_yearly", "price_team_monthly", "price_team_yearly"]);
 
@@ -24,7 +25,8 @@ export class PaymentsService {
   private readonly stripe: Stripe | null;
 
   constructor(
-    @Inject(USER_REPOSITORY) private readonly userRepository: UserRepository
+    @Inject(USER_REPOSITORY) private readonly userRepository: UserRepository,
+    private readonly prisma: PrismaService,
   ) {
     const secretKey = process.env.STRIPE_SECRET_KEY;
     if (!secretKey) {
@@ -114,6 +116,81 @@ export class PaymentsService {
   }
 
   async handleWebhook(event: Stripe.Event): Promise<void> {
+    if (!this.stripe) {
+      this.logger.warn("Stripe not configured — ignoring webhook event");
+      return;
+    }
+
+    const now = new Date();
+    const leaseUntil = new Date(now.getTime() + 5 * 60 * 1000);
+    let claimed = false;
+    try {
+      await this.prisma.stripeWebhookEvent.create({
+        data: {
+          eventId: event.id,
+          eventType: event.type,
+          stripeCreatedAt: new Date(event.created * 1000),
+          status: "processing",
+          attempts: 1,
+          leaseUntil,
+        },
+      });
+      claimed = true;
+    } catch (error) {
+      // A unique-key conflict means Stripe redelivered the same event. Only a
+      // failed or expired processing lease may be reclaimed; processed events
+      // and actively handled deliveries are acknowledged without side effects.
+      const code = typeof error === "object" && error !== null && "code" in error
+        ? (error as { code?: unknown }).code
+        : undefined;
+      if (code !== "P2002") throw error;
+      const result = await this.prisma.stripeWebhookEvent.updateMany({
+        where: {
+          eventId: event.id,
+          OR: [
+            { status: "failed" },
+            { status: "processing", leaseUntil: { lt: now } },
+          ],
+        },
+        data: {
+          eventType: event.type,
+          stripeCreatedAt: new Date(event.created * 1000),
+          status: "processing",
+          attempts: { increment: 1 },
+          leaseUntil,
+          lastError: null,
+        },
+      });
+      claimed = result.count === 1;
+    }
+
+    if (!claimed) {
+      this.logger.debug(`Acknowledging duplicate/in-flight Stripe event ${event.id}`);
+      return;
+    }
+
+    try {
+      await this.processWebhookEvent(event);
+      await this.prisma.stripeWebhookEvent.updateMany({
+        where: { eventId: event.id, status: "processing" },
+        data: { status: "processed", processedAt: new Date(), leaseUntil: null, lastError: null },
+      });
+    } catch (error) {
+      await this.prisma.stripeWebhookEvent.updateMany({
+        where: { eventId: event.id, status: "processing" },
+        data: {
+          status: "failed",
+          leaseUntil: null,
+          lastError: error instanceof Error ? error.constructor.name.slice(0, 80) : "UnknownError",
+        },
+      }).catch((ledgerError: unknown) => {
+        this.logger.error(`Could not persist Stripe webhook failure state for ${event.id}: ${ledgerError instanceof Error ? ledgerError.constructor.name : "UnknownError"}`);
+      });
+      throw error;
+    }
+  }
+
+  private async processWebhookEvent(event: Stripe.Event): Promise<void> {
     if (!this.stripe) {
       this.logger.warn("Stripe not configured — ignoring webhook event");
       return;

@@ -674,3 +674,22 @@ model OutboxEvent {
   @@index([status, leaseUntil])
   @@index([aggregateId, createdAt])
 }
+
+
+/// Durable idempotency ledger for verified Stripe webhook deliveries.
+/// Processing leases allow recovery after a process dies mid-handler.
+model StripeWebhookEvent {
+  eventId       String    @id
+  eventType     String
+  stripeCreatedAt DateTime?
+  status        String    @default("processing") // processing | processed | failed
+  attempts      Int       @default(1)
+  leaseUntil    DateTime?
+  lastError     String?
+  processedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([status, leaseUntil])
+  @@index([eventType, createdAt])
+}
