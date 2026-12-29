@@ -96,6 +96,7 @@ describe("class profiles (ARCHITECTURE.md §4)", () => {
         "projectExport",
         "render",
         "retention",
+        "outboxRelay",
         "sceneGeneration",
         "source",
       ].sort(),
