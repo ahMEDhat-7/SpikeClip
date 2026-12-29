@@ -164,3 +164,25 @@ export function queuesForClasses(classes: readonly WorkerClass[]): Set<QueueName
   }
   return queues;
 }
+
+
+/**
+ * Parse a worker concurrency setting with a conservative hard ceiling.
+ * Invalid operator input fails startup instead of silently creating an
+ * unbounded worker pool that can exhaust a small staging/production host.
+ */
+export function parseWorkerConcurrency(
+  raw: string | undefined,
+  fallback: number,
+  maximum = 8,
+): number {
+  if (!Number.isSafeInteger(fallback) || fallback < 1 || fallback > maximum) {
+    throw new Error("Worker concurrency fallback must be within the configured maximum.");
+  }
+  if (raw === undefined || raw.trim() === "") return fallback;
+  const parsed = Number(raw.trim());
+  if (!Number.isSafeInteger(parsed) || parsed < 1 || parsed > maximum) {
+    throw new Error(`Worker concurrency must be an integer between 1 and ${maximum}.`);
+  }
+  return parsed;
+}
