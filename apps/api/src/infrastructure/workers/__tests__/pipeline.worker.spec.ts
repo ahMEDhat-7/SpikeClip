@@ -198,6 +198,13 @@ describe("processStageJob", () => {
   it("runs the stage, records the artifact and advances to the next stage", async () => {
     const prisma = createPrismaMock();
     prisma.pipelineRun.findUnique.mockResolvedValue(activeRun());
+    const txOutboxCreate = jest.fn().mockResolvedValue({ id: "outbox-advance" });
+    prisma.$transaction.mockImplementation(async (callback: (tx: unknown) => Promise<unknown>) =>
+      callback({
+        pipelineRun: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+        outboxEvent: { create: txOutboxCreate },
+      }),
+    );
     const deps = depsWith(prisma);
 
     await expect(processStageJob(deps, JOB)).resolves.toBe(true);
@@ -226,12 +233,17 @@ describe("processStageJob", () => {
     });
     expect(completedCall?.[0].data.errorMessage).toBeNull();
 
-    // Chain: the NEXT auto stage is enqueued with its deterministic jobId.
-    expect(deps.queue.add).toHaveBeenCalledWith(
-      "stage",
-      { schemaVersion: 1, runId: RUN_ID, stage: "boundary-optimization" },
-      expect.objectContaining({ jobId: `${RUN_ID}-boundary-optimization` }),
-    );
+    // Chain: the NEXT auto stage is committed to the outbox atomically.
+    expect(txOutboxCreate).toHaveBeenCalledWith({
+      data: {
+        eventType: "pipeline.stage.requested",
+        aggregateId: RUN_ID,
+        schemaVersion: 1,
+        dedupeKey: `pipeline:${RUN_ID}:boundary-optimization:v1`,
+        payload: { schemaVersion: 1, runId: RUN_ID, stage: "boundary-optimization" },
+      },
+    });
+    expect(deps.queue.add).not.toHaveBeenCalled();
   });
 
   it("records a transient failure without failing the run (retry budget intact)", async () => {
