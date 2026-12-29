@@ -398,6 +398,8 @@ function EditorContent() {
     if (RENDER_TERMINAL_STATUSES.has(renderJob.status)) return;
 
     let cancelled = false;
+    let polling = false;
+    const pollController = new AbortController();
     let stream: EventSource | null = null;
     let pollTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -418,10 +420,14 @@ function EditorContent() {
     };
 
     const poll = async (): Promise<void> => {
+      if (cancelled || polling) return;
+      polling = true;
       try {
-        apply(await editApi.getRender(clipId, renderJob.id));
+        apply(await editApi.getRender(clipId, renderJob.id, pollController.signal));
       } catch {
         // Transient read failure — the next tick retries.
+      } finally {
+        polling = false;
       }
     };
 
@@ -454,6 +460,7 @@ function EditorContent() {
 
     return () => {
       cancelled = true;
+      pollController.abort();
       stream?.close();
       if (pollTimer !== null) clearInterval(pollTimer);
     };
