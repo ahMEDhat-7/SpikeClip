@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma.service";
 import {
@@ -8,6 +9,10 @@ import type {
   OrganizationInvitationRepository,
   ResolvableInvitationStatus,
 } from "../../../domain/repositories/organization-invitation.repository";
+
+function hashInvitationToken(token: string): string {
+  return createHash("sha256").update(token, "utf8").digest("hex");
+}
 
 @Injectable()
 export class PrismaOrganizationInvitationRepository implements OrganizationInvitationRepository {
@@ -21,12 +26,12 @@ export class PrismaOrganizationInvitationRepository implements OrganizationInvit
     invitedByUserId: string;
     expiresAt: Date;
   }): Promise<OrganizationInvitation> {
-    const record = await this.prisma.organizationInvitation.create({ data });
+    const record = await this.prisma.organizationInvitation.create({ data: { ...data, token: hashInvitationToken(data.token) } });
     return createOrganizationInvitation(record);
   }
 
   async findByToken(token: string): Promise<OrganizationInvitation | null> {
-    const record = await this.prisma.organizationInvitation.findUnique({ where: { token } });
+    const record = await this.prisma.organizationInvitation.findUnique({ where: { token: hashInvitationToken(token) } });
     return record ? createOrganizationInvitation(record) : null;
   }
 
