@@ -19,11 +19,9 @@ for role in network compute render package maintenance; do
   sudo systemctl start "spikeclips-worker@${role}"
 done
 
-echo "Starting API server..."
-sudo systemctl start spikeclip-api
 
 echo "Starting web server..."
-sudo systemctl start spikeclip-web
+sudo systemctl start spikeclips-web
 
 echo "Starting Nginx..."
 sudo systemctl start nginx
