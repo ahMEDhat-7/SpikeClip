@@ -223,7 +223,10 @@ function scheduleReconnect(
       } else {
         scheduleReconnect(prisma, authService, storage, ffmpeg);
       }
-    })();
+    })().catch((error: unknown) => {
+      logger.error("Unexpected worker reconnect failure:", error);
+      if (!isShuttingDown) scheduleReconnect(prisma, authService, storage, ffmpeg);
+    });
   }, 10_000);
 }
 
