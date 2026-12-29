@@ -127,7 +127,7 @@ export class BullMQQueueService implements QueueService, OnModuleDestroy {
     // Unique id per request (same rationale as transcription): a deterministic
     // id would silently drop a re-request while a failed job lingers. The
     // worker is idempotent instead — a package already `ready` is skipped.
-    const bullJobId = `exportpkg-${data.exportId}-${randomUUID().slice(0, 8)}`;
+    const bullJobId = `exportpkg-${data.exportId}`;
     await this.exportPackageQueue.add("build-package", data, {
       jobId: bullJobId,
       attempts: 3,
