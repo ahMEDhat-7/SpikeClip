@@ -1,3 +1,4 @@
+import { PlanTier, type PlanTierValue } from "@spikeclip/shared";
 import {
   AuthApiPort,
   CredentialsInput,
@@ -67,8 +68,8 @@ function parseUserResponse(value: unknown): UserResponse {
     scenesLimit: value.scenesLimit,
     clipsUsed: value.clipsUsed,
     clipsLimit: value.clipsLimit,
-    ...(value.preferredLocale === undefined ? {} : { preferredLocale: value.preferredLocale }),
-    createdAt: value.createdAt,
+    ...(value.preferredLocale === undefined ? {} : { preferredLocale: value.preferredLocale as "en" | "ar" }),
+    createdAt,
   };
 }
 
