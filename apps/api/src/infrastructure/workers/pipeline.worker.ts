@@ -300,7 +300,63 @@ export function startPipelineOutboxRelay(
   let inFlight: Promise<void> | null = null;
   let stopped = false;
 
+  const reconcileDelivered = async (): Promise<void> => {
+    const rows = await prisma.outboxEvent.findMany({
+      where: { eventType: "pipeline.stage.requested", status: "delivered" },
+      orderBy: [{ deliveredAt: "asc" }, { createdAt: "asc" }],
+      take: OUTBOX_BATCH_SIZE,
+      select: { id: true, payload: true },
+    });
+    for (const row of rows) {
+      if (!isStageJobData(row.payload)) continue;
+      const jobId = row.payload.runId + "-" + row.payload.stage;
+      if (await producer.getJob(jobId)) continue;
+
+      const execution = await prisma.stageExecution.findFirst({
+        where: { runId: row.payload.runId, stage: row.payload.stage },
+        select: { status: true, leaseExpiresAt: true },
+      });
+      if (!execution || execution.status === StageExecutionStatus.COMPLETED ||
+          execution.status === StageExecutionStatus.CANCELLED ||
+          execution.status === StageExecutionStatus.FAILED ||
+          execution.status === "skipped") continue;
+
+      const now = new Date();
+      if (execution.status === StageExecutionStatus.RUNNING &&
+          execution.leaseExpiresAt !== null && execution.leaseExpiresAt > now) continue;
+
+      if (execution.status === StageExecutionStatus.RUNNING) {
+        const reclaimed = await prisma.stageExecution.updateMany({
+          where: {
+            runId: row.payload.runId,
+            stage: row.payload.stage,
+            status: StageExecutionStatus.RUNNING,
+            OR: [{ leaseExpiresAt: null }, { leaseExpiresAt: { lte: now } }],
+          },
+          data: {
+            status: StageExecutionStatus.PENDING,
+            claimToken: null,
+            leaseExpiresAt: null,
+            heartbeatAt: null,
+          },
+        });
+        if (reclaimed.count !== 1) continue;
+      }
+
+      await prisma.outboxEvent.updateMany({
+        where: { id: row.id, status: "delivered" },
+        data: {
+          status: "pending",
+          availableAt: now,
+          deliveredAt: null,
+          lastError: "Redis delivery missing; reconciled from durable stage state",
+        },
+      });
+    }
+  };
+
   const drain = async (): Promise<void> => {
+    await reconcileDelivered();
     const token = randomUUID();
     const rows = await prisma.$transaction(async (tx) =>
       tx.$queryRawUnsafe<PipelineOutboxRow[]>(
