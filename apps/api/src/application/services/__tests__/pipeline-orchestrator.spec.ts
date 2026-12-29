@@ -401,7 +401,7 @@ describe("recoverInflightRuns", () => {
     expect(queue.add).not.toHaveBeenCalled();
   });
 
-  it("re-enqueues the first non-terminal stage", async () => {
+  it("persists an outbox event for the first non-terminal stage", async () => {
     prisma.pipelineRun.findMany.mockResolvedValue([
       {
         id: RUN_ID,
@@ -416,12 +416,14 @@ describe("recoverInflightRuns", () => {
     const recovered = await recoverInflightRuns(depsWith(prisma, queue));
 
     expect(recovered).toBe(1);
-    expect(queue.add).toHaveBeenCalledTimes(1);
-    expect(queue.add).toHaveBeenCalledWith(
-      "stage",
-      { runId: RUN_ID, stage: "preparation" },
-      expect.objectContaining({ jobId: `${RUN_ID}-preparation` }),
-    );
+    expect(prisma.outboxEvent.create).toHaveBeenCalledTimes(1);
+    expect(prisma.outboxEvent.create.mock.calls[0][0].data).toMatchObject({
+      eventType: "pipeline.stage.requested",
+      aggregateId: RUN_ID,
+      schemaVersion: 1,
+      payload: { schemaVersion: 1, runId: RUN_ID, stage: "preparation" },
+    });
+    expect(queue.add).not.toHaveBeenCalled();
   });
 
   it("hands a crashed RUNNING stage back to pending before re-enqueueing", async () => {
@@ -439,7 +441,8 @@ describe("recoverInflightRuns", () => {
       where: { runId: RUN_ID, stage: "acquisition", status: StageExecutionStatus.RUNNING },
       data: { status: StageExecutionStatus.PENDING },
     });
-    expect(queue.add).toHaveBeenCalledTimes(1);
+    expect(prisma.outboxEvent.create).toHaveBeenCalledTimes(1);
+    expect(queue.add).not.toHaveBeenCalled();
   });
 
   it("continues recovery beyond the first 100 active runs", async () => {
@@ -464,7 +467,7 @@ describe("recoverInflightRuns", () => {
       skip: 1,
       take: 100,
     });
-    expect(queue.add).toHaveBeenCalledTimes(101);
+    expect(prisma.outboxEvent.create).toHaveBeenCalledTimes(101);
   });
 
   it("returns 0 when there is nothing in flight", async () => {
