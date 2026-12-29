@@ -29,7 +29,17 @@ import { publishClipProgress } from "../redis/progress-publisher";
 import { isClipExportJobContract } from "./queue-payload-contracts";
 
 const execFileAsync = promisify(execFile);
+const FFMPEG_TIMEOUT_MS = 10 * 60 * 1_000;
+const FFMPEG_MAX_BUFFER_BYTES = 8 * 1024 * 1024;
 const TMP_DIR = "/tmp/spikeclips-export";
+
+async function runFfmpeg(args: string[]): Promise<{ stdout: string; stderr: string }> {
+  return execFileAsync("ffmpeg", args, {
+    timeout: FFMPEG_TIMEOUT_MS,
+    killSignal: "SIGTERM",
+    maxBuffer: FFMPEG_MAX_BUFFER_BYTES,
+  });
+}
 
 interface ClipExportJobData {
   jobId: string;
@@ -128,7 +138,7 @@ export function createClipWorker(
 
         if (usedSharedSource && sourceKey) {
           const offset = Math.max(0, startTime - sourceStart);
-          await execFileAsync("ffmpeg", [
+          await runFfmpeg([
             "-y",
             "-ss", String(offset),
             "-i", sourceKey,
