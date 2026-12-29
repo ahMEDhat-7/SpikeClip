@@ -88,6 +88,6 @@ describe("useExportClips", () => {
     });
 
     expect(result.current.clips).toHaveLength(1);
-    expect(mockJobApi.getClips).toHaveBeenCalledWith("job-123");
+    expect(mockJobApi.getClips).toHaveBeenCalledWith("job-123", expect.any(AbortSignal));
   });
 });
