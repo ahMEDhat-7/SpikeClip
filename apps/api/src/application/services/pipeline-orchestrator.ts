@@ -336,6 +336,10 @@ export async function cancelRun(
       where: { runId, status: { in: NON_TERMINAL_STAGE_STATUSES } },
       data: { status: StageExecutionStatus.CANCELLED, completedAt: new Date() },
     }),
+    prisma.outboxEvent.updateMany({
+      where: { aggregateId: runId, eventType: "pipeline.stage.requested", status: "pending" },
+      data: { status: "cancelled", lastError: "Pipeline run cancelled" },
+    }),
   ]);
   logger.log(`Pipeline run ${runId} cancelled`);
   return { status: PipelineRunStatus.CANCELLED, alreadyTerminal: false };
