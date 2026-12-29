@@ -9,7 +9,7 @@ docker compose up -d postgres redis minio
 echo "Waiting for services to become healthy..."
 for service in postgres redis minio; do
   for attempt in $(seq 1 30); do
-    status="$(docker compose ps --format json "$service" 2>/dev/null | grep -o '"Health":"healthy"' || true)"
+    status="$(docker compose ps --format '{{.Health}}' "$service" 2>/dev/null | grep -x healthy || true)"
     [ -n "$status" ] && break
     [ "$attempt" -lt 30 ] || { echo "Infrastructure service $service did not become healthy" >&2; exit 1; }
     sleep 2

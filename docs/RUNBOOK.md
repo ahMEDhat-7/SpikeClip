@@ -19,7 +19,7 @@ incident below lists its first command.
 | -------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------- | --------------------------------------------- |
 | PostgreSQL 18, Redis 8, MinIO                            | Docker Compose (`docker-compose.yml`)    | `docker compose up -d postgres redis minio` (see `scripts/prod.sh`) | `docker compose logs -f postgres redis minio` |
 | API (NestJS, port 3001, binds `127.0.0.1` in production; no workers) | systemd `spikeclips-api` | `sudo systemctl start\|stop\|restart spikeclips-api` | `journalctl -u spikeclips-api -f` |
-| Workers (BullMQ consumers; no HTTP listener) | systemd template `spikeclips-worker@.service` | `sudo systemctl start\|stop\|restart spikeclips-worker@{network,compute,render,package}` | `journalctl -u spikeclips-worker@network -f` (replace class as needed) |
+| Workers (BullMQ consumers; no HTTP listener) | systemd template `spikeclips-worker@.service` | `sudo systemctl start\|stop\|restart spikeclips-worker@{network,compute,render,package,maintenance}` | `journalctl -u spikeclips-worker@network -f` (replace class as needed) |
 | Web (Next.js, port 3000) | systemd `spikeclips-web` | `sudo systemctl start\|stop\|restart spikeclips-web` | `journalctl -u spikeclips-web -f` |
 | Nginx (public port 80 → web + `/api/` → API)             | system nginx, config `docker/nginx.conf` | `sudo systemctl reload nginx`                                       | `/var/log/nginx/error.log`                    |
 
@@ -30,7 +30,7 @@ instance sets its own class (`network`, `compute`, `render`, `package`, or `main
 resource-heavy work can be placed and scaled independently. For local testing,
 run `WORKER_CLASSES=network pnpm --filter @spikeclip/api start:worker`.
 
-**Startup verification:** the API log should show Nest startup and the API listener; it must not start BullMQ consumers. The worker log should show `Worker process ready (classes: ...)` only after configured workers and pipeline recovery have initialized. A worker startup recovery failure is logged as degraded and retried. Check both units independently with `systemctl status spikeclips-api spikeclips-worker@network spikeclips-worker@compute spikeclips-worker@render spikeclips-worker@package spikeclips-worker@maintenance`.
+**Startup verification:** the API log should show Nest startup and the API listener; it must not start BullMQ consumers. The worker log should show `Worker process ready (classes: ...)` only after configured workers and pipeline recovery have initialized. A worker startup recovery failure is logged as degraded and retried. Check both units independently with `systemctl status spikeclips-api spikeclips-worker@network spikeclips-worker@compute spikeclips-worker@render spikeclips-worker@package spikeclips-worker@maintenance spikeclips-worker@maintenance`.
 
 ---
 
