@@ -73,6 +73,7 @@ The same-origin API proxy is implemented at `/api/[...path]`. Locale routing, na
 - Project list/source/scene/clip/export reads, job history and studio project reads, and authenticated profile reads now expose optional AbortSignal contracts; auth and job-history hooks cancel obsolete reads.
 - Export clip-list hydration is abortable; untrusted SSE progress messages are validated for job identity, finite 0–100 progress, step and optional clip ID before changing UI state.
 - Stable Playwright selectors are exposed on project workspace sections and editor workspace/preview. These are test hooks, not evidence that browser acceptance has been completed.
+- Project load failures now expose an explicit retry action and localized English/Arabic labels, keeping users on the affected project instead of forcing navigation away.
 
 ## Required work still open before calling the frontend plan complete
 
