@@ -45,9 +45,10 @@ export class JobApiClient implements JobApiPort {
     return parseJson<JobResponse>(res);
   }
 
-  async getJobs(): Promise<JobResponse[]> {
+  async getJobs(signal?: AbortSignal): Promise<JobResponse[]> {
     const res = await fetch(`${API_BASE}/jobs`, {
       credentials: "include",
+      signal,
     });
 
     if (!res.ok) await throwApiError(res, "Failed to get jobs", { redirectOnUnauthorized: true });
@@ -162,9 +163,10 @@ export class JobApiClient implements JobApiPort {
     if (!res.ok) await throwApiError(res, "Failed to save revisions", { redirectOnUnauthorized: true });
   }
 
-  async getProject(jobId: string): Promise<{ project: Record<string, unknown> | null }> {
+  async getProject(jobId: string, signal?: AbortSignal): Promise<{ project: Record<string, unknown> | null }> {
     const res = await fetch(`${API_BASE}/studio/${jobId}/project`, {
       credentials: "include",
+      signal,
     });
 
     if (!res.ok) await throwApiError(res, "Failed to get project", { redirectOnUnauthorized: true });
