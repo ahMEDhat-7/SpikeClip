@@ -1,4 +1,4 @@
-import { Controller, Get } from "@nestjs/common";
+import { Controller, Get, ServiceUnavailableException } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiResponse } from "@nestjs/swagger";
 import { HealthService } from "./health.service";
 import { Public } from "../infrastructure/auth/public.decorator";
@@ -8,22 +8,26 @@ import { Public } from "../infrastructure/auth/public.decorator";
 export class HealthController {
   constructor(private readonly healthService: HealthService) {}
 
+  /** Process-only liveness: never depends on external services. */
   @Public()
-  @Get()
-  @ApiOperation({ summary: "Health check", description: "Returns API status, timestamp, and uptime." })
-  @ApiResponse({
-    status: 200,
-    description: "API is healthy",
-    schema: {
-      type: "object",
-      properties: {
-        status: { type: "string", example: "ok" },
-        timestamp: { type: "string", example: "2026-07-11T12:00:00.000Z" },
-        uptime: { type: "number", example: 123.456 },
-      },
-    },
-  })
-  check() {
-    return this.healthService.check();
+  @Get(["", "live"])
+  @ApiOperation({ summary: "Liveness probe", description: "Confirms that the API process is running." })
+  @ApiResponse({ status: 200, description: "API process is alive" })
+  live() {
+    return this.healthService.live();
+  }
+
+  /** Dependency readiness: deliberately returns no internal topology or queue counts. */
+  @Public()
+  @Get("ready")
+  @ApiOperation({ summary: "Readiness probe", description: "Confirms that required API dependencies are available." })
+  @ApiResponse({ status: 200, description: "API is ready to receive traffic" })
+  @ApiResponse({ status: 503, description: "A required dependency is unavailable" })
+  async ready() {
+    const ready = await this.healthService.isReady();
+    if (!ready) {
+      throw new ServiceUnavailableException("API is not ready");
+    }
+    return { status: "ok", timestamp: new Date().toISOString() };
   }
 }
