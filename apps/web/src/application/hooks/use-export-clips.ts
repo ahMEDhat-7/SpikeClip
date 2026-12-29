@@ -19,6 +19,7 @@ export function useExportClips(jobId: string | null) {
   const [error, setError] = useState<string | null>(null);
   const eventSourceRef = useRef<EventSource | null>(null);
   const pollControllerRef = useRef<AbortController | null>(null);
+  const loadControllerRef = useRef<AbortController | null>(null);
   const pollingRef = useRef<NodeJS.Timeout | null>(null);
   const pollCountRef = useRef(0);
   const exportingRef = useRef(false);
@@ -26,6 +27,8 @@ export function useExportClips(jobId: string | null) {
 
   const cleanup = useCallback(() => {
     pollControllerRef.current?.abort();
+    loadControllerRef.current?.abort();
+    loadControllerRef.current = null;
     pollControllerRef.current = null;
     if (eventSourceRef.current) {
       eventSourceRef.current.close();
@@ -54,10 +57,19 @@ export function useExportClips(jobId: string | null) {
       es.onmessage = (event) => {
         if (lifecycle !== lifecycleRef.current) return;
         try {
-          const data = JSON.parse(event.data) as ProgressEvent;
+          const data: unknown = JSON.parse(event.data);
+          if (
+            typeof data !== "object" || data === null ||
+            !("jobId" in data) || data.jobId !== jid ||
+            !("progress" in data) || typeof data.progress !== "number" ||
+            !Number.isFinite(data.progress) || data.progress < 0 || data.progress > 100 ||
+            !("step" in data) || typeof data.step !== "string" ||
+            ("clipId" in data && data.clipId !== undefined && typeof data.clipId !== "string")
+          ) return;
+          const progressEvent = data as ProgressEvent;
 
           // Refresh clip list when a clip completes or fails
-          if ((data.step === "completed" || data.step === "failed") && !refreshingClips) {
+          if ((progressEvent.step === "completed" || progressEvent.step === "failed") && !refreshingClips) {
             refreshingClips = true;
             void jobApi.getClips(jid, pollController.signal).then((currentClips) => {
               if (lifecycle !== lifecycleRef.current) return;
@@ -78,11 +90,11 @@ export function useExportClips(jobId: string | null) {
           }
 
           // Update individual clip progress if clipId is present
-          if (data.clipId && lifecycle === lifecycleRef.current) {
+          if (progressEvent.clipId && lifecycle === lifecycleRef.current) {
             setClips((prev) =>
               prev.map((c) =>
-                c.id === data.clipId
-                  ? { ...c, progress: data.progress } as ClipResponse
+                c.id === progressEvent.clipId
+                  ? { ...c, progress: progressEvent.progress } as ClipResponse
                   : c
               )
             );
@@ -172,9 +184,12 @@ export function useExportClips(jobId: string | null) {
 
   const loadClips = useCallback(async () => {
     if (!jobId) return;
+    loadControllerRef.current?.abort();
+    const controller = new AbortController();
+    loadControllerRef.current = controller;
     const lifecycle = lifecycleRef.current;
     try {
-      const currentClips = await jobApi.getClips(jobId);
+      const currentClips = await jobApi.getClips(jobId, controller.signal);
       if (lifecycle !== lifecycleRef.current) return;
       setClips(currentClips);
       if (currentClips.some((c) => c.status === CLIP_STATUS.PENDING || c.status === CLIP_STATUS.PROCESSING)) {
@@ -182,9 +197,11 @@ export function useExportClips(jobId: string | null) {
         startSSE(jobId, lifecycle);
       }
     } catch {
-      if (lifecycle === lifecycleRef.current) setError("Failed to load existing clips.");
+      if (lifecycle === lifecycleRef.current && !controller.signal.aborted) setError("Failed to load existing clips.");
+    } finally {
+      if (loadControllerRef.current === controller) loadControllerRef.current = null;
     }
-  }, [jobId, startSSE]);
+  }, [jobId, startSSE, jobApi]);
 
   useEffect(() => {
     lifecycleRef.current += 1;
