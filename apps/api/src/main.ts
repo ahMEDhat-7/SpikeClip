@@ -52,7 +52,6 @@ async function bootstrap(): Promise<void> {
 
   const app = await NestFactory.create(AppModule, { rawBody: true });
   globalApp = app;
-  app.enableShutdownHooks(["SIGTERM", "SIGINT"]);
 
   app.setGlobalPrefix("api");
   app.use(cookieParser());
@@ -122,7 +121,9 @@ async function bootstrap(): Promise<void> {
 
 process.on("unhandledRejection", (reason) => {
   logger.error("Unhandled promise rejection", reason instanceof Error ? reason.stack : String(reason));
-  process.exitCode = 1;
+  void shutdown("unhandledRejection").finally(() => {
+    process.exitCode = 1;
+  });
 });
 
 process.on("uncaughtException", (error) => {
