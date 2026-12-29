@@ -90,6 +90,7 @@ sudo -u spikeclip bash -c '
 # ── 11. Copy systemd units ──
 echo "[11/13] Installing systemd services..."
 sudo cp /home/spikeclip/SpikeClip/deploy/spikeclip-api.service /etc/systemd/system/
+sudo cp /home/spikeclip/SpikeClip/deploy/spikeclip-worker.service /etc/systemd/system/
 sudo cp /home/spikeclip/SpikeClip/deploy/spikeclip-web.service /etc/systemd/system/
 sudo systemctl daemon-reload
 

@@ -11,7 +11,7 @@ echo "Waiting for services to be healthy..."
 sleep 5
 
 echo "Starting API server..."
-sudo systemctl start spikeclips-api
+sudo systemctl start spikeclips-api\nsudo systemctl start spikeclips-worker
 
 echo "Starting web server..."
 sudo systemctl start spikeclips-web

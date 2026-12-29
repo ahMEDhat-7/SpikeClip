@@ -18,23 +18,15 @@ incident below lists its first command.
 | Component                                                | Where it runs                            | Start / stop                                                        | Logs                                          |
 | -------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------- | --------------------------------------------- |
 | PostgreSQL 18, Redis 8, MinIO                            | Docker Compose (`docker-compose.yml`)    | `docker compose up -d postgres redis minio` (see `scripts/prod.sh`) | `docker compose logs -f postgres redis minio` |
-| API (NestJS, port 3001, binds `127.0.0.1` in production) | systemd `spikeclips-api`                 | `sudo systemctl start\|stop\|restart spikeclips-api`                | `journalctl -u spikeclips-api -f`             |
-| Web (Next.js, port 3000)                                 | systemd `spikeclips-web`                 | `sudo systemctl start\|stop\|restart spikeclips-web`                | `journalctl -u spikeclips-web -f`             |
+| API (NestJS, port 3001, binds `127.0.0.1` in production; no workers) | systemd `spikeclips-api` | `sudo systemctl start\|stop\|restart spikeclips-api` | `journalctl -u spikeclips-api -f` |
+| Workers (BullMQ consumers; no HTTP listener) | systemd `spikeclips-worker` | `sudo systemctl start\|stop\|restart spikeclips-worker` | `journalctl -u spikeclips-worker -f` |
+| Web (Next.js, port 3000) | systemd `spikeclips-web` | `sudo systemctl start\|stop\|restart spikeclips-web` | `journalctl -u spikeclips-web -f` |
 | Nginx (public port 80 → web + `/api/` → API)             | system nginx, config `docker/nginx.conf` | `sudo systemctl reload nginx`                                       | `/var/log/nginx/error.log`                    |
 
 Dev machine equivalents: `pnpm dev:api` / `pnpm dev:web` (they read
 `apps/api/.env`).
 
-**Startup verification (API):** the log must contain, in order:
-
-```
-Nest application successfully started
-API running on http://127.0.0.1:3001
-Workers started (classes: network, compute, render, package)
-```
-
-If the last line is missing, the log contains `Workers not started: <reason>`
-— see §6 (Redis down or invalid `WORKER_CLASSES`).
+**Startup verification:** the API log should show Nest startup and the API listener; it must not start BullMQ consumers. The worker log should show `Worker process ready (classes: ...)` only after configured workers and pipeline recovery have initialized. A worker startup recovery failure is logged as degraded and retried. Check both units independently with `systemctl status spikeclips-api spikeclips-worker`.
 
 ---
 

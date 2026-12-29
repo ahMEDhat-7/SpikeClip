@@ -46,7 +46,7 @@ DEPLOY_SHA="${DEPLOY_SHA:-$(git rev-parse HEAD)}"
 DEPLOY_ENV_FILE="${DEPLOY_ENV_FILE:-}"
 DEPLOY_HEALTH_URL="${DEPLOY_HEALTH_URL:-http://127.0.0.1:3001/api/health}"
 DEPLOY_HEALTH_TIMEOUT="${DEPLOY_HEALTH_TIMEOUT:-60}"
-DEPLOY_SERVICES="${DEPLOY_SERVICES:-spikeclips-api spikeclips-web}"
+DEPLOY_SERVICES="${DEPLOY_SERVICES:-spikeclips-api spikeclips-worker spikeclips-web}"
 
 # Only hex SHAs cross the SSH boundary — keeps every remote git argument inert.
 [[ "$DEPLOY_SHA" =~ ^[0-9a-fA-F]{7,40}$ ]] \
