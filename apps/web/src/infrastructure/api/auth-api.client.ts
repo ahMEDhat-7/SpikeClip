@@ -37,7 +37,9 @@ function parseUserResponse(value: unknown): UserResponse {
   const plan = value.plan;
   const validPlan = plan === PlanTier.FREE || plan === PlanTier.PRO || plan === PlanTier.TEAM;
   const validLocale = value.preferredLocale === undefined || value.preferredLocale === "en" || value.preferredLocale === "ar";
-  const createdAt = typeof value.createdAt === "string" && Number.isFinite(Date.parse(value.createdAt));
+  const createdAt = typeof value.createdAt === "string" && Number.isFinite(Date.parse(value.createdAt))
+    ? value.createdAt
+    : null;
 
   if (
     typeof value.id !== "string" || value.id.length === 0 ||
@@ -50,7 +52,7 @@ function parseUserResponse(value: unknown): UserResponse {
     !isUsageCount(value.clipsUsed) ||
     !isPlanLimit(value.clipsLimit) ||
     !validLocale ||
-    !createdAt
+    createdAt === null
   ) {
     throw new Error("The server returned an invalid account profile.");
   }
@@ -204,6 +206,6 @@ export const authApi: AuthApiPort = {
 
     if (!res.ok) await throwApiError(res, "Could not update your profile.", { redirectOnUnauthorized: true });
 
-    return parseJson<UserResponse>(res);
+    return parseUserResponse(await parseJson<unknown>(res));
   },
 };
