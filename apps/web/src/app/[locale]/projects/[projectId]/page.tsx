@@ -256,7 +256,7 @@ function ProjectDetailContent() {
 
   if (error || !data) {
     return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 px-4 text-center">
+      <div data-testid="project-error" className="flex min-h-[60vh] flex-col items-center justify-center gap-4 px-4 text-center">
         <p className="text-danger" role="alert">
           {error || t("notFound")}
         </p>
