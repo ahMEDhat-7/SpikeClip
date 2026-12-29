@@ -97,7 +97,7 @@ export class BullMQQueueService implements QueueService, OnModuleDestroy {
   }
 
   async addProjectExportJob(data: ProjectExportJobData): Promise<string> {
-    const bullJobId = `proj-export-${data.clipId}-${randomUUID().slice(0, 8)}`;
+    const bullJobId = `proj-export-${data.clipId}`;
     await this.projectExportQueue.add("export-clip", data, {
       jobId: bullJobId,
       attempts: 2,
