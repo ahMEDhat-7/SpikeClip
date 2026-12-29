@@ -461,6 +461,32 @@ describe("recoverInflightRuns", () => {
     expect(queue.add).toHaveBeenCalledTimes(1);
   });
 
+  it("continues recovery beyond the first 100 active runs", async () => {
+    const firstPage = Array.from({ length: 100 }, (_, index) => ({
+      id: `run-${String(index).padStart(3, "0")}`,
+      stageExecutions: [{ stage: "acquisition", status: "pending" }],
+    }));
+    const secondPage = [{
+      id: "run-100",
+      stageExecutions: [{ stage: "acquisition", status: "pending" }],
+    }];
+    prisma.pipelineRun.findMany
+      .mockResolvedValueOnce(firstPage)
+      .mockResolvedValueOnce(secondPage)
+      .mockResolvedValueOnce([]);
+
+    const recovered = await recoverInflightRuns(depsWith(prisma, queue));
+
+    expect(recovered).toBe(101);
+    expect(prisma.pipelineRun.findMany).toHaveBeenCalledTimes(3);
+    expect(prisma.pipelineRun.findMany.mock.calls[1][0]).toMatchObject({
+      cursor: { id: "run-099" },
+      skip: 1,
+      take: 100,
+    });
+    expect(queue.add).toHaveBeenCalledTimes(101);
+  });
+
   it("returns 0 when there is nothing in flight", async () => {
     prisma.pipelineRun.findMany.mockResolvedValue([]);
     await expect(recoverInflightRuns(depsWith(prisma, queue))).resolves.toBe(0);

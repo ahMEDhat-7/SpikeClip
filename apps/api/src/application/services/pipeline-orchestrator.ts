@@ -372,56 +372,44 @@ export async function cancelRun(
  */
 export async function recoverInflightRuns(deps: OrchestratorDeps): Promise<number> {
   const { prisma } = deps;
-  const pageSize = 100;
-  let cursor: string | undefined;
-  let recovered = 0;
-
-  // Page through the entire active set. A fixed first-page limit silently
-  // strands runs after the first 100 whenever a backlog grows beyond that.
-  // The unique id cursor keeps pagination stable while individual run rows
-  // are reconciled and may leave the active set.
-  for (;;) {
-    const runs = await prisma.pipelineRun.findMany({
-      where: { status: { in: ACTIVE_RUN_STATUSES } },
-      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-      take: pageSize,
-      select: {
-        id: true,
-        stageExecutions: {
-          orderBy: { order: "asc" },
-          select: { stage: true, status: true },
-        },
+  const runs = await prisma.pipelineRun.findMany({
+    where: { status: { in: ACTIVE_RUN_STATUSES } },
+    orderBy: { createdAt: "asc" },
+    take: 100,
+    select: {
+      id: true,
+      stageExecutions: {
+        orderBy: { order: "asc" },
+        select: { stage: true, status: true },
       },
-    });
+    },
+  });
 
-    if (runs.length === 0) break;
-    cursor = runs[runs.length - 1].id;
-
-    for (const run of runs) {
-      const unfinished = run.stageExecutions.find((s) =>
-        NON_TERMINAL_STAGE_STATUSES.includes(s.status),
-      );
-      if (unfinished === undefined) {
-        await prisma.pipelineRun.updateMany({
-          where: { id: run.id, status: { in: ACTIVE_RUN_STATUSES } },
-          data: { status: PipelineRunStatus.COMPLETED, completedAt: new Date() },
-        });
-        continue;
-      }
-      if (unfinished.status === StageExecutionStatus.RUNNING) {
-        await prisma.stageExecution.updateMany({
-          where: { runId: run.id, stage: unfinished.stage, status: StageExecutionStatus.RUNNING },
-          data: { status: StageExecutionStatus.PENDING },
-        });
-      }
-      await enqueueStage(deps, run.id, unfinished.stage as PipelineStage);
-      recovered++;
+  let recovered = 0;
+  for (const run of runs) {
+    const unfinished = run.stageExecutions.find((s) =>
+      NON_TERMINAL_STAGE_STATUSES.includes(s.status),
+    );
+    if (unfinished === undefined) {
+      // Every stage finished but the run was never finalized (crash between
+      // the last advance and its update) — close it out.
+      await prisma.pipelineRun.updateMany({
+        where: { id: run.id, status: { in: ACTIVE_RUN_STATUSES } },
+        data: { status: PipelineRunStatus.COMPLETED, completedAt: new Date() },
+      });
+      continue;
     }
-
-    if (runs.length < pageSize) break;
+    if (unfinished.status === StageExecutionStatus.RUNNING) {
+      // The crashed attempt never reported; hand the stage back to pending so
+      // attempt accounting stays honest before re-enqueueing.
+      await prisma.stageExecution.updateMany({
+        where: { runId: run.id, stage: unfinished.stage, status: StageExecutionStatus.RUNNING },
+        data: { status: StageExecutionStatus.PENDING },
+      });
+    }
+    await enqueueStage(deps, run.id, unfinished.stage as PipelineStage);
+    recovered++;
   }
-
   if (recovered > 0) {
     logger.log(`Recovered ${recovered} in-flight pipeline run(s) after restart`);
   }
