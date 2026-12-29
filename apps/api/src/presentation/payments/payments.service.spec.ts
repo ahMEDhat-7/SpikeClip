@@ -10,6 +10,7 @@ describe("PaymentsService Stripe webhook ledger", () => {
     stripeWebhookEvent: {
       create: jest.Mock;
       updateMany: jest.Mock;
+      findFirst: jest.Mock;
     };
   };
   let users: Pick<UserRepository, "findByStripeCustomerId">;
@@ -35,7 +36,7 @@ describe("PaymentsService Stripe webhook ledger", () => {
       stripeWebhookEvent: {
         create: jest.fn().mockResolvedValue({ eventId: "evt_test" }),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      findFirst: jest.fn().mockResolvedValue(null),
+        findFirst: jest.fn().mockResolvedValue(null),
       },
     };
     users = { findByStripeCustomerId: jest.fn().mockResolvedValue(null) };
