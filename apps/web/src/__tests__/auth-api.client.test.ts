@@ -113,11 +113,38 @@ describe("authApi", () => {
       expect(url).toBe("https://accounts.google.com/o/oauth2/auth?x=1");
     });
 
-    it("throws when the provider omits the redirect URL", async () => {
+    it("rejects a redirect URL that is not Google's HTTPS OAuth endpoint", async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: async () => ({ url: "https://attacker.example/collect" }),
+      });
+
+      await expect(authApi.getGoogleSignInUrl("/projects")).rejects.toThrow(
+        /untrusted authorization URL/,
+      );
+    });
+
+    it("sanitizes an off-origin callback before sending it to Better Auth", async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: async () => ({ url: "https://accounts.google.com/o/oauth2/v2/auth?x=1" }),
+      });
+
+      await authApi.getGoogleSignInUrl("//attacker.example");
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining("/api/auth/sign-in/social"),
+        expect.objectContaining({
+          body: JSON.stringify({ provider: "google", callbackURL: "/" }),
+        }),
+      );
+    });
+
+    it("rejects when the provider omits the redirect URL", async () => {
       mockFetch.mockResolvedValue({ ok: true, json: async () => ({}) });
 
       await expect(authApi.getGoogleSignInUrl("/projects")).rejects.toThrow(
-        /redirect URL/
+        /invalid authorization URL/,
       );
     });
   });
@@ -132,6 +159,16 @@ describe("authApi", () => {
         expect.stringContaining("/api/auth/sign-out"),
         expect.objectContaining({ method: "POST", credentials: "include" })
       );
+    });
+
+    it("surfaces sign-out failures so callers can distinguish an unsuccessful request", async () => {
+      mockFetch.mockResolvedValue({
+        ok: false,
+        status: 503,
+        json: async () => ({ message: "Authentication service unavailable" }),
+      });
+
+      await expect(authApi.logout()).rejects.toThrow("Authentication service unavailable");
     });
   });
 
