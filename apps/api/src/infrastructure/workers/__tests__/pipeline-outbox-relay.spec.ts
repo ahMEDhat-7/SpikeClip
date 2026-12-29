@@ -92,6 +92,47 @@ describe("pipeline outbox relay", () => {
     }));
   });
 
+  it("dispatches durable project-export events to the project-export queue", async () => {
+    const payload = {
+      clipId: "clip-1",
+      projectId: "project-1",
+      sourceId: "source-1",
+      sceneId: "scene-1",
+      videoUrl: "https://www.youtube.com/watch?v=abcdefghijk",
+      startTime: 2,
+      endTime: 14,
+      platform: "youtube-shorts",
+    };
+    const row = {
+      id: "outbox-project-export",
+      eventType: "project.export.requested",
+      schemaVersion: 1,
+      payload,
+      attempts: 1,
+      leaseToken: "lease-project-export",
+    };
+    const { prisma } = makePrisma(row);
+    const pipelineProducer = { add: jest.fn() };
+    const projectExportProducer = { add: jest.fn().mockResolvedValue({ id: "proj-export-clip-1" }) };
+    const relay = startPipelineOutboxRelay(
+      prisma as unknown as PrismaService,
+      pipelineProducer as unknown as Queue,
+      undefined,
+      undefined,
+      projectExportProducer as unknown as Queue,
+    );
+
+    await flushRelay();
+    await relay.close();
+
+    expect(pipelineProducer.add).not.toHaveBeenCalled();
+    expect(projectExportProducer.add).toHaveBeenCalledWith(
+      "export-clip",
+      payload,
+      expect.objectContaining({ jobId: "proj-export-clip-1", attempts: 2 }),
+    );
+  });
+
   it("returns a failed publish to pending with a bounded retry time", async () => {
     const row = {
       id: "outbox-2",
