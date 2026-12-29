@@ -308,31 +308,32 @@ export function startPipelineOutboxRelay(
   let stopped = false;
 
   const reconcileDelivered = async (): Promise<void> => {
-    const rows = await prisma.outboxEvent.findMany({
-      where: { eventType: "pipeline.stage.requested", status: "delivered" },
-      orderBy: [{ deliveredAt: "asc" }, { createdAt: "asc" }],
-      take: OUTBOX_BATCH_SIZE,
-      select: { id: true, payload: true },
-    });
+    // Join against active durable pipeline state so completed historical rows
+    // cannot occupy the first page forever and starve live missing deliveries.
+    const rows = await prisma.$queryRawUnsafe<Array<{
+      id: string;
+      payload: unknown;
+      stageStatus: string;
+      leaseExpiresAt: Date | null;
+    }>>(
+      'SELECT event."id", event."payload", stage."status" AS "stageStatus", stage."leaseExpiresAt" AS "leaseExpiresAt" ' +
+      'FROM "OutboxEvent" event ' +
+      'JOIN "PipelineRun" run ON run."id" = event."aggregateId" ' +
+      'JOIN "StageExecution" stage ON stage."runId" = run."id" AND stage."stage" = event."payload"->>\'stage\' ' +
+      'WHERE event."eventType" = \'pipeline.stage.requested\' AND event."status" = \'delivered\' ' +
+      'AND run."status" IN (\'pending\', \'running\') ' +
+      'AND stage."status" IN (\'pending\', \'running\') ' +
+      'ORDER BY event."deliveredAt" DESC NULLS LAST LIMIT $1',
+      OUTBOX_BATCH_SIZE,
+    );
     for (const row of rows) {
       if (!isStageJobData(row.payload)) continue;
       const jobId = row.payload.runId + "-" + row.payload.stage;
       if (await producer.getJob(jobId)) continue;
-
-      const execution = await prisma.stageExecution.findFirst({
-        where: { runId: row.payload.runId, stage: row.payload.stage },
-        select: { status: true, leaseExpiresAt: true },
-      });
-      if (!execution || execution.status === StageExecutionStatus.COMPLETED ||
-          execution.status === StageExecutionStatus.CANCELLED ||
-          execution.status === StageExecutionStatus.FAILED ||
-          execution.status === "skipped") continue;
-
       const now = new Date();
-      if (execution.status === StageExecutionStatus.RUNNING &&
-          execution.leaseExpiresAt !== null && execution.leaseExpiresAt > now) continue;
-
-      if (execution.status === StageExecutionStatus.RUNNING) {
+      if (row.stageStatus === StageExecutionStatus.RUNNING &&
+          row.leaseExpiresAt !== null && row.leaseExpiresAt > now) continue;
+      if (row.stageStatus === StageExecutionStatus.RUNNING) {
         const reclaimed = await prisma.stageExecution.updateMany({
           where: {
             runId: row.payload.runId,
@@ -340,16 +341,10 @@ export function startPipelineOutboxRelay(
             status: StageExecutionStatus.RUNNING,
             OR: [{ leaseExpiresAt: null }, { leaseExpiresAt: { lte: now } }],
           },
-          data: {
-            status: StageExecutionStatus.PENDING,
-            claimToken: null,
-            leaseExpiresAt: null,
-            heartbeatAt: null,
-          },
+          data: { status: StageExecutionStatus.PENDING, claimToken: null, leaseExpiresAt: null, heartbeatAt: null },
         });
         if (reclaimed.count !== 1) continue;
       }
-
       await prisma.outboxEvent.updateMany({
         where: { id: row.id, status: "delivered" },
         data: {

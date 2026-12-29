@@ -8,15 +8,17 @@ const payload = {
   stage: "acquisition" as const,
 };
 
-function makePrisma(row: Record<string, unknown>) {
-  const tx = { $queryRawUnsafe: jest.fn().mockResolvedValue([row]) };
+function makePrisma(
+  row: Record<string, unknown>,
+  reconcileRows: Array<Record<string, unknown>> = [],
+  claimRows: Array<Record<string, unknown>> = [row],
+) {
+  const tx = { $queryRawUnsafe: jest.fn().mockResolvedValue(claimRows) };
   const prisma = {
+    $queryRawUnsafe: jest.fn().mockResolvedValue(reconcileRows),
     $transaction: jest.fn(async (callback: (tx: unknown) => Promise<unknown>) => callback(tx)),
-    outboxEvent: {
-      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-      findMany: jest.fn().mockResolvedValue([]),
-    },
-    stageExecution: { findFirst: jest.fn() , updateMany: jest.fn() },
+    outboxEvent: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    stageExecution: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
   };
   return { prisma, tx };
 }
@@ -73,6 +75,40 @@ describe("pipeline outbox relay", () => {
     expect(prisma.outboxEvent.updateMany).toHaveBeenCalledWith(expect.objectContaining({
       where: { id: "outbox-2", status: "processing", leaseToken: "lease-2" },
       data: expect.objectContaining({ status: "pending", lastError: "Redis connection refused" }),
+    }));
+  });
+
+  it("reopens a delivered event when its active stage has no Redis job", async () => {
+    const row = {
+      id: "outbox-delivered",
+      eventType: "pipeline.stage.requested",
+      schemaVersion: 1,
+      payload,
+      attempts: 1,
+      leaseToken: null,
+    };
+    const { prisma } = makePrisma(row, [{
+      id: row.id,
+      payload,
+      stageStatus: "pending",
+      leaseExpiresAt: null,
+    }], []);
+    const producer = {
+      add: jest.fn().mockResolvedValue({ id: "job-reconciled" }),
+      getJob: jest.fn().mockResolvedValue(null),
+    };
+    const relay = startPipelineOutboxRelay(prisma as unknown as PrismaService, producer as unknown as Queue);
+
+    await flushRelay();
+    await relay.close();
+
+    expect(producer.getJob).toHaveBeenCalledWith(payload.runId + "-" + payload.stage);
+    expect(prisma.outboxEvent.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: row.id, status: "delivered" },
+      data: expect.objectContaining({
+        status: "pending",
+        lastError: "Redis delivery missing; reconciled from durable stage state",
+      }),
     }));
   });
 
