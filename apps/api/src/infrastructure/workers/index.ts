@@ -56,12 +56,12 @@ function isEnabled(key: WorkerKey): boolean {
   return enabledClasses.some((cls) => WORKER_CLASS_PROFILES[cls].workers.includes(key));
 }
 
-function tryStartWorkers(
+async function tryStartWorkers(
   prisma: PrismaService,
   authService: AuthService,
   storage: StorageService,
   ffmpeg?: FfmpegService
-): boolean {
+): Promise<boolean> {
   try {
     if ((isEnabled("sceneGeneration") || isEnabled("pipeline")) && !youtubeQuotaRedis) {
       youtubeQuotaRedis = new RedisService(new ConfigService());
@@ -113,7 +113,41 @@ function tryStartWorkers(
     logger.log(`Workers started (classes: ${enabledClasses.join(", ")})`);
     return true;
   } catch (error) {
-    logger.error("Failed to start workers:", error);
+    logger.error("Failed to start workers; rolling back partial startup:", error);
+    const partial = [
+      ["Heatmap", heatmapWorker],
+      ["Clip", clipWorker],
+      ["Source", sourceWorker],
+      ["Scene generation", sceneGenerationWorker],
+      ["Project export", projectExportWorker],
+      ["Content understanding", contentUnderstandingWorker],
+      ["Export package", exportPackageWorker],
+      ["Pipeline", pipelineWorker],
+      ["Retention", retentionWorker],
+      ["Render", renderWorker],
+    ] as const;
+    heatmapWorker = null;
+    clipWorker = null;
+    sourceWorker = null;
+    sceneGenerationWorker = null;
+    projectExportWorker = null;
+    contentUnderstandingWorker = null;
+    exportPackageWorker = null;
+    pipelineWorker = null;
+    retentionWorker = null;
+    renderWorker = null;
+    await closeWorkerHandles(partial, (name, closeError) => {
+      logger.error(`${name} worker rollback failed: ${closeError instanceof Error ? closeError.message : String(closeError)}`);
+    });
+    await closeProgressPublisher().catch((closeError: unknown) => {
+      logger.warn(`Progress publisher rollback failed: ${closeError instanceof Error ? closeError.message : String(closeError)}`);
+    });
+    if (youtubeQuotaRedis) {
+      await youtubeQuotaRedis.disconnect().catch((closeError: unknown) => {
+        logger.warn(`YouTube quota Redis rollback failed: ${closeError instanceof Error ? closeError.message : String(closeError)}`);
+      });
+      youtubeQuotaRedis = null;
+    }
     return false;
   }
 }
@@ -138,13 +172,13 @@ function tryStartRenderWorker(prisma: PrismaService, storage: StorageService): v
   }
 }
 
-export function startWorkers(
+export async function startWorkers(
   prisma: PrismaService,
   authService: AuthService,
   storage: StorageService,
   ffmpeg?: FfmpegService,
   options?: { classes?: readonly WorkerClass[] }
-): void {
+): Promise<void> {
   isShuttingDown = false;
   // Explicit classes (tests, future orchestrators) win over the env; a
   // malformed WORKER_CLASSES throws here so a typo can never silently
@@ -158,14 +192,23 @@ export function startWorkers(
     return;
   }
 
-  if (!tryStartWorkers(prisma, authService, storage, ffmpeg)) {
+  if (!(await tryStartWorkers(prisma, authService, storage, ffmpeg))) {
     // Retry every 10 seconds until Redis is available
     scheduleReconnect(prisma, authService, storage, ffmpeg);
   }
-  // Render worker is additive and non-fatal: start it regardless of the
-  // legacy outcome, in its own isolation — but only when its class runs here.
   if (enabledClasses.includes("render")) {
-    tryStartRenderWorker(prisma, storage);
+    try {
+      const started = createRenderWorker(prisma, storage);
+      if (started === null) {
+        logger.warn("Render worker not started (slot not configured) — render queue remains disabled.");
+      } else {
+        renderWorker = started;
+        logger.log("Render worker started");
+      }
+    } catch (error) {
+      await stopWorkers();
+      throw error;
+    }
   } else {
     logger.log("Render class not enabled in this process — render queue left to other replicas.");
   }
@@ -180,14 +223,25 @@ function scheduleReconnect(
   if (isShuttingDown) return;
 
   reconnectTimer = setTimeout(() => {
-    if (isShuttingDown) return;
-    logger.warn("Attempting worker reconnect...");
-    if (tryStartWorkers(prisma, authService, storage, ffmpeg)) {
-      logger.log("Workers reconnected successfully");
-      if (enabledClasses.includes("render")) tryStartRenderWorker(prisma, storage);
-    } else {
-      scheduleReconnect(prisma, authService, storage, ffmpeg);
-    }
+    void (async () => {
+      if (isShuttingDown) return;
+      logger.warn("Attempting worker reconnect...");
+      if (await tryStartWorkers(prisma, authService, storage, ffmpeg)) {
+        logger.log("Workers reconnected successfully");
+        if (enabledClasses.includes("render")) {
+          try {
+            const started = createRenderWorker(prisma, storage);
+            if (started) renderWorker = started;
+          } catch (error) {
+            logger.error("Render worker reconnect failed; rolling back worker set:", error);
+            await stopWorkers();
+            scheduleReconnect(prisma, authService, storage, ffmpeg);
+          }
+        }
+      } else {
+        scheduleReconnect(prisma, authService, storage, ffmpeg);
+      }
+    })();
   }, 10_000);
 }
 
