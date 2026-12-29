@@ -50,13 +50,17 @@ function makeService(options: {
   const queueService = {
     addProjectExportJob: options.queue ?? jest.fn().mockResolvedValue(undefined),
   };
-  const prisma = {
+  const prismaTransactionClient = {
     generatedClip: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     outboxEvent: {
       upsert: jest.fn().mockResolvedValue({}),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
-    $transaction: jest.fn(async (callback: (tx: never) => Promise<unknown>) => callback(prisma as never)),
+  };
+  const prisma = {
+    ...prismaTransactionClient,
+    $transaction: jest.fn(async (callback: (tx: never) => Promise<unknown>) =>
+      callback(prismaTransactionClient as never)),
   };
   const service = new ProjectExportService(
     sourceRepo as never,
