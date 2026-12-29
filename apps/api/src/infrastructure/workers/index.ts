@@ -100,12 +100,9 @@ async function tryStartWorkers(
         transcription: new OpenAiCompatibleTranscriptionProvider(),
         sceneGeneration: createSceneGenerationServiceForWorker(prisma, youtubeQuotaRedis!),
       });
-      // AC-15 recovery: fire-and-forget so a Redis/DB blip during recovery
-      // cannot block the other workers — a failure is logged and retried by
-      // the next process start (recovery is idempotent).
-      void recoverPipelineRuns(prisma).catch((error: unknown) => {
-        logger.error("Pipeline run recovery failed (will retry on restart):", error);
-      });
+      // Recovery is part of worker readiness: do not report a healthy worker
+      // process while durable in-flight work has not been reconciled.
+      await recoverPipelineRuns(prisma);
     }
     if (isEnabled("retention")) {
       retentionWorker = createRetentionWorker({ prisma, storage });
@@ -159,7 +156,7 @@ export async function startWorkers(
   storage: StorageService,
   ffmpeg?: FfmpegService,
   options?: { classes?: readonly WorkerClass[] }
-): Promise<void> {
+ ): Promise<boolean> {
   isShuttingDown = false;
   // Explicit classes (tests, future orchestrators) win over the env; a
   // malformed WORKER_CLASSES throws here so a typo can never silently
@@ -170,13 +167,13 @@ export async function startWorkers(
 
   if (enabledClasses.length === 0) {
     logger.log("No worker classes enabled (WORKER_CLASSES=none) — API-only process.");
-    return;
+    return true;
   }
 
   if (!(await tryStartWorkers(prisma, authService, storage, ffmpeg))) {
     // Retry every 10 seconds only after partial handles have been closed.
     scheduleReconnect(prisma, authService, storage, ffmpeg);
-    return;
+    return false;
   }
   if (enabledClasses.includes("render")) {
     try {
@@ -194,6 +191,7 @@ export async function startWorkers(
   } else {
     logger.log("Render class not enabled in this process — render queue left to other replicas.");
   }
+  return true;
 }
 
 function scheduleReconnect(

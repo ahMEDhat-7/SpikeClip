@@ -33,8 +33,12 @@ async function bootstrap(): Promise<void> {
   const authService = app.get(AuthService);
   const storage = app.get("STORAGE_SERVICE");
   const ffmpeg = app.get(FFMPEG_SERVICE);
-  await startWorkers(prisma, authService, storage, ffmpeg);
-  logger.log("Worker process ready (classes: " + process.env.WORKER_CLASSES + ")");
+  const ready = await startWorkers(prisma, authService, storage, ffmpeg);
+  if (ready) {
+    logger.log("Worker process ready (classes: " + process.env.WORKER_CLASSES + ")");
+  } else {
+    logger.warn("Worker process is degraded; startup recovery failed and reconnect is scheduled");
+  }
 }
 
 process.on("SIGTERM", () => void shutdown("SIGTERM"));

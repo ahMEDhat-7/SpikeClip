@@ -104,9 +104,8 @@ async function bootstrap(): Promise<void> {
   await app.listen(port, host);
   logger.log(`API listening on ${host}:${port}`);
 
-  // Combined mode remains the compatibility default until the dedicated
-  // worker-only bootstrap is introduced. Await startup so partial-start
-  // rollback completes before bootstrap can report success.
+  // API processes default to no worker classes. Set WORKER_CLASSES explicitly
+  // only for a legacy combined deployment; dedicated workers use worker-main.
   try {
     const prisma = app.get(PrismaService);
     const authService = app.get(AuthService);
