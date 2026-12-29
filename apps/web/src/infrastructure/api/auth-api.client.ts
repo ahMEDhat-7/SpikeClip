@@ -6,6 +6,7 @@ import {
 } from "../../domain/ports/auth-api.port";
 import { getApiBase } from "../../lib/api-base";
 import { throwApiError } from "@/lib/api-error";
+import { sanitizeCallbackUrl } from "@/lib/callback-url";
 
 const API_BASE = getApiBase();
 
@@ -18,6 +19,37 @@ interface AuthErrorBody {
 
 async function parseJson<T>(res: Response): Promise<T> {
   return res.json() as Promise<T>;
+}
+
+/**
+ * Better Auth returns a provider-controlled redirect target. Only navigate to
+ * Google's HTTPS OAuth endpoint; accepting an arbitrary URL here would turn a
+ * compromised/malformed auth response into an open redirect.
+ */
+function requireGoogleAuthorizationUrl(value: unknown): string {
+  if (typeof value !== "string" || value.length > 4096) {
+    throw new Error("Google sign-in returned an invalid authorization URL.");
+  }
+
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error("Google sign-in returned an invalid authorization URL.");
+  }
+
+  if (
+    url.protocol !== "https:" ||
+    url.hostname !== "accounts.google.com" ||
+    url.port !== "" ||
+    url.username !== "" ||
+    url.password !== "" ||
+    !url.pathname.startsWith("/o/oauth2/")
+  ) {
+    throw new Error("Google sign-in returned an untrusted authorization URL.");
+  }
+
+  return url.toString();
 }
 
 /** Never leak Better Auth's raw code to the UI; map to a user-readable message. */
@@ -81,23 +113,21 @@ export const authApi: AuthApiPort = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({ provider: "google", callbackURL: callbackUrl }),
+      body: JSON.stringify({ provider: "google", callbackURL: sanitizeCallbackUrl(callbackUrl, "/") }),
     });
 
     if (!res.ok) await throwAuthError(res, "Could not start Google sign-in.");
 
     const body = await parseJson<{ url?: string }>(res);
-    if (!body.url) {
-      throw new Error("Google sign-in did not return a redirect URL.");
-    }
-    return body.url;
+    return requireGoogleAuthorizationUrl(body.url);
   },
 
   async logout(): Promise<void> {
-    await fetch(`${API_BASE}/auth/sign-out`, {
+    const res = await fetch(`${API_BASE}/auth/sign-out`, {
       method: "POST",
       credentials: "include",
     });
+    if (!res.ok) await throwAuthError(res, "Could not sign out.");
   },
 
   async getProfile(signal?: AbortSignal): Promise<UserResponse | null> {
