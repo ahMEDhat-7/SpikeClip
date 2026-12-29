@@ -47,7 +47,19 @@ describe("YoutubeDirectApiService", () => {
   it("classifies YouTube network failures as retryable provider unavailability", async () => {
     mockFetch.mockRejectedValue(new Error("network timeout"));
     await expect(service.getChannel("user-1")).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(mockFetch).toHaveBeenCalledTimes(3);
   });
+
+  it("retries transient provider responses and reserves quota for each attempt", async () => {
+    mockFetch
+      .mockResolvedValueOnce({ ok: false, status: 503, headers: { get: () => null }, text: async () => "unavailable" })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ items: [{ id: "UC123", snippet: { title: "Creator" } }] }) });
+    const channel = await service.getChannel("user-1");
+    expect(channel.id).toBe("UC123");
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(mockQuota.reserveCall).toHaveBeenCalledTimes(2);
+  });
+
   it("rejects malformed YouTube Data API payloads", async () => {
     mockFetch.mockResolvedValue({ ok: true, json: async () => ({ items: "not-an-array" }) });
     await expect(service.getChannel("user-1")).rejects.toBeInstanceOf(ServiceUnavailableException);
