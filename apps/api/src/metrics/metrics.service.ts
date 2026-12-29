@@ -21,6 +21,7 @@ import { Injectable, Logger } from "@nestjs/common";
 import { collectDefaultMetrics, Counter, Gauge, Histogram, Registry } from "prom-client";
 import { QUEUE_SERVICE } from "../domain/services/queue";
 import { Inject } from "@nestjs/common";
+import { PrismaService } from "../infrastructure/database/prisma.service";
 import type { QueueService } from "../domain/services/queue";
 
 /** Latency buckets: sub-100 ms API calls up to slow render-triggered reads. */
@@ -35,8 +36,13 @@ export class MetricsService {
   private readonly httpRequests: Counter<"method" | "route" | "status">;
   private readonly httpDuration: Histogram<"method" | "route">;
   private readonly queueJobs: Gauge<"queue" | "state">;
+  private readonly outboxEvents: Gauge<"status">;
+  private readonly outboxOldestPendingAge: Gauge;
 
-  constructor(@Inject(QUEUE_SERVICE) private readonly queueService: QueueService) {
+  constructor(
+    @Inject(QUEUE_SERVICE) private readonly queueService: QueueService,
+    private readonly prisma: PrismaService,
+  ) {
     collectDefaultMetrics({ register: this.register });
 
     this.httpRequests = new Counter({
@@ -56,6 +62,17 @@ export class MetricsService {
       name: "spikeclip_queue_jobs",
       help: "BullMQ job counts per queue and state, sampled at scrape time.",
       labelNames: ["queue", "state"],
+      registers: [this.register],
+    });
+    this.outboxEvents = new Gauge({
+      name: "spikeclip_outbox_events",
+      help: "Durable outbox event count by lifecycle status.",
+      labelNames: ["status"],
+      registers: [this.register],
+    });
+    this.outboxOldestPendingAge = new Gauge({
+      name: "spikeclip_outbox_oldest_pending_age_seconds",
+      help: "Age of the oldest pending outbox event in seconds.",
       registers: [this.register],
     });
     const buildInfo = new Gauge({
@@ -87,9 +104,26 @@ export class MetricsService {
     }
   }
 
+  private async refreshOutboxGauges(): Promise<void> {
+    try {
+      const [groups, oldest] = await Promise.all([
+        this.prisma.outboxEvent.groupBy({ by: ["status"], _count: { _all: true } }),
+        this.prisma.outboxEvent.findFirst({
+          where: { status: "pending", availableAt: { lte: new Date() } },
+          orderBy: { createdAt: "asc" },
+          select: { createdAt: true },
+        }),
+      ]);
+      for (const group of groups) this.outboxEvents.set({ status: group.status }, group._count._all);
+      this.outboxOldestPendingAge.set(oldest === null ? 0 : Math.max(0, (Date.now() - oldest.createdAt.getTime()) / 1000));
+    } catch (err) {
+      this.logger.warn("outbox gauge refresh failed, keeping last values: " + err);
+    }
+  }
+
   /** Refresh scrape-time gauges, then render the exposition text. */
   async render(): Promise<{ contentType: string; body: string }> {
-    await this.refreshQueueGauges();
+    await Promise.all([this.refreshQueueGauges(), this.refreshOutboxGauges()]);
     return { contentType: this.register.contentType, body: await this.register.metrics() };
   }
 }
