@@ -24,8 +24,8 @@ describe("EditApiClient read cancellation", () => {
     await client.getHeadRevision("clip-1", controller.signal);
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ signal: controller.signal });
-    expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({ signal: controller.signal });
+    expect(fetchMock.mock.calls[0]?.[1]?.signal).toBe(controller.signal);
+    expect(fetchMock.mock.calls[1]?.[1]?.signal).toBe(controller.signal);
   });
 
 
