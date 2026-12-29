@@ -68,7 +68,7 @@ describe("MetricsService (C5, audit S-5)", () => {
       { status: "pending", _count: { _all: 4 } },
       { status: "dead", _count: { _all: 2 } },
     ]);
-    prisma.outboxEvent.findFirst.mockResolvedValue({ createdAt: new Date(Date.now() - 30_000) });
+    prisma.outboxEvent.findFirst.mockResolvedValue({ createdAt: new Date(Date.now() - 35_000) });
     const { body } = await service.render();
     expect(body).toMatch(/spikeclip_outbox_events\\{status="pending"\\} 4/);
     expect(body).toMatch(/spikeclip_outbox_events\\{status="dead"\\} 2/);

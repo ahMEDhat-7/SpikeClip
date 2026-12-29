@@ -114,6 +114,7 @@ export class MetricsService {
           select: { createdAt: true },
         }),
       ]);
+      this.outboxEvents.reset();
       for (const group of groups) this.outboxEvents.set({ status: group.status }, group._count._all);
       this.outboxOldestPendingAge.set(oldest === null ? 0 : Math.max(0, (Date.now() - oldest.createdAt.getTime()) / 1000));
     } catch (err) {
