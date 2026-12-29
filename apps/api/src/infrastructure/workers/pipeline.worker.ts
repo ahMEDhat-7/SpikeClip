@@ -101,6 +101,7 @@ export function isStageJobData(value: unknown): value is StageJobData {
 export async function processStageJob(
   deps: PipelineJobDeps,
   data: StageJobData,
+  isFinalAttempt = false,
 ): Promise<boolean> {
   const { prisma } = deps;
   const { runId, stage } = data;
@@ -215,17 +216,23 @@ export async function processStageJob(
       if (error instanceof PermanentStageError) throw new UnrecoverableError(error.message);
       throw error;
     }
-    const message = error instanceof Error ? error.message.slice(0, 200) : "Stage failed";
-    await prisma.stageExecution.updateMany({
-      where: { runId, stage, status: StageExecutionStatus.RUNNING, claimToken },
-      data: {
-        status: StageExecutionStatus.PENDING,
-        errorMessage: message,
-        claimToken: null,
-        leaseExpiresAt: null,
-        heartbeatAt: null,
-      },
-    });
+    if (isFinalAttempt) {
+      // Terminal failure is fenced by the same claim token as completion.
+      // A stale delivery cannot fail a stage that another worker reclaimed.
+      await failRunStage(deps, runId, stage, error, claimToken);
+    } else {
+      const message = error instanceof Error ? error.message.slice(0, 200) : "Stage failed";
+      await prisma.stageExecution.updateMany({
+        where: { runId, stage, status: StageExecutionStatus.RUNNING, claimToken },
+        data: {
+          status: StageExecutionStatus.PENDING,
+          errorMessage: message,
+          claimToken: null,
+          leaseExpiresAt: null,
+          heartbeatAt: null,
+        },
+      });
+    }
     throw error;
   } finally {
     clearInterval(heartbeat);
@@ -457,20 +464,8 @@ export function createPipelineWorker(deps: PipelineWorkerDeps): PipelineWorkerHa
         sceneGeneration: deps.sceneGeneration,
         queue: stageEnqueuer,
       };
-      try {
-        await processStageJob(stageDeps, job.data);
-      } catch (error) {
-        const attempts = job.opts.attempts ?? STAGE_JOB_ATTEMPTS;
-        if (
-          !(error instanceof UnrecoverableError) &&
-          job.attemptsMade + 1 >= attempts
-        ) {
-          // Final attempt exhausted: terminal-fail stage + run (PRD §12
-          // bounded retry with dead-letter semantics).
-          await failRunStage(stageDeps, job.data.runId, job.data.stage, error);
-        }
-        throw error;
-      }
+      const attempts = job.opts.attempts ?? STAGE_JOB_ATTEMPTS;
+      await processStageJob(stageDeps, job.data, job.attemptsMade + 1 >= attempts);
     },
     {
       connection: CONNECTION,
