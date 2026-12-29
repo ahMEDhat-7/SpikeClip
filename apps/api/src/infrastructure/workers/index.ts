@@ -13,7 +13,7 @@ import { createSceneGenerationWorker } from "./scene-generation.worker";
 import { createProjectExportWorker } from "./project-export.worker";
 import { createContentUnderstandingWorker } from "./content-understanding.worker";
 import { createExportPackageWorker } from "./export-package.worker";
-import { createPipelineWorker, recoverPipelineRuns, type PipelineWorkerHandle } from "./pipeline.worker";
+import { createPipelineOutboxRelay, createPipelineWorker, recoverPipelineRuns, type PipelineWorkerHandle } from "./pipeline.worker";
 import { createRetentionWorker, type StartedRetentionWorker } from "./retention.worker";
 import { OpenAiCompatibleTranscriptionProvider } from "../external/transcription/openai-compatible-transcription.provider";
 import { createSceneGenerationServiceForWorker } from "../../application/services/scene-generation.module";
@@ -39,6 +39,7 @@ let contentUnderstandingWorker: Worker | null = null;
 let exportPackageWorker: Worker | null = null;
 // S-B pipeline stage orchestrator (network class).
 let pipelineWorker: PipelineWorkerHandle | null = null;
+let pipelineOutboxRelay: { close: () => Promise<void> } | null = null;
 // C3b retention sweep (PRD §16): worker + its scheduler queue, closed together.
 let retentionWorker: StartedRetentionWorker | null = null;
 // M1-08 render worker (D-R06): additive. May be null when the DB-backed
@@ -92,6 +93,9 @@ async function tryStartWorkers(
     if (isEnabled("exportPackage")) {
       exportPackageWorker = createExportPackageWorker({ prisma, storage });
     }
+    if (isEnabled("outboxRelay")) {
+      pipelineOutboxRelay = createPipelineOutboxRelay(prisma);
+    }
     if (isEnabled("pipeline")) {
       pipelineWorker = createPipelineWorker({
         prisma,
@@ -120,6 +124,8 @@ async function tryStartWorkers(
       ["Content understanding", contentUnderstandingWorker],
       ["Export package", exportPackageWorker],
       ["Pipeline", pipelineWorker],
+    ["Pipeline outbox relay", pipelineOutboxRelay],
+      ["Pipeline outbox relay", pipelineOutboxRelay],
       ["Retention", retentionWorker],
       ["Render", renderWorker],
     ] as const;
@@ -131,6 +137,7 @@ async function tryStartWorkers(
     contentUnderstandingWorker = null;
     exportPackageWorker = null;
     pipelineWorker = null;
+    pipelineOutboxRelay = null;
     retentionWorker = null;
     renderWorker = null;
     await closeWorkerHandles(partial, (name, closeError) => {
@@ -260,6 +267,7 @@ export async function stopWorkers(): Promise<void> {
   contentUnderstandingWorker = null;
   exportPackageWorker = null;
   pipelineWorker = null;
+  pipelineOutboxRelay = null;
   retentionWorker = null;
   renderWorker = null;
 

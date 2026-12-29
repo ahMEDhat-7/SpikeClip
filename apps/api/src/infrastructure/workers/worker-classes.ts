@@ -15,7 +15,7 @@ import { QueueName, type QueueNameValue } from "@spikeclip/shared";
  * runs, the env var decides *how many* run there.
  */
 
-export const WORKER_CLASSES = ["network", "compute", "render", "package"] as const;
+export const WORKER_CLASSES = ["network", "compute", "render", "package", "maintenance"] as const;
 export type WorkerClass = (typeof WORKER_CLASSES)[number];
 
 /** Stable worker keys — the switchboard between classes and constructors. */
@@ -29,7 +29,8 @@ export type WorkerKey =
   | "render"
   | "exportPackage"
   | "projectExport"
-  | "retention";
+  | "retention"
+  | "outboxRelay";
 
 export interface WorkerClassProfile {
   readonly name: WorkerClass;
@@ -80,6 +81,13 @@ export const WORKER_CLASS_PROFILES: Record<WorkerClass, WorkerClassProfile> = {
     workers: ["render"],
     // None: render in-process concurrency is fixed at 1 (OD-4/TECH-09); the
     // cross-replica bound is the database slot, not an env knob.
+    concurrencyEnvVars: [],
+  },
+  maintenance: {
+    name: "maintenance",
+    profile: "durable dispatch and reconciliation (no media execution)",
+    queues: [],
+    workers: ["outboxRelay"],
     concurrencyEnvVars: [],
   },
   package: {

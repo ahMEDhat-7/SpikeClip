@@ -436,11 +436,22 @@ export function startPipelineOutboxRelay(
   };
 }
 
+/** Dedicated maintenance-role relay; independent of pipeline job consumption. */
+export function createPipelineOutboxRelay(prisma: PrismaService): { close: () => Promise<void> } {
+  const producer = new Queue(QueueName.PIPELINE, { connection: CONNECTION });
+  const relay = startPipelineOutboxRelay(prisma, producer);
+  return {
+    close: async () => {
+      await relay.close();
+      await producer.close();
+    },
+  };
+}
+
 export function createPipelineWorker(deps: PipelineWorkerDeps): PipelineWorkerHandle {
   // Producer handle for chaining the NEXT stage after one completes
   // (`advanceRun`). One queue connection shared by all jobs of this worker.
   const producer = new Queue(QueueName.PIPELINE, { connection: CONNECTION });
-  const outboxRelay = startPipelineOutboxRelay(deps.prisma, producer);
   const stageEnqueuer: StageEnqueuer = {
     add: (name, data, opts) => producer.add(name, data, opts),
   };
@@ -483,7 +494,6 @@ export function createPipelineWorker(deps: PipelineWorkerDeps): PipelineWorkerHa
   return {
     worker,
     close: async () => {
-      await outboxRelay.close();
       await worker.close();
       await producer.close();
     },
