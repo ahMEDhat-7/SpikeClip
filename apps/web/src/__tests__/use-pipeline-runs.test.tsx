@@ -52,6 +52,38 @@ describe("usePipelineRuns request lifecycle", () => {
     expect(requestSignal?.aborted).toBe(true);
   });
 
+  it("keeps polling after a manual list refresh fails", async () => {
+    jest.useFakeTimers();
+    const completedRun = { ...activeRun, status: "completed" as const, completedAt: "2026-01-01T00:01:00.000Z" };
+    const projectApi = {
+      listRuns: jest.fn()
+        .mockResolvedValueOnce([activeRun])
+        .mockRejectedValueOnce(new Error("List refresh failed")),
+      getRun: jest.fn().mockResolvedValue(completedRun),
+      startRun: jest.fn(),
+      cancelRun: jest.fn(),
+    };
+    mockUseProjectApi.mockReturnValue(projectApi);
+
+    const { result, unmount } = renderHook(() => usePipelineRuns("project-1"));
+    await act(async () => { await Promise.resolve(); });
+    expect(result.current.activeRun?.status).toBe("running");
+
+    await act(async () => {
+      await result.current.refresh();
+    });
+    expect(result.current.error).toBe("List refresh failed");
+
+    await act(async () => {
+      jest.advanceTimersByTime(2000);
+      await Promise.resolve();
+    });
+    expect(projectApi.getRun).toHaveBeenCalledTimes(1);
+    expect(result.current.runs[0]?.status).toBe("completed");
+
+    unmount();
+  });
+
   it("aborts an in-flight pipeline poll when its run becomes obsolete", async () => {
     jest.useFakeTimers();
     let pollSignal: AbortSignal | undefined;
