@@ -41,7 +41,7 @@ interface PrismaMockShape {
   projectSource: { findFirst: jest.Mock };
   pipelineRun: { findUnique: jest.Mock; findMany: jest.Mock; updateMany: jest.Mock };
   stageExecution: { updateMany: jest.Mock };
-  outboxEvent: { create: jest.Mock };
+  outboxEvent: { create: jest.Mock; updateMany: jest.Mock };
   $transaction: jest.Mock;
   tx: MockTx;
 }
