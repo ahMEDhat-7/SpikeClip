@@ -12,7 +12,7 @@ sleep 5
 
 echo "Starting API server..."
 sudo systemctl start spikeclips-api
-sudo systemctl start spikeclips-worker
+sudo systemctl start spikeclips-worker@network spikeclips-worker@compute spikeclips-worker@render spikeclips-worker@package
 
 echo "Starting web server..."
 sudo systemctl start spikeclips-web
