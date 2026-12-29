@@ -152,25 +152,6 @@ async function tryStartWorkers(
   }
 }
 
-/**
- * Start the M1-08 render worker independently (D-R06): a render-worker
- * startup failure is logged but never prevents the legacy workers that
- * already started. A null policy (slotDatabaseUrl unset) is a normal,
- * fail-closed condition, not an error.
- */
-function tryStartRenderWorker(prisma: PrismaService, storage: StorageService): void {
-  try {
-    const started = createRenderWorker(prisma, storage);
-    if (started === null) {
-      logger.warn("Render worker not started (slot not configured) — legacy workers continue.");
-      return;
-    }
-    renderWorker = started;
-    logger.log("Render worker started");
-  } catch (error) {
-    logger.error("Failed to start render worker (legacy workers unaffected):", error);
-  }
-}
 
 export async function startWorkers(
   prisma: PrismaService,

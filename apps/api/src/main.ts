@@ -104,15 +104,15 @@ async function bootstrap(): Promise<void> {
   await app.listen(port, host);
   logger.log(`API listening on ${host}:${port}`);
 
-  // Until the dedicated worker entrypoint lands, preserve the existing
-  // combined deployment behavior. Worker startup failure is logged, while
-  // API readiness remains governed by required dependency startup.
+  // Combined mode remains the compatibility default until the dedicated
+  // worker-only bootstrap is introduced. Await startup so partial-start
+  // rollback completes before bootstrap can report success.
   try {
     const prisma = app.get(PrismaService);
     const authService = app.get(AuthService);
     const storage = app.get("STORAGE_SERVICE");
     const ffmpeg = app.get(FFMPEG_SERVICE);
-    startWorkers(prisma, authService, storage, ffmpeg);
+    await startWorkers(prisma, authService, storage, ffmpeg);
   } catch (error) {
     logger.error("Worker startup failed", error instanceof Error ? error.stack : String(error));
     throw error;
