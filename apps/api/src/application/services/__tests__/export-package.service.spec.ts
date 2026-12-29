@@ -64,6 +64,7 @@ interface Harness {
     findRenderCandidates: jest.Mock;
   };
   queue: { addExportPackageJob: jest.Mock };
+  prisma: { outboxEvent: { upsert: jest.Mock; updateMany: jest.Mock } };
 }
 
 type ProjectFixture = { id: string; userId: string; organizationId: string | null };
@@ -111,7 +112,7 @@ function createHarness(options?: { projects?: Record<string, ProjectFixture> }):
     prisma as never,
     signer,
   );
-  return { service, projectRepo, exportRepo, queue };
+  return { service, projectRepo, exportRepo, queue, prisma };
 }
 
 describe("ExportPackageService.create (FR-017)", () => {
@@ -128,7 +129,7 @@ describe("ExportPackageService.create (FR-017)", () => {
   });
 
   it("rejects when no QA-validated render exists yet", async () => {
-    const { service, exportRepo, queue } = createHarness();
+    const { service, exportRepo, queue, prisma } = createHarness();
     exportRepo.findRenderCandidates.mockResolvedValue([
       candidate({ status: "running", qaOutcome: null }),
     ]);
@@ -149,15 +150,26 @@ describe("ExportPackageService.create (FR-017)", () => {
 
     expect(exportRepo.create).toHaveBeenCalledWith({ projectId: PROJECT_ID, clipCount: 1 });
     expect(queue.addExportPackageJob).toHaveBeenCalledWith({ exportId: EXPORT_ID });
+    expect(prisma.outboxEvent.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      where: { dedupeKey: `export.package.requested:${EXPORT_ID}` },
+      create: expect.objectContaining({
+        eventType: "export.package.requested",
+        aggregateId: EXPORT_ID,
+        schemaVersion: 1,
+        payload: { exportId: EXPORT_ID },
+      }),
+    }));
     expect(created.id).toBe(EXPORT_ID);
     expect(created.clipCount).toBe(1);
   });
 
   it("keeps durable dispatch intent when Redis cannot accept the job", async () => {
-    const { service, exportRepo, queue } = createHarness();
+    const { service, exportRepo, queue, prisma } = createHarness();
     queue.addExportPackageJob.mockRejectedValue(new Error("Redis unavailable"));
 
     await expect(service.create(USER_ID, PROJECT_ID)).resolves.toMatchObject({ id: EXPORT_ID });
+    expect(prisma.outboxEvent.upsert).toHaveBeenCalled();
+    expect(prisma.outboxEvent.updateMany).not.toHaveBeenCalled();
     expect(exportRepo.update).not.toHaveBeenCalled();
   });
 
