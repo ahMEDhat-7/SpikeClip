@@ -100,9 +100,10 @@ export const authApi: AuthApiPort = {
     });
   },
 
-  async getProfile(): Promise<UserResponse | null> {
+  async getProfile(signal?: AbortSignal): Promise<UserResponse | null> {
     const res = await fetch(`${API_BASE}/me`, {
       credentials: "include",
+      signal,
     });
 
     if (res.status === 401) return null;
