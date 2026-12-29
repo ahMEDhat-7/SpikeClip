@@ -1,5 +1,6 @@
 import type { YoutubeApiPort, YoutubeChannel, YoutubeVideo, YoutubeConnection } from "../../domain/ports/youtube-api.port";
 import { throwApiError } from "@/lib/api-error";
+import { requireGoogleAuthorizationUrl } from "@/lib/google-oauth-url";
 
 async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(url, { credentials: "include", ...options });
@@ -30,9 +31,11 @@ export class YoutubeApiClient implements YoutubeApiPort {
       }),
     });
     if (!res.ok) await throwApiError(res, "Could not start Google YouTube authorization.", { redirectOnUnauthorized: true });
-    const body = await res.json().catch(() => null);
-    if (!body?.url) throw new Error("Google did not return an authorization URL.");
-    window.location.assign(body.url);
+    const body: unknown = await res.json().catch(() => null);
+    if (typeof body !== "object" || body === null || !("url" in body)) {
+      throw new Error("Google did not return an authorization URL.");
+    }
+    window.location.assign(requireGoogleAuthorizationUrl(body.url));
   }
 
   async getChannel(signal?: AbortSignal): Promise<YoutubeChannel> {
