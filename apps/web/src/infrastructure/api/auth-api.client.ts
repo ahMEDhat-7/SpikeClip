@@ -17,6 +17,59 @@ interface AuthErrorBody {
   status?: boolean;
 }
 
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isUsageCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+function isPlanLimit(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && (value >= 0 || value === -1);
+}
+
+/** Validate the profile payload before it enters authenticated application state. */
+function parseUserResponse(value: unknown): UserResponse {
+  if (!isRecord(value)) throw new Error("The server returned an invalid account profile.");
+
+  const plan = value.plan;
+  const validPlan = plan === PlanTier.FREE || plan === PlanTier.PRO || plan === PlanTier.TEAM;
+  const validLocale = value.preferredLocale === undefined || value.preferredLocale === "en" || value.preferredLocale === "ar";
+  const createdAt = typeof value.createdAt === "string" && Number.isFinite(Date.parse(value.createdAt));
+
+  if (
+    typeof value.id !== "string" || value.id.length === 0 ||
+    typeof value.email !== "string" || value.email.length === 0 ||
+    typeof value.name !== "string" ||
+    !validPlan ||
+    !isUsageCount(value.analysesUsed) ||
+    !isPlanLimit(value.analysesLimit) ||
+    !isPlanLimit(value.scenesLimit) ||
+    !isUsageCount(value.clipsUsed) ||
+    !isPlanLimit(value.clipsLimit) ||
+    !validLocale ||
+    !createdAt
+  ) {
+    throw new Error("The server returned an invalid account profile.");
+  }
+
+  return {
+    id: value.id,
+    email: value.email,
+    name: value.name,
+    plan: plan as PlanTierValue,
+    analysesUsed: value.analysesUsed,
+    analysesLimit: value.analysesLimit,
+    scenesLimit: value.scenesLimit,
+    clipsUsed: value.clipsUsed,
+    clipsLimit: value.clipsLimit,
+    ...(value.preferredLocale === undefined ? {} : { preferredLocale: value.preferredLocale }),
+    createdAt: value.createdAt,
+  };
+}
+
 async function parseJson<T>(res: Response): Promise<T> {
   return res.json() as Promise<T>;
 }
@@ -138,7 +191,7 @@ export const authApi: AuthApiPort = {
 
     if (res.status === 401) return null;
     if (!res.ok) await throwApiError(res, "Could not load your account profile.");
-    return parseJson<UserResponse>(res);
+    return parseUserResponse(await parseJson<unknown>(res));
   },
 
   async updateProfile(data: { name?: string; preferredLocale?: "en" | "ar" }): Promise<UserResponse> {
