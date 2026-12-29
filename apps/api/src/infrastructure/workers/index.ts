@@ -193,8 +193,9 @@ export async function startWorkers(
   }
 
   if (!(await tryStartWorkers(prisma, authService, storage, ffmpeg))) {
-    // Retry every 10 seconds until Redis is available
+    // Retry every 10 seconds only after partial handles have been closed.
     scheduleReconnect(prisma, authService, storage, ffmpeg);
+    return;
   }
   if (enabledClasses.includes("render")) {
     try {
