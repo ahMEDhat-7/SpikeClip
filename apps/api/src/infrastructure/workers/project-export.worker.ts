@@ -1,5 +1,5 @@
 import { Logger } from "@nestjs/common";
-import { Job as BullMQJob, Worker } from "bullmq";
+import { Job as BullMQJob, Worker, UnrecoverableError } from "bullmq";
 import { PrismaService } from "../database/prisma.service";
 import { StorageService } from "../storage/storage.interface";
 import { randomUUID } from "crypto";
@@ -28,6 +28,20 @@ const connectionOptions = {
   maxRetriesPerRequest: null,
 };
 
+export function isValidProjectExportJobData(value: unknown): value is ProjectExportJobData {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const data = value as Record<string, unknown>;
+  const allowed = new Set(["clipId", "projectId", "sourceId", "sceneId", "videoUrl", "startTime", "endTime", "platform", "quality", "format"]);
+  if (Object.keys(data).some((key) => !allowed.has(key))) return false;
+  for (const key of ["clipId", "projectId", "sourceId", "sceneId", "videoUrl"]) {
+    if (typeof data[key] !== "string" || !(data[key] as string).trim() || (data[key] as string).length > 2048) return false;
+  }
+  for (const key of ["platform", "quality", "format"]) {
+    if (data[key] !== undefined && (typeof data[key] !== "string" || (data[key] as string).length > 64)) return false;
+  }
+  return typeof data.startTime === "number" && Number.isFinite(data.startTime) && data.startTime >= 0 &&
+    typeof data.endTime === "number" && Number.isFinite(data.endTime) && data.endTime > data.startTime && data.endTime <= 10_800;
+}
 export function createProjectExportWorker(
   prisma: PrismaService,
   storage: StorageService
@@ -37,11 +51,32 @@ export function createProjectExportWorker(
   const worker = new Worker(
     "project-export",
     async (bullJob: BullMQJob<ProjectExportJobData>) => {
-      const { clipId, projectId, sourceId, startTime, endTime } = bullJob.data;
+      const data: unknown = bullJob.data;
+      if (!isValidProjectExportJobData(data)) {
+        throw new UnrecoverableError("Invalid project-export queue payload.");
+      }
+      const { clipId, projectId, sourceId, sceneId, startTime, endTime } = data;
       logger.log(`Processing project export clip ${clipId}`);
 
-      // Every attempt gets a private directory. Retries and duplicate jobs can
-      // never overwrite or delete each other's intermediate media.
+      // Redis payloads are not authorization proofs. Re-check the full
+      // clip → scene/source → project relationship before any state mutation.
+      const clip = await prisma.generatedClip.findUnique({
+        where: { id: clipId },
+        select: { projectId: true, sourceId: true, sceneId: true },
+      });
+      if (!clip || clip.projectId !== projectId || clip.sourceId !== sourceId || clip.sceneId !== sceneId) {
+        throw new UnrecoverableError("Project-export resource scope mismatch.");
+      }
+      const scene = await prisma.projectScene.findUnique({
+        where: { id: sceneId },
+        select: { projectId: true, sourceId: true, startTime: true, endTime: true },
+      });
+      if (!scene || scene.projectId !== projectId || scene.sourceId !== sourceId ||
+          Math.abs(scene.startTime - startTime) > 0.001 || Math.abs(scene.endTime - endTime) > 0.001) {
+        throw new UnrecoverableError("Project-export scene scope or time range mismatch.");
+      }
+
+      // Every attempt gets a private directory; retries cannot overwrite one another.
       await mkdir(TMP_DIR, { recursive: true });
       const workDir = await mkdtemp(join(TMP_DIR, "attempt-"));
       const tmpInput = join(workDir, "source.mp4");
@@ -79,7 +114,7 @@ export function createProjectExportWorker(
         await execFileAsync("ffmpeg", [
           "-y", "-ss", String(startTime), "-i", tmpInput, "-t", String(duration),
           "-c:v", "libx264", "-c:a", "aac", tmpSection,
-        ]);
+        ], { timeout: 300_000, killSignal: "SIGTERM", maxBuffer: 8 * 1024 * 1024 });
 
         await prisma.generatedClip.update({
           where: { id: clipId },
@@ -92,7 +127,7 @@ export function createProjectExportWorker(
           "-vf", VERTICAL_CROP_FILTER,
           "-c:v", FfmpegCodec.VIDEO, "-c:a", FfmpegCodec.AUDIO,
           tmpCropped,
-        ]);
+        ], { timeout: 300_000, killSignal: "SIGTERM", maxBuffer: 8 * 1024 * 1024 });
 
         await prisma.generatedClip.update({
           where: { id: clipId },
@@ -105,7 +140,7 @@ export function createProjectExportWorker(
           "-t", String(duration),
           "-c:v", FfmpegCodec.VIDEO, "-c:a", FfmpegCodec.AUDIO,
           tmpOutput,
-        ]);
+        ], { timeout: 300_000, killSignal: "SIGTERM", maxBuffer: 8 * 1024 * 1024 });
 
         await prisma.generatedClip.update({
           where: { id: clipId },
