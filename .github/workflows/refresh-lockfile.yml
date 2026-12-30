@@ -1,4 +1,5 @@
 name: Refresh dependency lockfile
+# Lockfile repair is orchestrated by repair-pr77-lockfile.yml on the default branch.
 
 on:
   push:
