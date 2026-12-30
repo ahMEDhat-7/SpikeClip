@@ -69,6 +69,7 @@ interface Harness {
     outboxEvent: { create: jest.Mock; updateMany: jest.Mock };
   };
   transaction: {
+    $queryRawUnsafe: jest.Mock;
     exportPackage: { findFirst: jest.Mock; create: jest.Mock };
     outboxEvent: { create: jest.Mock };
   };
