@@ -6,24 +6,13 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: cd-${{ github.ref }}
-  cancel-in-progress: true
+  group: spikeclip-staging-deploy
+  cancel-in-progress: false
 
 permissions:
   contents: read
-  packages: write
-  security-events: write
-
-env:
-  NODE_VERSION: "22"
-  PNPM_VERSION: "9.0.0"
-  API_PORT: "3001"
-  WEB_PORT: "3000"
 
 jobs:
-  # The exact same quality workflow required for PRs runs before any image
-  # build, publication, or deployment on main. CI is reusable so main pushes
-  # do not launch a parallel, un-gated CI workflow.
   ci:
     name: Required CI quality gates
     uses: ./.github/workflows/ci.yml
@@ -32,197 +21,102 @@ jobs:
       packages: read
       security-events: write
 
-  # ─────────────────────────────────────────────────────────────────────────
-  # PHASE 1: Build Docker Images (needs CI to pass)
-  # ─────────────────────────────────────────────────────────────────────────
-  docker-base:
-    name: Build Base Image
+  deploy:
+    name: Deploy to Azure VM (build from source)
     needs: [ci]
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: staging
     permissions:
       contents: read
-      packages: write
+      id-token: write
     steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          submodules: recursive
-      - name: Set up Docker Buildx (local driver for image sharing)
-        uses: docker/setup-buildx-action@v4.0.0
-        with:
-          driver: docker
-      - name: Build base image
-        uses: docker/build-push-action@v7.3.0
-        with:
-          context: .
-          file: docker/base.Dockerfile
-          push: false
-          load: true
-          tags: spikeclip-base:ci
-      - name: Save base image
-        run: docker save spikeclip-base:ci -o /tmp/base.tar
-      - uses: actions/upload-artifact@v4
-        with:
-          name: docker-image-base
-          path: /tmp/base.tar
-          retention-days: 1
-
-  docker-build:
-    name: Build Docker Image (${{ matrix.service }})
-    runs-on: ubuntu-latest
-    needs: [docker-base]
-    timeout-minutes: 15
-    permissions:
-      contents: read
-      packages: write
-    strategy:
-      matrix:
-        include:
-          - service: api
-            dockerfile: apps/api/Dockerfile
-            target: production
-          - service: api-migrate
-            dockerfile: apps/api/Dockerfile
-            target: migrate
-          - service: web
-            dockerfile: apps/web/Dockerfile
-            target: production
-            build-args: |
-              NEXT_PUBLIC_API_URL=http://api:3001
-              NEXT_PUBLIC_SITE_URL=http://localhost
-              NEXT_PUBLIC_DOMAIN=localhost
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          submodules: recursive
-      - uses: actions/download-artifact@v4
-        with:
-          name: docker-image-base
-          path: /tmp
-      - name: Load base image
-        run: docker load -i /tmp/base.tar
-      - name: Set up Docker Buildx (local driver to see loaded images)
-        uses: docker/setup-buildx-action@v4.0.0
-        with:
-          driver: docker
-      - name: Build ${{ matrix.service }} image
-        uses: docker/build-push-action@v7.3.0
-        with:
-          context: .
-          file: ${{ matrix.dockerfile }}
-          target: ${{ matrix.target }}
-          build-args: ${{ matrix.build-args }}
-          push: false
-          load: true
-          tags: spikeclip-${{ matrix.service }}:ci
-      - name: Save image for connectivity job
-        run: docker save spikeclip-${{ matrix.service }}:ci -o /tmp/${{ matrix.service }}.tar
-      - uses: actions/upload-artifact@v4
-        with:
-          name: docker-image-${{ matrix.service }}
-          path: /tmp/${{ matrix.service }}.tar
-          retention-days: 1
-
-  # ─────────────────────────────────────────────────────────────────────────
-  # PHASE 2: Integration Test — full stack connectivity check
-  # ─────────────────────────────────────────────────────────────────────────
-  docker-connectivity:
-    name: Container Connectivity Check
-    runs-on: ubuntu-latest
-    needs: [docker-build]
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          submodules: recursive
-      - uses: actions/download-artifact@v4
-        with:
-          name: docker-image-api
-          path: /tmp
-      - uses: actions/download-artifact@v4
-        with:
-          name: docker-image-api-migrate
-          path: /tmp
-      - uses: actions/download-artifact@v4
-        with:
-          name: docker-image-web
-          path: /tmp
-      - name: Load built images
-        run: |
-          docker load -i /tmp/api.tar
-          docker load -i /tmp/api-migrate.tar
-          docker load -i /tmp/web.tar
-      - name: Start full stack
-        run: docker compose -f docker/docker-compose.ci.yml up -d --wait
-      - name: Show container status
-        if: always()
-        run: docker compose -f docker/docker-compose.ci.yml ps
-      - name: Verify API dependency readiness
-        run: |
-          curl --fail --retry 5 --retry-delay 3 http://localhost:${{ env.API_PORT }}/api/health/ready | tee /tmp/api-health.json
-          grep -q '"status":"ok"' /tmp/api-health.json
-      - name: Verify web can reach the API
-        run: |
-          curl --fail --retry 5 --retry-delay 3 http://localhost:${{ env.WEB_PORT }}
-          curl --fail --retry 5 --retry-delay 3 http://localhost:${{ env.WEB_PORT }}/api/health
-      - name: Verify containers reach each other by service name (not localhost)
-        run: |
-          docker compose -f docker/docker-compose.ci.yml exec -T api sh -c \
-            "curl -sf http://minio:9000/minio/health/live" \
-            && echo "api -> minio (by name): OK"
-          docker compose -f docker/docker-compose.ci.yml exec -T api sh -c \
-            "curl -sf http://web:${{ env.WEB_PORT }}" \
-            && echo "api -> web (by name): OK"
-      - name: Dump logs on failure
-        if: failure()
-        run: docker compose -f docker/docker-compose.ci.yml logs
-      - name: Tear down
-        if: always()
-        run: docker compose -f docker/docker-compose.ci.yml down -v
-
-  # ─────────────────────────────────────────────────────────────────────────
-  # PHASE 3: Push to Docker Hub (only on push to main)
-  # ─────────────────────────────────────────────────────────────────────────
-  docker-push:
-    name: Push Docker Image (${{ matrix.service }})
-    runs-on: ubuntu-latest
-    needs: [docker-connectivity]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    permissions:
-      contents: read
-      packages: write
-    strategy:
-      matrix:
-        service: [api, web]
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: docker-image-${{ matrix.service }}
-          path: /tmp
-      - name: Load the exact image that passed the connectivity check
-        run: docker load -i /tmp/${{ matrix.service }}.tar
-      - name: Log in to Docker Hub
-        uses: docker/login-action@v4.6.0
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - name: Tag and push
+      - name: Validate Azure OIDC secrets
         env:
-          IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/spikeclip-${{ matrix.service }}
-          SHA_TAG: ${{ github.sha }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
         run: |
-          SHORT_SHA=$(echo "$SHA_TAG" | cut -c1-7)
-          BRANCH_TAG=${{ github.ref_name }}
-          docker tag spikeclip-${{ matrix.service }}:ci "$IMAGE:$SHORT_SHA"
-          docker tag spikeclip-${{ matrix.service }}:ci "$IMAGE:$BRANCH_TAG"
-          docker push "$IMAGE:$SHORT_SHA"
-          docker push "$IMAGE:$BRANCH_TAG"
-          if [ "$BRANCH_TAG" = "main" ]; then
-            docker tag spikeclip-${{ matrix.service }}:ci "$IMAGE:latest"
-            docker push "$IMAGE:latest"
+          set -eu
+          for name in AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing GitHub Actions secret: $name"
+              exit 1
+            fi
+          done
+
+      - name: Sign in to Azure using GitHub OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build and deploy on the Azure VM
+        env:
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          cat > /tmp/spikeclip-remote-deploy.sh <<'REMOTE'
+          #!/usr/bin/env bash
+          set -Eeuo pipefail
+          TARGET_SHA="__TARGET_SHA__"
+
+          exec 9>/opt/spikeclip/.deploy.lock
+          if ! flock -n 9; then
+            echo "Another SpikeClip deployment is already running."
+            exit 1
           fi
 
-  # Azure deployment is intentionally not enabled by this workflow yet.
-  # The staging VM bootstrap is a separate, explicit operator action. Once
-  # Azure OIDC, target resource IDs, and deployment health gates are provisioned,
-  # add an Azure-only deployment job here. No VPS/SSH deployment is permitted.
+          cd /opt/spikeclip
+          if [ ! -d .git ]; then
+            echo "ERROR: /opt/spikeclip is not a Git checkout."
+            exit 1
+          fi
+
+          git fetch --prune origin main
+          LATEST_MAIN="$(git rev-parse origin/main)"
+          if [ "$LATEST_MAIN" != "$TARGET_SHA" ]; then
+            echo "Skipping stale deployment $TARGET_SHA; main is now $LATEST_MAIN."
+            exit 0
+          fi
+
+          git reset --hard "$TARGET_SHA"
+          git submodule sync --recursive
+          git submodule update --init --recursive
+
+          echo "Building shared Docker base image on Azure..."
+          docker build --pull -f docker/base.Dockerfile -t spikeclip-base:ci .
+
+          docker compose config -q
+          echo "Building API, workers and web on Azure..."
+          docker compose build
+
+          echo "Restarting the stack..."
+          docker compose up -d --remove-orphans
+
+          echo "Waiting for API readiness and web..."
+          for attempt in $(seq 1 120); do
+            if curl --fail --silent http://127.0.0.1/api/health/ready >/dev/null \
+              && curl --fail --silent http://127.0.0.1/ >/dev/null; then
+              docker compose ps
+              echo "DEPLOYMENT_HEALTHY"
+              exit 0
+            fi
+            sleep 5
+          done
+
+          docker compose ps
+          docker compose logs --tail=150 api web nginx
+          echo "DEPLOYMENT_FAILED"
+          exit 1
+          REMOTE
+
+          sed -i "s/__TARGET_SHA__/$TARGET_SHA/" /tmp/spikeclip-remote-deploy.sh
+          az vm run-command invoke \
+            --resource-group spikeclip-staging-ch \
+            --name spikeclip-staging-vm \
+            --command-id RunShellScript \
+            --scripts "$(cat /tmp/spikeclip-remote-deploy.sh)" \
+            --output json

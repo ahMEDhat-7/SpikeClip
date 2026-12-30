@@ -100,8 +100,6 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      minio:
-        condition: service_started
     volumes:
       - clips_data:/tmp/spikeclips-clips
     networks:
@@ -221,6 +219,7 @@ services:
 
   # ─── MinIO (optional, only when STORAGE_DRIVER=minio) ───
   minio:
+    profiles: ["object-storage"]
     image: minio/minio:latest
     container_name: spikeclips-minio
     restart: unless-stopped
