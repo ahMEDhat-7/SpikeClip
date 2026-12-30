@@ -57,6 +57,34 @@ export class ExportPackageService {
     // A process crash can no longer leave a queued package without an outbox
     // event for the maintenance relay to deliver.
     const record = await this.prisma.$transaction(async (tx) => {
+      // Serialize package creation per project. The fast-path check above is
+      // only an optimization; this row lock closes the concurrent-create race.
+      await tx.$queryRawUnsafe(
+        'SELECT "id" FROM "Project" WHERE "id" = $1 FOR UPDATE',
+        project.id,
+      );
+      const activeInTransaction = await tx.exportPackage.findFirst({
+        where: { projectId: project.id, status: { in: ["queued", "running"] } },
+        orderBy: { createdAt: "desc" },
+      });
+      if (activeInTransaction !== null) {
+        return {
+          id: activeInTransaction.id,
+          projectId: activeInTransaction.projectId,
+          status: activeInTransaction.status as ExportPackageRecord["status"],
+          clipCount: activeInTransaction.clipCount,
+          includedCount: activeInTransaction.includedCount,
+          excludedCount: activeInTransaction.excludedCount,
+          storageKey: activeInTransaction.storageKey,
+          bytes: activeInTransaction.bytes,
+          manifestJson: activeInTransaction.manifestJson,
+          errorMessage: activeInTransaction.errorMessage,
+          attempt: activeInTransaction.attempt,
+          createdAt: activeInTransaction.createdAt,
+          updatedAt: activeInTransaction.updatedAt,
+          completedAt: activeInTransaction.completedAt,
+        } satisfies ExportPackageRecord;
+      }
       const created = await tx.exportPackage.create({
         data: { projectId: project.id, clipCount: packagable.length },
       });
