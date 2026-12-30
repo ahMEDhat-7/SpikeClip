@@ -9,7 +9,7 @@ DB_HOST=$(echo $DATABASE_URL | sed -n 's/.*@\([^:]*\):.*/\1/p')
 DB_PORT=$(echo $DATABASE_URL | sed -n 's/.*:\([0-9]*\)\/.*/\1/p')
 
 # Wait for database to be ready
-until pg_isready -h "$DB_HOST" -p "$DB_PORT" -U spikeclip > /dev/null 2>&1; do
+until pg_isready -h "$DB_HOST" -p "$DB_PORT" -U spikeclips > /dev/null 2>&1; do
   echo "Database not ready, waiting..."
   sleep 2
 done
@@ -24,7 +24,7 @@ echo "Starting API server..."
 echo "Server starting on port 3001..."
 echo "NODE_ENV: $NODE_ENV"
 echo "PORT: $PORT"
-echo "DATABASE_URL: $DATABASE_URL"
+echo "Database connection configured (credentials redacted)."
 
 # Create clips directory if it doesn't exist
 mkdir -p /tmp/spikeclips-clips
