@@ -1,6 +1,10 @@
 name: Repair PR 77 dependency lockfile
 
 on:
+  push:
+    branches: [fix/staging-deployment-and-security]
+    paths:
+      - .github/workflows/refresh-lockfile.yml
   workflow_dispatch:
 
 permissions:
