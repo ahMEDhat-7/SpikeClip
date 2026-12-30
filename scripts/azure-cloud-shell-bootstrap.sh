@@ -3,46 +3,49 @@
 set -Eeuo pipefail
 RESOURCE_GROUP="${RESOURCE_GROUP:-spikeclip-staging-rg}"
 VM_NAME="${VM_NAME:-spikeclip-staging-vm}"
-VM_SIZE="${VM_SIZE:-Standard_B2ms}"
-LOCATION="${LOCATION:-}"
+# Azure for Students: Standard_D2s_v3 is available in Canada Central and
+# the subscription has 4 vCPUs of DSv3-family quota there.
+VM_SIZE="${VM_SIZE:-Standard_D2s_v3}"
+LOCATION="${LOCATION:-canadacentral}"
 ADMIN_USER="${ADMIN_USER:-spikeclip}"
 command -v az >/dev/null || { echo "Use Azure Cloud Shell (Bash)."; exit 1; }
+command -v python3 >/dev/null || { echo "python3 is required in Azure Cloud Shell."; exit 1; }
 az account show >/dev/null 2>&1 || { echo "Run az login first."; exit 1; }
-if [[ -z "$LOCATION" ]]; then
-  # Parse Azure CLI JSON directly. JMESPath length(restrictions) fails when
-  # Azure omits the restrictions property, which previously made every SKU
-  # look unavailable even when the subscription had quota.
-  for candidate in northeurope francecentral swedencentral germanywestcentral; do
-    echo "Checking $candidate for $VM_SIZE and Standard BS-family quota..."
-    sku_json="$(az vm list-skus --location "$candidate" --resource-type virtualMachines --size "$VM_SIZE" --all -o json 2>/dev/null || printf '[]')"
-    sku_ok="$(python3 -c 'import json,sys
-try:
-    items=json.load(sys.stdin)
-except Exception:
-    items=[]
-print(1 if any(x.get("name")=="'"$VM_SIZE"'" and not x.get("restrictions") for x in items) else 0)' <<< "$sku_json")"
 
-    usage_json="$(az vm list-usage --location "$candidate" -o json 2>/dev/null || printf '[]')"
-    quota="$(python3 -c 'import json,sys
-try:
-    items=json.load(sys.stdin)
-except Exception:
-    items=[]
-row=next((x for x in items if x.get("name",{}).get("value","").lower()=="standardbsfamily"),None)
+# Map the selected VM size to the matching Azure vCPU quota family.
+case "$VM_SIZE" in
+  Standard_D2s_v3) QUOTA_FAMILY="standarddsv3family" ;;
+  *)
+    echo "Unsupported VM_SIZE for this Azure Students bootstrap: $VM_SIZE"
+    echo "Use Standard_D2s_v3, or update the SKU-to-quota-family mapping first."
+    exit 1
+    ;;
+esac
+
+echo "Checking $LOCATION for $VM_SIZE and $QUOTA_FAMILY quota..."
+sku_json="$(az vm list-skus --location "$LOCATION" --resource-type virtualMachines --size "$VM_SIZE" --all -o json)"
+sku_ok="$(python3 -c 'import json,sys
+items=json.load(sys.stdin)
+print(1 if any(x.get("name")==sys.argv[1] and not x.get("restrictions") for x in items) else 0)' "$VM_SIZE" <<< "$sku_json")"
+usage_json="$(az vm list-usage --location "$LOCATION" -o json)"
+quota="$(python3 -c 'import json,sys
+items=json.load(sys.stdin)
+row=next((x for x in items if x.get("name",{}).get("value","").lower()==sys.argv[1]),None)
+print(max(0,int(row.get("limit",0))-int(row.get("currentValue",0))) if row else 0)' "$QUOTA_FAMILY" <<< "$usage_json")"
+regional_remaining="$(python3 -c 'import json,sys
+items=json.load(sys.stdin)
+row=next((x for x in items if x.get("name",{}).get("value","").lower()=="cores"),None)
 print(max(0,int(row.get("limit",0))-int(row.get("currentValue",0))) if row else 0)' <<< "$usage_json")"
 
-    echo "  SKU available: $sku_ok; family vCPU quota limit: $quota"
-    if [[ "$sku_ok" -eq 1 && "$quota" -ge 2 ]]; then
-      LOCATION="$candidate"
-      break
-    fi
-  done
-fi
-[[ -n "$LOCATION" ]] || {
-  echo "No candidate region passed the VM SKU/quota preflight."
-  echo "Set LOCATION to a region you've verified, or choose another VM_SIZE."
+echo "  SKU unrestricted: $sku_ok; family vCPU remaining: $quota; regional vCPU remaining: $regional_remaining"
+if [[ "$sku_ok" -ne 1 ]]; then
+  echo "ERROR: $VM_SIZE is not unrestricted for this subscription in $LOCATION."
   exit 1
-}
+fi
+if [[ "$quota" -lt 2 || "$regional_remaining" -lt 2 ]]; then
+  echo "ERROR: Insufficient family or regional vCPU quota for a 2-vCPU VM in $LOCATION."
+  exit 1
+fi
 
 echo "Selected $LOCATION / $VM_SIZE"
 echo "Creating or confirming resource group: $RESOURCE_GROUP"
