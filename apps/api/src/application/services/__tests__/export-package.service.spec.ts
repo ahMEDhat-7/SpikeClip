@@ -97,7 +97,11 @@ function createHarness(options?: { projects?: Record<string, ProjectFixture> }):
   const queue = { addExportPackageJob: jest.fn(async () => "job-1") };
   const createdPackage = record();
   const transaction = {
-    exportPackage: { create: jest.fn(async () => createdPackage) },
+    $queryRawUnsafe: jest.fn(async () => []),
+    exportPackage: {
+      findFirst: jest.fn(async () => null),
+      create: jest.fn(async () => createdPackage),
+    },
     outboxEvent: { create: jest.fn(async () => ({})) },
   };
   const prisma = {
