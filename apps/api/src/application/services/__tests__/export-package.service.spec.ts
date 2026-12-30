@@ -100,12 +100,12 @@ function createHarness(options?: { projects?: Record<string, ProjectFixture> }):
     findRenderCandidates: jest.fn(async () => [candidate()]),
   };
   const queue = { addExportPackageJob: jest.fn(async () => "job-1") };
-  const createdPackage = record();
   const transaction = {
     $queryRawUnsafe: jest.fn(async () => []),
     exportPackage: {
       findFirst: jest.fn(async () => null),
-      create: jest.fn(async () => createdPackage),
+      create: jest.fn(async (args: { data: { projectId: string; clipCount: number } }) =>
+        record(args.data),
     },
     outboxEvent: { create: jest.fn(async () => ({})) },
   };
