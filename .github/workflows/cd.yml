@@ -28,48 +28,46 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: staging
+    permissions:
+      contents: read
+      id-token: write
     steps:
-      - name: Validate deployment secrets
+      - name: Validate Azure OIDC secrets
         env:
-          VM_HOST: ${{ secrets.VM_HOST }}
-          VM_USER: ${{ secrets.VM_USER }}
-          VM_SSH_PRIVATE_KEY: ${{ secrets.VM_SSH_PRIVATE_KEY }}
-          VM_SSH_KNOWN_HOSTS: ${{ secrets.VM_SSH_KNOWN_HOSTS }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
         run: |
           set -eu
-          for name in VM_HOST VM_USER VM_SSH_PRIVATE_KEY VM_SSH_KNOWN_HOSTS; do
+          for name in AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID; do
             if [ -z "${!name:-}" ]; then
               echo "::error::Missing GitHub Actions secret: $name"
               exit 1
             fi
           done
 
-      - name: Configure SSH
-        env:
-          VM_SSH_PRIVATE_KEY: ${{ secrets.VM_SSH_PRIVATE_KEY }}
-          VM_SSH_KNOWN_HOSTS: ${{ secrets.VM_SSH_KNOWN_HOSTS }}
-        run: |
-          install -d -m 700 ~/.ssh
-          printf '%s\n' "$VM_SSH_PRIVATE_KEY" > ~/.ssh/spikeclip_deploy
-          chmod 600 ~/.ssh/spikeclip_deploy
-          printf '%s\n' "$VM_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/known_hosts
+      - name: Sign in to Azure using GitHub OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Deploy exact commit on Azure VM
+      - name: Build and deploy on the Azure VM
         env:
-          VM_HOST: ${{ secrets.VM_HOST }}
-          VM_USER: ${{ secrets.VM_USER }}
-          VM_SSH_PORT: ${{ secrets.VM_SSH_PORT || '22' }}
           TARGET_SHA: ${{ github.sha }}
         run: |
-          ssh -i ~/.ssh/spikeclip_deploy \
-            -p "$VM_SSH_PORT" \
-            -o BatchMode=yes \
-            -o IdentitiesOnly=yes \
-            -o StrictHostKeyChecking=yes \
-            "$VM_USER@$VM_HOST" "flock -n /opt/spikeclip/.deploy.lock bash -s -- '$TARGET_SHA'" <<'REMOTE'
+          set -euo pipefail
+          cat > /tmp/spikeclip-remote-deploy.sh <<'REMOTE'
+          #!/usr/bin/env bash
           set -Eeuo pipefail
-          TARGET_SHA="$1"
+          TARGET_SHA="__TARGET_SHA__"
+
+          exec 9>/opt/spikeclip/.deploy.lock
+          if ! flock -n 9; then
+            echo "Another SpikeClip deployment is already running."
+            exit 1
+          fi
 
           cd /opt/spikeclip
           if [ ! -d .git ]; then
@@ -84,16 +82,15 @@ jobs:
             exit 0
           fi
 
-          echo "Deploying source commit: $TARGET_SHA"
           git reset --hard "$TARGET_SHA"
+          git submodule sync --recursive
+          git submodule update --init --recursive
 
-          echo "Building shared Docker base image on the VM..."
+          echo "Building shared Docker base image on Azure..."
           docker build --pull -f docker/base.Dockerfile -t spikeclip-base:ci .
 
-          echo "Validating Compose configuration..."
           docker compose config -q
-
-          echo "Building application containers on the VM..."
+          echo "Building API, workers and web on Azure..."
           docker compose build
 
           echo "Restarting the stack..."
@@ -103,15 +100,23 @@ jobs:
           for attempt in $(seq 1 120); do
             if curl --fail --silent http://127.0.0.1/api/health/ready >/dev/null \
               && curl --fail --silent http://127.0.0.1/ >/dev/null; then
-              echo "Deployment healthy."
               docker compose ps
+              echo "DEPLOYMENT_HEALTHY"
               exit 0
             fi
             sleep 5
           done
 
-          echo "ERROR: Deployment did not become healthy within 10 minutes."
           docker compose ps
           docker compose logs --tail=150 api web nginx
+          echo "DEPLOYMENT_FAILED"
           exit 1
           REMOTE
+
+          sed -i "s/__TARGET_SHA__/$TARGET_SHA/" /tmp/spikeclip-remote-deploy.sh
+          az vm run-command invoke \
+            --resource-group spikeclip-staging-ch \
+            --name spikeclip-staging-vm \
+            --command-id RunShellScript \
+            --scripts @/tmp/spikeclip-remote-deploy.sh \
+            --output json
