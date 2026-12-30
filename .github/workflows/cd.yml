@@ -24,7 +24,7 @@ jobs:
   deploy:
     name: Deploy to Azure VM (build from source)
     needs: [ci]
-    if: github.ref == 'refs/heads/main'
+    if: false # Temporarily paused while dependency lockfile is repaired in PR #77
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: staging
