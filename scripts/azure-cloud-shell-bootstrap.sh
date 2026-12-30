@@ -9,13 +9,40 @@ ADMIN_USER="${ADMIN_USER:-spikeclip}"
 command -v az >/dev/null || { echo "Use Azure Cloud Shell (Bash)."; exit 1; }
 az account show >/dev/null 2>&1 || { echo "Run az login first."; exit 1; }
 if [[ -z "$LOCATION" ]]; then
+  # Parse Azure CLI JSON directly. JMESPath length(restrictions) fails when
+  # Azure omits the restrictions property, which previously made every SKU
+  # look unavailable even when the subscription had quota.
   for candidate in northeurope francecentral swedencentral germanywestcentral; do
-    sku_ok="$(az vm list-skus --location "$candidate" --resource-type virtualMachines --size "$VM_SIZE" --all --query "[?name=='$VM_SIZE' && length(restrictions)==0] | length(@)" -o tsv 2>/dev/null || echo 0)"
-    quota="$(az vm list-usage --location "$candidate" --query "[?name.value=='standardBSFamily'].limit | [0]" -o tsv 2>/dev/null || echo 0)"
-    if [[ "${sku_ok:-0}" -gt 0 && "${quota:-0}" -ge 2 ]]; then LOCATION="$candidate"; break; fi
+    echo "Checking $candidate for $VM_SIZE and Standard BS-family quota..."
+    sku_json="$(az vm list-skus --location "$candidate" --resource-type virtualMachines --size "$VM_SIZE" --all -o json 2>/dev/null || printf '[]')"
+    sku_ok="$(python3 -c 'import json,sys
+try:
+    items=json.load(sys.stdin)
+except Exception:
+    items=[]
+print(1 if any(x.get("name")=="'"$VM_SIZE"'" and not x.get("restrictions") for x in items) else 0)' <<< "$sku_json")"
+
+    usage_json="$(az vm list-usage --location "$candidate" -o json 2>/dev/null || printf '[]')"
+    quota="$(python3 -c 'import json,sys
+try:
+    items=json.load(sys.stdin)
+except Exception:
+    items=[]
+row=next((x for x in items if x.get("name",{}).get("value","").lower()=="standardbsfamily"),None)
+print(int(row.get("limit",0)) if row else 0)' <<< "$usage_json")"
+
+    echo "  SKU available: $sku_ok; family vCPU quota limit: $quota"
+    if [[ "$sku_ok" -eq 1 && "$quota" -ge 2 ]]; then
+      LOCATION="$candidate"
+      break
+    fi
   done
 fi
-[[ -n "$LOCATION" ]] || { echo "No candidate region has the requested VM size and vCPU quota. Set LOCATION or request Azure quota."; exit 1; }
+[[ -n "$LOCATION" ]] || {
+  echo "No candidate region passed the VM SKU/quota preflight."
+  echo "Set LOCATION to a region you've verified, or choose another VM_SIZE."
+  exit 1
+}
 
 echo "Selected $LOCATION / $VM_SIZE"
 echo "Creating or confirming resource group: $RESOURCE_GROUP"
@@ -88,7 +115,7 @@ write_files:
     content: $DEPLOY_B64
 runcmd:
   - systemctl enable --now docker
-  - git clone --depth 1 --recurse-submodules --branch deploy/azure-cloud-shell-bootstrap https://github.com/ahMEDhat-7/SpikeClip.git /opt/spikeclip
+  - git clone --depth 1 --recurse-submodules --branch main https://github.com/ahMEDhat-7/SpikeClip.git /opt/spikeclip
   - /usr/local/bin/spikeclip-deploy
 CLOUD
 
