@@ -118,5 +118,5 @@ jobs:
             --resource-group spikeclip-staging-ch \
             --name spikeclip-staging-vm \
             --command-id RunShellScript \
-            --scripts @/tmp/spikeclip-remote-deploy.sh \
+            --scripts "$(cat /tmp/spikeclip-remote-deploy.sh)" \
             --output json
