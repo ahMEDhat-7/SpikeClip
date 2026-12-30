@@ -5,7 +5,7 @@ import cookieParser = require("cookie-parser");
 import helmet from "helmet";
 import { toNodeHandler } from "better-auth/node";
 import { AppModule } from "./app.module";
-import { auth } from "./infrastructure/auth/better-auth.config";
+import { auth, closeBetterAuthPrisma } from "./infrastructure/auth/better-auth.config";
 import { GlobalExceptionFilter } from "./presentation/filters/exception.filter";
 import { v1BodyCapMiddleware } from "./presentation/v1/v1-body-cap.middleware";
 import { uploadCapMiddleware } from "./presentation/upload-cap.middleware";
@@ -19,8 +19,34 @@ import { AuthService } from "./infrastructure/auth/auth.service";
 import { FFMPEG_SERVICE } from "./infrastructure/external/external.module";
 
 const logger = new Logger("Bootstrap");
+let appClosing: Promise<void> | null = null;
 
-async function bootstrap() {
+async function shutdown(signal: string): Promise<void> {
+  if (appClosing) return appClosing;
+  appClosing = (async () => {
+    logger.log(`${signal} received; draining application`);
+    try {
+      // Stop accepting/starting background work before Nest closes managed
+      // providers (Prisma, Redis, queues). app.close() runs lifecycle hooks.
+      await stopWorkers();
+      const app = globalApp;
+      if (app) await app.close();
+    } catch (error) {
+      logger.error("Graceful shutdown failed", error instanceof Error ? error.stack : String(error));
+      process.exitCode = 1;
+    } finally {
+      await closeBetterAuthPrisma().catch((error: unknown) => {
+        logger.error("Better Auth Prisma shutdown failed", error instanceof Error ? error.stack : String(error));
+        process.exitCode = 1;
+      });
+    }
+  })();
+  return appClosing;
+}
+
+let globalApp: Awaited<ReturnType<typeof NestFactory.create>> | null = null;
+
+async function bootstrap(): Promise<void> {
   if (process.env.SENTRY_DSN) {
     await SentryModule.init({
       dsn: process.env.SENTRY_DSN,
@@ -30,44 +56,26 @@ async function bootstrap() {
   }
 
   const app = await NestFactory.create(AppModule, { rawBody: true });
+  globalApp = app;
 
   app.setGlobalPrefix("api");
   app.use(cookieParser());
   app.use(helmet());
-  // M1-10: v1-only 1 MiB body cap, registered BEFORE Nest's JSON parser so
-  // oversized v1 bodies are rejected with 413 before parsing.
   app.use(v1BodyCapMiddleware);
-  // C3: platform-wide 2 GiB upload ceiling (PRD §16), also before body
-  // parsing so an oversized upload costs zero buffering.
   app.use(uploadCapMiddleware);
-  // C5: HTTP RED metrics for every response (Nest routes, Better Auth,
-  // Express 404s). Observation only; the service is resolved lazily because
-  // providers instantiate during app.init(), which listen() triggers later.
   app.use(createMetricsMiddleware(() => app.get(MetricsService)));
-
-  // Better Auth owns /api/auth/* (sign-up, sign-in, sign-out, session, Google).
-  // It reads the RAW request body itself, so this MUST be registered before
-  // Nest's JSON/urlencoded parsers. Those are added inside app.init() (which
-  // app.listen() triggers), i.e. strictly after every app.use() below runs, so
-  // this placement is what guarantees the ordering. Mounting with app.use (not
-  // app.all) keeps Express' req.baseUrl, which better-call reconstructs back
-  // into the full "/api/auth/..." path Better Auth routes on.
+  // Better Auth consumes the raw body and must be mounted before Nest parsers.
   app.use("/api/auth", toNodeHandler(auth));
 
   app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-    })
+    new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
   );
-
   app.useGlobalFilters(new GlobalExceptionFilter());
   app.useGlobalInterceptors(new LoggingInterceptor());
 
   const allowedOrigins = (process.env.ALLOWED_ORIGINS || "http://localhost:3000")
     .split(",")
-    .map((o) => o.trim());
+    .map((origin) => origin.trim());
 
   app.enableCors({
     origin: allowedOrigins,
@@ -81,7 +89,7 @@ async function bootstrap() {
     .setTitle("SpikeClip API")
     .setDescription(
       "YouTube heatmap-driven clip extraction API. " +
-        "Analyze viewer engagement data to find the most-replayed moments in videos."
+        "Analyze viewer engagement data to find the most-replayed moments in videos.",
     )
     .setVersion("0.1.0")
     .addTag("Health", "API health checks")
@@ -96,47 +104,44 @@ async function bootstrap() {
     SwaggerModule.setup("api/docs", app, document);
   }
 
-  const port = process.env.PORT || 3001;
-  // Container platforms and reverse proxies must reach the API on the container interface.
+  // API processes are worker-free by default. If a legacy combined role is
+  // explicitly configured, it must become ready before HTTP starts accepting
+  // traffic. Dedicated worker processes use worker-main.ts instead.
+  process.env.WORKER_CLASSES ??= "none";
+  const prisma = app.get(PrismaService);
+  const authService = app.get(AuthService);
+  const storage = app.get("STORAGE_SERVICE");
+  const ffmpeg = app.get(FFMPEG_SERVICE);
+  const workersReady = await startWorkers(prisma, authService, storage, ffmpeg);
+  if (!workersReady) {
+    throw new Error("Configured worker classes failed to become ready");
+  }
+
+  const port = Number(process.env.PORT || 3001);
   const host = "0.0.0.0";
   await app.listen(port, host);
-  logger.log(`API running on http://${host}:${port}`);
-  if (process.env.NODE_ENV?.toLowerCase() !== "production") {
-    logger.log(`Swagger docs at http://localhost:${port}/api/docs`);
-  }
-
-  try {
-    const prisma = app.get(PrismaService);
-    const authService = app.get(AuthService);
-    const storage = app.get("STORAGE_SERVICE");
-    const ffmpeg = app.get(FFMPEG_SERVICE);
-    startWorkers(prisma, authService, storage, ffmpeg);
-  } catch (err) {
-    // Covers Redis unavailability AND an invalid WORKER_CLASSES selection
-    // (parseWorkerClasses throws with a message naming the bad token).
-    logger.warn(`Workers not started: ${err instanceof Error ? err.message : err}`);
-  }
+  logger.log(`API listening on ${host}:${port}`);
 }
 
-process.on("unhandledRejection", (reason, promise) => {
-  logger.error(`Unhandled Rejection at: ${promise}, reason: ${reason}`);
+process.on("unhandledRejection", (reason) => {
+  logger.error("Unhandled promise rejection", reason instanceof Error ? reason.stack : String(reason));
+  void shutdown("unhandledRejection").finally(() => {
+    process.exitCode = 1;
+  });
 });
 
-process.on("uncaughtException", (err) => {
-  logger.error(`Uncaught Exception: ${err.message}`, err.stack);
-  process.exit(1);
+process.on("uncaughtException", (error) => {
+  logger.error("Uncaught exception", error.stack);
+  void shutdown("uncaughtException").finally(() => {
+    process.exit(1);
+  });
 });
 
-process.on("SIGTERM", async () => {
-  logger.log("SIGTERM received, shutting down gracefully...");
-  await stopWorkers();
-  process.exit(0);
-});
+process.on("SIGTERM", () => void shutdown("SIGTERM"));
+process.on("SIGINT", () => void shutdown("SIGINT"));
 
-process.on("SIGINT", async () => {
-  logger.log("SIGINT received, shutting down gracefully...");
-  await stopWorkers();
-  process.exit(0);
+void bootstrap().catch((error: unknown) => {
+  logger.error("API bootstrap failed", error instanceof Error ? error.stack : String(error));
+  process.exitCode = 1;
+  void shutdown("bootstrap failure");
 });
-
-bootstrap();

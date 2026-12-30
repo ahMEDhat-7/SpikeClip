@@ -1,5 +1,5 @@
 import { Logger } from "@nestjs/common";
-import { Job as BullMQJob, Worker } from "bullmq";
+import { Job as BullMQJob, UnrecoverableError, Worker } from "bullmq";
 import { PrismaService } from "../database/prisma.service";
 import { StorageService } from "../storage/storage.interface";
 import { FfmpegService } from "../external/ffmpeg.service";
@@ -26,9 +26,21 @@ import {
   PLATFORM_CAST,
 } from "@spikeclip/shared";
 import { publishClipProgress } from "../redis/progress-publisher";
+import { isClipExportJobContract } from "./queue-payload-contracts";
+import { parseWorkerConcurrency } from "./worker-classes";
 
 const execFileAsync = promisify(execFile);
+const FFMPEG_TIMEOUT_MS = 10 * 60 * 1_000;
+const FFMPEG_MAX_BUFFER_BYTES = 8 * 1024 * 1024;
 const TMP_DIR = "/tmp/spikeclips-export";
+
+async function runFfmpeg(args: string[]): Promise<{ stdout: string; stderr: string }> {
+  return execFileAsync("ffmpeg", args, {
+    timeout: FFMPEG_TIMEOUT_MS,
+    killSignal: "SIGTERM",
+    maxBuffer: FFMPEG_MAX_BUFFER_BYTES,
+  });
+}
 
 interface ClipExportJobData {
   jobId: string;
@@ -72,11 +84,15 @@ export function createClipWorker(
 
   const worker = new Worker(
     QueueName.EXPORT,
-    async (bullJob: BullMQJob<ClipExportJobData>) => {
+    async (bullJob: BullMQJob<unknown>) => {
+      if (!isClipExportJobContract(bullJob.data)) {
+        throw new UnrecoverableError("Invalid clip-export queue payload.");
+      }
+      const data = bullJob.data as unknown as ClipExportJobData;
       const {
         jobId, clipId, sceneIndex, startTime, endTime,
         vertical, captions, music, templateConfig, actions,
-      } = bullJob.data;
+      } = data;
       logger.log(`Processing clip ${clipId} (scene ${sceneIndex}) for job ${jobId}`);
 
       await mkdir(TMP_DIR, { recursive: true });
@@ -123,7 +139,7 @@ export function createClipWorker(
 
         if (usedSharedSource && sourceKey) {
           const offset = Math.max(0, startTime - sourceStart);
-          await execFileAsync("ffmpeg", [
+          await runFfmpeg([
             "-y",
             "-ss", String(offset),
             "-i", sourceKey,
@@ -142,14 +158,14 @@ export function createClipWorker(
 
         // Step 2: Vertical crop or pass-through encode
         if (vertical) {
-          await execFileAsync("ffmpeg", [
+          await runFfmpeg([
             "-y", "-i", tmpInput,
             "-vf", VERTICAL_CROP_FILTER,
             "-c:v", FfmpegCodec.VIDEO, "-c:a", FfmpegCodec.AUDIO,
             tmpCropped,
           ]);
         } else {
-          await execFileAsync("ffmpeg", [
+          await runFfmpeg([
             "-y", "-i", tmpInput,
             "-t", String(duration),
             "-c:v", FfmpegCodec.VIDEO, "-c:a", FfmpegCodec.AUDIO,
@@ -186,9 +202,9 @@ export function createClipWorker(
             currentFile,
             actionsOutput,
             actions,
-            PLATFORM_CAST[bullJob.data.platform || Platform.YOUTUBE_SHORTS] || "youtube-shorts",
-            (bullJob.data.quality as QualityValue) || Quality.P1080,
-            (bullJob.data.format as FormatValue) || Format.MP4,
+            PLATFORM_CAST[data.platform || Platform.YOUTUBE_SHORTS] || "youtube-shorts",
+            (data.quality as QualityValue) || Quality.P1080,
+            (data.format as FormatValue) || Format.MP4,
             0,
             duration
           );
@@ -325,7 +341,7 @@ export function createClipWorker(
     },
     {
       connection: connectionOptions,
-      concurrency: Math.max(1, Number.parseInt(process.env.CLIP_WORKER_CONCURRENCY || "3", 10) || 3),
+      concurrency: parseWorkerConcurrency(process.env.CLIP_WORKER_CONCURRENCY, 3),
     }
   );
 

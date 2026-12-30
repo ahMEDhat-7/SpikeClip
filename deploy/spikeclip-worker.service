@@ -1,0 +1,30 @@
+[Unit]
+Description=SpikeClip Background Workers
+After=network.target docker.service
+Requires=docker.service
+
+[Service]
+Type=simple
+User=spikeclip
+Group=spikeclip
+WorkingDirectory=/home/spikeclip/SpikeClip/apps/api
+EnvironmentFile=/home/spikeclip/SpikeClip/.env
+Environment=NODE_ENV=production
+Environment=WORKER_CLASSES=all
+Environment=UV_THREADPOOL_SIZE=4
+ExecStart=/usr/bin/env node dist/worker-main.js
+Restart=always
+RestartSec=5
+TimeoutStopSec=120
+KillSignal=SIGTERM
+KillMode=mixed
+
+# Worker processes perform bounded media/FFmpeg work. Tune these limits to
+# the host's measured capacity before enabling compute/render classes.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

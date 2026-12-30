@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { BadRequestException, ForbiddenException, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import { ExportPackageService } from "../export-package.service";
 import { ExportDownloadSigner } from "../../../infrastructure/auth/export-download-signer";
 import type { ProjectRepository } from "../../../domain/repositories/project.repository";
@@ -64,6 +64,15 @@ interface Harness {
     findRenderCandidates: jest.Mock;
   };
   queue: { addExportPackageJob: jest.Mock };
+  prisma: {
+    $transaction: jest.Mock;
+    outboxEvent: { create: jest.Mock; updateMany: jest.Mock };
+  };
+  transaction: {
+    $queryRawUnsafe: jest.Mock;
+    exportPackage: { findFirst: jest.Mock; create: jest.Mock };
+    outboxEvent: { create: jest.Mock };
+  };
 }
 
 type ProjectFixture = { id: string; userId: string; organizationId: string | null };
@@ -91,6 +100,23 @@ function createHarness(options?: { projects?: Record<string, ProjectFixture> }):
     findRenderCandidates: jest.fn(async () => [candidate()]),
   };
   const queue = { addExportPackageJob: jest.fn(async () => "job-1") };
+  const transaction = {
+    $queryRawUnsafe: jest.fn(async () => []),
+    exportPackage: {
+      findFirst: jest.fn(async () => null),
+      create: jest.fn(async (args: { data: { projectId: string; clipCount: number } }) =>
+        record(args.data)),
+    },
+    outboxEvent: { create: jest.fn(async () => ({})) },
+  };
+  const prisma = {
+    $transaction: jest.fn(async (callback: (tx: typeof transaction) => Promise<unknown>) =>
+      callback(transaction)),
+    outboxEvent: {
+      create: transaction.outboxEvent.create,
+      updateMany: jest.fn(async () => ({ count: 1 })),
+    },
+  };
   const signer = new ExportDownloadSigner(() => "test-secret");
   const access = new ProjectAccessService(
     projectRepo as unknown as ProjectRepository,
@@ -102,9 +128,10 @@ function createHarness(options?: { projects?: Record<string, ProjectFixture> }):
     queue as unknown as QueueService,
     access,
     audit,
+    prisma as never,
     signer,
   );
-  return { service, projectRepo, exportRepo, queue };
+  return { service, projectRepo, exportRepo, queue, prisma, transaction };
 }
 
 describe("ExportPackageService.create (FR-017)", () => {
@@ -132,7 +159,7 @@ describe("ExportPackageService.create (FR-017)", () => {
   });
 
   it("persists a row and enqueues packaging (never builds inline)", async () => {
-    const { service, exportRepo, queue } = createHarness();
+    const { service, exportRepo, queue, prisma, transaction } = createHarness();
     exportRepo.findRenderCandidates.mockResolvedValue([
       candidate({ renderId: "a" }),
       candidate({ renderId: "b", status: "queued", qaOutcome: null, hasArtifact: false, storageKey: null }),
@@ -140,25 +167,49 @@ describe("ExportPackageService.create (FR-017)", () => {
 
     const created = await service.create(USER_ID, PROJECT_ID);
 
-    expect(exportRepo.create).toHaveBeenCalledWith({ projectId: PROJECT_ID, clipCount: 1 });
+    expect(exportRepo.create).not.toHaveBeenCalled();
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(transaction.$queryRawUnsafe).toHaveBeenCalledWith(
+      'SELECT "id" FROM "Project" WHERE "id" = $1 FOR UPDATE',
+      PROJECT_ID,
+    );
+    expect(prisma.outboxEvent.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        eventType: "export.package.requested",
+        aggregateId: EXPORT_ID,
+        schemaVersion: 1,
+        dedupeKey: `export.package.requested:${EXPORT_ID}`,
+        payload: { exportId: EXPORT_ID },
+      }),
+    }));
     expect(queue.addExportPackageJob).toHaveBeenCalledWith({ exportId: EXPORT_ID });
     expect(created.id).toBe(EXPORT_ID);
     expect(created.clipCount).toBe(1);
   });
 
-  it("marks the package failed when the queue cannot accept it", async () => {
-    const { service, exportRepo, queue } = createHarness();
+  it("keeps durable dispatch intent when Redis cannot accept the job", async () => {
+    const { service, exportRepo, queue, prisma } = createHarness();
     queue.addExportPackageJob.mockRejectedValue(new Error("Redis unavailable"));
 
-    await expect(service.create(USER_ID, PROJECT_ID)).rejects.toBeInstanceOf(
-      ServiceUnavailableException,
-    );
+    await expect(service.create(USER_ID, PROJECT_ID)).resolves.toMatchObject({ id: EXPORT_ID });
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(prisma.outboxEvent.create).toHaveBeenCalled();
+    expect(prisma.outboxEvent.updateMany).not.toHaveBeenCalled();
+    expect(exportRepo.update).not.toHaveBeenCalled();
+  });
 
-    expect(exportRepo.update).toHaveBeenCalledWith(EXPORT_ID, expect.objectContaining({
-      status: "failed",
-      errorMessage: expect.stringContaining("queue"),
-      completedAt: expect.any(Date),
-    }));
+  it("rechecks active packages under the project lock to prevent concurrent duplicates", async () => {
+    const { service, queue, transaction, prisma } = createHarness();
+    transaction.exportPackage.findFirst.mockResolvedValue(record({ id: "already-active", status: "running" }));
+
+    const result = await service.create(USER_ID, PROJECT_ID);
+
+    expect(result).toMatchObject({ id: "already-active", status: "running" });
+    expect(transaction.exportPackage.create).not.toHaveBeenCalled();
+    expect(prisma.outboxEvent.create).not.toHaveBeenCalled();
+    // The deterministic queue ID makes this harmless if the existing package
+    // already has a pending delivery; the relay remains the durable fallback.
+    expect(queue.addExportPackageJob).toHaveBeenCalledWith({ exportId: "already-active" });
   });
 
   it("returns the in-flight package instead of piling up duplicates", async () => {

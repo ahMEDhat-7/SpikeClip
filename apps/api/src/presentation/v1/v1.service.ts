@@ -501,10 +501,49 @@ export class V1Service {
     return rows.map(toRenderJobDto);
   }
 
-  /** Enqueue after the job row is durable (C-09 step 2). */
+  /**
+   * Persist dispatch intent before touching Redis. The maintenance relay is
+   * the durable delivery path; the immediate publish is only a latency
+   * optimization. Deterministic BullMQ IDs make the relay's retry safe if
+   * the API dies after Redis accepts the job but before the outbox ack.
+   */
   async enqueueRenderJob(renderId: string): Promise<void> {
-    const bullJobId = await this.publisher.publish(renderId);
-    await this.prisma.renderJob.update({ where: { id: renderId }, data: { bullJobId } });
+    const dedupeKey = `render.job.requested:${renderId}`;
+    await this.prisma.outboxEvent.upsert({
+      where: { dedupeKey },
+      create: {
+        eventType: "render.job.requested",
+        aggregateId: renderId,
+        schemaVersion: 1,
+        dedupeKey,
+        payload: { jobId: renderId },
+      },
+      update: {},
+    });
+
+    try {
+      const bullJobId = await this.publisher.publish(renderId);
+      await this.prisma.renderJob.updateMany({
+        where: { id: renderId, status: "queued" },
+        data: { bullJobId },
+      });
+      await this.prisma.outboxEvent.updateMany({
+        where: { dedupeKey, status: "pending" },
+        data: {
+          status: "delivered",
+          deliveredAt: new Date(),
+          leaseToken: null,
+          leaseUntil: null,
+          lastError: null,
+        },
+      });
+    } catch (error) {
+      // Do not fail an already-persisted render request because Redis is
+      // unavailable. The outbox relay will retry with bounded backoff.
+      this.logger.warn(
+        `Render dispatch deferred to outbox renderId=${renderId}: ${error instanceof Error ? error.message.slice(0, 160) : "queue unavailable"}`,
+      );
+    }
   }
 
   // ── C-16 — SSE state ──────────────────────────────────────────────────────

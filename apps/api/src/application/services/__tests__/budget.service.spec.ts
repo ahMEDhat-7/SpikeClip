@@ -33,7 +33,7 @@ describe("parseMonthlyBudget (PRD §16)", () => {
   });
 
   it("fails closed on anything that is not a finite non-negative amount", () => {
-    for (const bad of ["abc", "-1", "NaN", "Infinity", "1e999"]) {
+    for (const bad of ["abc", "-1", "NaN", "Infinity", "1e999", "9007199254.740992"]) {
       expect(parseMonthlyBudget({ [ENV_KEY]: bad })).toEqual({ kind: "invalid" });
     }
   });
@@ -137,13 +137,15 @@ describe("BudgetService.assertWithinBudget (PRD §16 fail-closed)", () => {
     });
   });
 
-  it("treats an unreadable transcript as zero spend instead of crashing the gate", async () => {
+  it("denies when a transcript row is unreadable because spend cannot be accounted safely", async () => {
     process.env[ENV_KEY] = "10";
     const prisma = createPrisma([
       { provider: "p", model: "m", segments: "not-a-transcript" },
     ]);
 
-    await expect(new BudgetService(prisma as never).assertWithinBudget()).resolves.toBeUndefined();
+    await expect(new BudgetService(prisma as never).assertWithinBudget()).rejects.toMatchObject({
+      reason: "usage-unavailable",
+    });
   });
 
   it("produces a user-safe message with no env name or internals", () => {

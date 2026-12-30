@@ -16,6 +16,7 @@
  * - deleting an organization transfers its projects instead of destroying
  *   them, and org projects are visible to org members but not to outsiders.
  */
+import { createHash } from "node:crypto";
 import { Test, TestingModule } from "@nestjs/testing";
 import { INestApplication, ValidationPipe } from "@nestjs/common";
 import request from "supertest";
@@ -346,8 +347,14 @@ describe("Organizations (e2e, FR-002)", () => {
         .set("Origin", ORIGIN)
         .send({ email: `stale-${TAG}@example.test` });
       const token = /\/invite\/([A-Za-z0-9_-]+)/.exec(create.body.inviteUrl)![1];
+      const tokenHash = createHash("sha256").update(token, "utf8").digest("hex");
+      const storedInvitation = await prisma.organizationInvitation.findUniqueOrThrow({
+        where: { token: tokenHash },
+      });
+      expect(storedInvitation.token).toBe(tokenHash);
+      expect(storedInvitation.token).not.toBe(token);
       await prisma.organizationInvitation.update({
-        where: { token },
+        where: { token: tokenHash },
         data: { expiresAt: new Date(Date.now() - 60_000) },
       });
 

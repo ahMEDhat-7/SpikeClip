@@ -7,6 +7,12 @@ import type { StorageService } from "../../storage/storage.interface";
 import { createProjectExportWorker } from "../project-export.worker";
 
 jest.mock("bullmq", () => ({
+  UnrecoverableError: class UnrecoverableError extends Error {
+    constructor(message: string) {
+      super(message);
+      this.name = "UnrecoverableError";
+    }
+  },
   Worker: class {
     readonly processor: (job: unknown) => Promise<void>;
     readonly on = jest.fn().mockReturnThis();
@@ -27,6 +33,8 @@ interface ExportJob {
     clipId: string;
     projectId: string;
     sourceId: string;
+    sceneId: string;
+    videoUrl: string;
     startTime: number;
     endTime: number;
   };
@@ -48,14 +56,26 @@ function makeHarness(options: {
     status: string;
     outputStorageKey: string | null;
     fileUrl: string | null;
+    projectId: string;
+    sourceId: string;
+    sceneId: string;
   } = {
     status: ClipStatus.PENDING,
     outputStorageKey: null,
     fileUrl: null,
+    projectId: "project-1",
+    sourceId: "source-1",
+    sceneId: "scene-1",
   };
 
   const prisma = {
     generatedClip: {
+      findUnique: jest.fn(async (_args?: { select?: Record<string, boolean> }) => {
+        if (options.rejectVerificationRead && state.status === ClipStatus.PROCESSING) {
+          throw new Error("database unavailable");
+        }
+        return { ...state };
+      }),
       update: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
         if (data.status === ClipStatus.COMPLETED) {
           if (options.commitCompletionThenReject) {
@@ -69,10 +89,9 @@ function makeHarness(options: {
         Object.assign(state, data);
         return { id: "clip-1", ...state };
       }),
-      findUnique: jest.fn(async () => {
-        if (options.rejectVerificationRead) throw new Error("database unavailable");
-        return { ...state };
-      }),
+    },
+    projectScene: {
+      findUnique: jest.fn().mockResolvedValue({ projectId: "project-1", sourceId: "source-1", startTime: 2, endTime: 12 }),
     },
     projectSource: {
       findUnique: jest.fn().mockResolvedValue({
@@ -97,7 +116,7 @@ function makeHarness(options: {
   };
 
   (execFile as unknown as jest.Mock).mockImplementation(
-    (_command: string, args: string[], callback: (error: Error | null, stdout: string, stderr: string) => void) => {
+    (_command: string, args: string[], _options: unknown, callback: (error: Error | null, stdout: string, stderr: string) => void) => {
       const outputPath = args[args.length - 1];
       void writeFile(outputPath, Buffer.from("rendered-media"))
         .then(() => callback(null, "", ""))
@@ -116,6 +135,8 @@ function makeHarness(options: {
       clipId: "clip-1",
       projectId: "project-1",
       sourceId: "source-1",
+      sceneId: "scene-1",
+      videoUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
       startTime: 2,
       endTime: 12,
     },
@@ -131,6 +152,16 @@ describe("ProjectExportWorker artifact lifecycle", () => {
     jest.clearAllMocks();
   });
 
+  it("rejects a clip/project/source/scene mismatch before changing clip state", async () => {
+    const harness = makeHarness();
+    harness.prisma.generatedClip.findUnique.mockImplementationOnce(async () => ({
+      ...harness.state,
+      projectId: "another-project",
+    }));
+    await expect(harness.worker.processor(harness.job)).rejects.toThrow("Project-export resource scope mismatch");
+    expect(harness.prisma.generatedClip.update).not.toHaveBeenCalled();
+    expect(harness.storage.createReadStream).not.toHaveBeenCalled();
+  });
   it("preserves a completed export when the database committed but the response was lost", async () => {
     const harness = makeHarness({ commitCompletionThenReject: true });
 

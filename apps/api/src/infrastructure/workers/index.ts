@@ -13,7 +13,7 @@ import { createSceneGenerationWorker } from "./scene-generation.worker";
 import { createProjectExportWorker } from "./project-export.worker";
 import { createContentUnderstandingWorker } from "./content-understanding.worker";
 import { createExportPackageWorker } from "./export-package.worker";
-import { createPipelineWorker, recoverPipelineRuns, type PipelineWorkerHandle } from "./pipeline.worker";
+import { createPipelineOutboxRelay, createPipelineWorker, recoverPipelineRuns, type PipelineWorkerHandle } from "./pipeline.worker";
 import { createRetentionWorker, type StartedRetentionWorker } from "./retention.worker";
 import { OpenAiCompatibleTranscriptionProvider } from "../external/transcription/openai-compatible-transcription.provider";
 import { createSceneGenerationServiceForWorker } from "../../application/services/scene-generation.module";
@@ -39,6 +39,7 @@ let contentUnderstandingWorker: Worker | null = null;
 let exportPackageWorker: Worker | null = null;
 // S-B pipeline stage orchestrator (network class).
 let pipelineWorker: PipelineWorkerHandle | null = null;
+let pipelineOutboxRelay: { close: () => Promise<void> } | null = null;
 // C3b retention sweep (PRD §16): worker + its scheduler queue, closed together.
 let retentionWorker: StartedRetentionWorker | null = null;
 // M1-08 render worker (D-R06): additive. May be null when the DB-backed
@@ -56,12 +57,12 @@ function isEnabled(key: WorkerKey): boolean {
   return enabledClasses.some((cls) => WORKER_CLASS_PROFILES[cls].workers.includes(key));
 }
 
-function tryStartWorkers(
+async function tryStartWorkers(
   prisma: PrismaService,
   authService: AuthService,
   storage: StorageService,
   ffmpeg?: FfmpegService
-): boolean {
+): Promise<boolean> {
   try {
     if ((isEnabled("sceneGeneration") || isEnabled("pipeline")) && !youtubeQuotaRedis) {
       youtubeQuotaRedis = new RedisService(new ConfigService());
@@ -92,6 +93,9 @@ function tryStartWorkers(
     if (isEnabled("exportPackage")) {
       exportPackageWorker = createExportPackageWorker({ prisma, storage });
     }
+    if (isEnabled("outboxRelay")) {
+      pipelineOutboxRelay = createPipelineOutboxRelay(prisma);
+    }
     if (isEnabled("pipeline")) {
       pipelineWorker = createPipelineWorker({
         prisma,
@@ -100,12 +104,9 @@ function tryStartWorkers(
         transcription: new OpenAiCompatibleTranscriptionProvider(),
         sceneGeneration: createSceneGenerationServiceForWorker(prisma, youtubeQuotaRedis!),
       });
-      // AC-15 recovery: fire-and-forget so a Redis/DB blip during recovery
-      // cannot block the other workers — a failure is logged and retried by
-      // the next process start (recovery is idempotent).
-      void recoverPipelineRuns(prisma).catch((error: unknown) => {
-        logger.error("Pipeline run recovery failed (will retry on restart):", error);
-      });
+      // Recovery is part of worker readiness: do not report a healthy worker
+      // process while durable in-flight work has not been reconciled.
+      await recoverPipelineRuns(prisma);
     }
     if (isEnabled("retention")) {
       retentionWorker = createRetentionWorker({ prisma, storage });
@@ -113,38 +114,55 @@ function tryStartWorkers(
     logger.log(`Workers started (classes: ${enabledClasses.join(", ")})`);
     return true;
   } catch (error) {
-    logger.error("Failed to start workers:", error);
+    logger.error("Failed to start workers; rolling back partial startup:", error);
+    const partial = [
+      ["Heatmap", heatmapWorker],
+      ["Clip", clipWorker],
+      ["Source", sourceWorker],
+      ["Scene generation", sceneGenerationWorker],
+      ["Project export", projectExportWorker],
+      ["Content understanding", contentUnderstandingWorker],
+      ["Export package", exportPackageWorker],
+      ["Pipeline", pipelineWorker],
+      ["Pipeline outbox relay", pipelineOutboxRelay],
+      ["Retention", retentionWorker],
+      ["Render", renderWorker],
+    ] as const;
+    heatmapWorker = null;
+    clipWorker = null;
+    sourceWorker = null;
+    sceneGenerationWorker = null;
+    projectExportWorker = null;
+    contentUnderstandingWorker = null;
+    exportPackageWorker = null;
+    pipelineWorker = null;
+    pipelineOutboxRelay = null;
+    retentionWorker = null;
+    renderWorker = null;
+    await closeWorkerHandles(partial, (name, closeError) => {
+      logger.error(`${name} worker rollback failed: ${closeError instanceof Error ? closeError.message : String(closeError)}`);
+    });
+    await closeProgressPublisher().catch((closeError: unknown) => {
+      logger.warn(`Progress publisher rollback failed: ${closeError instanceof Error ? closeError.message : String(closeError)}`);
+    });
+    if (youtubeQuotaRedis) {
+      await youtubeQuotaRedis.disconnect().catch((closeError: unknown) => {
+        logger.warn(`YouTube quota Redis rollback failed: ${closeError instanceof Error ? closeError.message : String(closeError)}`);
+      });
+      youtubeQuotaRedis = null;
+    }
     return false;
   }
 }
 
-/**
- * Start the M1-08 render worker independently (D-R06): a render-worker
- * startup failure is logged but never prevents the legacy workers that
- * already started. A null policy (slotDatabaseUrl unset) is a normal,
- * fail-closed condition, not an error.
- */
-function tryStartRenderWorker(prisma: PrismaService, storage: StorageService): void {
-  try {
-    const started = createRenderWorker(prisma, storage);
-    if (started === null) {
-      logger.warn("Render worker not started (slot not configured) — legacy workers continue.");
-      return;
-    }
-    renderWorker = started;
-    logger.log("Render worker started");
-  } catch (error) {
-    logger.error("Failed to start render worker (legacy workers unaffected):", error);
-  }
-}
 
-export function startWorkers(
+export async function startWorkers(
   prisma: PrismaService,
   authService: AuthService,
   storage: StorageService,
   ffmpeg?: FfmpegService,
   options?: { classes?: readonly WorkerClass[] }
-): void {
+): Promise<boolean> {
   isShuttingDown = false;
   // Explicit classes (tests, future orchestrators) win over the env; a
   // malformed WORKER_CLASSES throws here so a typo can never silently
@@ -155,20 +173,31 @@ export function startWorkers(
 
   if (enabledClasses.length === 0) {
     logger.log("No worker classes enabled (WORKER_CLASSES=none) — API-only process.");
-    return;
+    return true;
   }
 
-  if (!tryStartWorkers(prisma, authService, storage, ffmpeg)) {
-    // Retry every 10 seconds until Redis is available
+  if (!(await tryStartWorkers(prisma, authService, storage, ffmpeg))) {
+    // Retry every 10 seconds only after partial handles have been closed.
     scheduleReconnect(prisma, authService, storage, ffmpeg);
+    return false;
   }
-  // Render worker is additive and non-fatal: start it regardless of the
-  // legacy outcome, in its own isolation — but only when its class runs here.
   if (enabledClasses.includes("render")) {
-    tryStartRenderWorker(prisma, storage);
+    try {
+      const started = createRenderWorker(prisma, storage);
+      if (started === null) {
+        logger.warn("Render worker not started (slot not configured) — render queue remains disabled.");
+      } else {
+        renderWorker = started;
+        logger.log("Render worker started");
+      }
+    } catch (error) {
+      await stopWorkers();
+      throw error;
+    }
   } else {
     logger.log("Render class not enabled in this process — render queue left to other replicas.");
   }
+  return true;
 }
 
 function scheduleReconnect(
@@ -180,14 +209,28 @@ function scheduleReconnect(
   if (isShuttingDown) return;
 
   reconnectTimer = setTimeout(() => {
-    if (isShuttingDown) return;
-    logger.warn("Attempting worker reconnect...");
-    if (tryStartWorkers(prisma, authService, storage, ffmpeg)) {
-      logger.log("Workers reconnected successfully");
-      if (enabledClasses.includes("render")) tryStartRenderWorker(prisma, storage);
-    } else {
-      scheduleReconnect(prisma, authService, storage, ffmpeg);
-    }
+    void (async () => {
+      if (isShuttingDown) return;
+      logger.warn("Attempting worker reconnect...");
+      if (await tryStartWorkers(prisma, authService, storage, ffmpeg)) {
+        logger.log("Workers reconnected successfully");
+        if (enabledClasses.includes("render")) {
+          try {
+            const started = createRenderWorker(prisma, storage);
+            if (started) renderWorker = started;
+          } catch (error) {
+            logger.error("Render worker reconnect failed; rolling back worker set:", error);
+            await stopWorkers();
+            scheduleReconnect(prisma, authService, storage, ffmpeg);
+          }
+        }
+      } else {
+        scheduleReconnect(prisma, authService, storage, ffmpeg);
+      }
+    })().catch((error: unknown) => {
+      logger.error("Unexpected worker reconnect failure:", error);
+      if (!isShuttingDown) scheduleReconnect(prisma, authService, storage, ffmpeg);
+    });
   }, 10_000);
 }
 
@@ -211,6 +254,7 @@ export async function stopWorkers(): Promise<void> {
     ["Content understanding", contentUnderstandingWorker],
     ["Export package", exportPackageWorker],
     ["Pipeline", pipelineWorker],
+    ["Pipeline outbox relay", pipelineOutboxRelay],
     ["Retention", retentionWorker],
     ["Render", renderWorker],
   ] as const;
@@ -223,6 +267,7 @@ export async function stopWorkers(): Promise<void> {
   contentUnderstandingWorker = null;
   exportPackageWorker = null;
   pipelineWorker = null;
+  pipelineOutboxRelay = null;
   retentionWorker = null;
   renderWorker = null;
 

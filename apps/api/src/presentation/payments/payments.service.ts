@@ -1,17 +1,21 @@
-import { Injectable, Logger, BadRequestException } from "@nestjs/common";
+import { Injectable, Logger, BadRequestException, ServiceUnavailableException } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
 import Stripe from "stripe";
 import { UserRepository, USER_REPOSITORY } from "../../domain/repositories/user.repository";
 import { Inject } from "@nestjs/common";
 import { PlanTier, type PlanTierValue, PLAN_LIMITS, BillingInterval } from "@spikeclip/shared";
+import { PrismaService } from "../../infrastructure/database/prisma.service";
+
+const PLACEHOLDER_PRICE_IDS = new Set(["price_pro_monthly", "price_pro_yearly", "price_team_monthly", "price_team_yearly"]);
 
 const PLAN_PRICES: Record<string, { monthly: string; yearly: string }> = {
   [PlanTier.PRO]: {
-    monthly: process.env.STRIPE_PRO_MONTHLY_PRICE_ID || "price_pro_monthly",
-    yearly: process.env.STRIPE_PRO_YEARLY_PRICE_ID || "price_pro_yearly",
+    monthly: process.env.STRIPE_PRO_MONTHLY_PRICE_ID || "",
+    yearly: process.env.STRIPE_PRO_YEARLY_PRICE_ID || "",
   },
   [PlanTier.TEAM]: {
-    monthly: process.env.STRIPE_TEAM_MONTHLY_PRICE_ID || "price_team_monthly",
-    yearly: process.env.STRIPE_TEAM_YEARLY_PRICE_ID || "price_team_yearly",
+    monthly: process.env.STRIPE_TEAM_MONTHLY_PRICE_ID || "",
+    yearly: process.env.STRIPE_TEAM_YEARLY_PRICE_ID || "",
   },
 };
 
@@ -21,7 +25,8 @@ export class PaymentsService {
   private readonly stripe: Stripe | null;
 
   constructor(
-    @Inject(USER_REPOSITORY) private readonly userRepository: UserRepository
+    @Inject(USER_REPOSITORY) private readonly userRepository: UserRepository,
+    private readonly prisma: PrismaService,
   ) {
     const secretKey = process.env.STRIPE_SECRET_KEY;
     if (!secretKey) {
@@ -45,7 +50,8 @@ export class PaymentsService {
     plan: "pro" | "team",
     interval: "monthly" | "yearly" = BillingInterval.MONTHLY,
     successUrl?: string,
-    cancelUrl?: string
+    cancelUrl?: string,
+    requestIdempotencyKey?: string
   ): Promise<{ url: string }> {
     if (!this.stripe) {
       throw new BadRequestException("Stripe is not configured");
@@ -66,6 +72,10 @@ export class PaymentsService {
     }
 
     const priceId = PLAN_PRICES[plan][interval];
+    if (!/^price_[A-Za-z0-9]+$/.test(priceId) || PLACEHOLDER_PRICE_IDS.has(priceId)) {
+      throw new ServiceUnavailableException("The selected subscription price is not configured");
+    }
+    const idempotencyKey = requestIdempotencyKey ?? randomUUID();
 
     const session = await this.stripe.checkout.sessions.create(
       {
@@ -77,7 +87,7 @@ export class PaymentsService {
         metadata: { userId: user.id, plan },
         subscription_data: { metadata: { userId: user.id, plan } },
       },
-      { idempotencyKey: `checkout_${user.id}_${plan}_${interval}` }
+      { idempotencyKey: `checkout_${user.id}_${idempotencyKey}` }
     );
 
     this.logger.log(`Checkout session created for user ${userId}: ${session.id}`);
@@ -105,7 +115,118 @@ export class PaymentsService {
     return { url: session.url };
   }
 
+  private webhookIdentifiers(event: Stripe.Event): { objectId: string | null; customerId: string | null } {
+    const object = event.data.object as unknown as { id?: unknown; customer?: unknown };
+    const customer = object.customer;
+    const customerId = typeof customer === "string" ? customer :
+      typeof customer === "object" && customer !== null && "id" in customer && typeof (customer as { id?: unknown }).id === "string"
+        ? (customer as { id: string }).id : null;
+    return {
+      objectId: typeof object.id === "string" ? object.id : null,
+      customerId,
+    };
+  }
+
+  private async isStaleSubscriptionEvent(event: Stripe.Event): Promise<boolean> {
+    if (event.type !== "customer.subscription.updated" && event.type !== "customer.subscription.deleted") return false;
+    const { objectId } = this.webhookIdentifiers(event);
+    if (!objectId) return false;
+    const newer = await this.prisma.stripeWebhookEvent.findFirst({
+      where: {
+        stripeObjectId: objectId,
+        status: "processed",
+        eventType: { in: ["customer.subscription.updated", "customer.subscription.deleted"] },
+        stripeCreatedAt: { gt: new Date(event.created * 1000) },
+      },
+      select: { eventId: true },
+    });
+    return newer !== null;
+  }
   async handleWebhook(event: Stripe.Event): Promise<void> {
+    if (!this.stripe) {
+      this.logger.warn("Stripe not configured — ignoring webhook event");
+      return;
+    }
+
+    const now = new Date();
+    const leaseUntil = new Date(now.getTime() + 5 * 60 * 1000);
+    const identifiers = this.webhookIdentifiers(event);
+    let claimed = false;
+    try {
+      await this.prisma.stripeWebhookEvent.create({
+        data: {
+          eventId: event.id,
+          eventType: event.type,
+          stripeCreatedAt: new Date(event.created * 1000),
+          stripeObjectId: identifiers.objectId,
+          stripeCustomerId: identifiers.customerId,
+          status: "processing",
+          attempts: 1,
+          leaseUntil,
+        },
+      });
+      claimed = true;
+    } catch (error) {
+      // A unique-key conflict means Stripe redelivered the same event. Only a
+      // failed or expired processing lease may be reclaimed; processed events
+      // and actively handled deliveries are acknowledged without side effects.
+      const code = typeof error === "object" && error !== null && "code" in error
+        ? (error as { code?: unknown }).code
+        : undefined;
+      if (code !== "P2002") throw error;
+      const result = await this.prisma.stripeWebhookEvent.updateMany({
+        where: {
+          eventId: event.id,
+          OR: [
+            { status: "failed" },
+            { status: "processing", leaseUntil: { lt: now } },
+          ],
+        },
+        data: {
+          eventType: event.type,
+          stripeCreatedAt: new Date(event.created * 1000),
+          stripeObjectId: identifiers.objectId,
+          stripeCustomerId: identifiers.customerId,
+          status: "processing",
+          attempts: { increment: 1 },
+          leaseUntil,
+          lastError: null,
+        },
+      });
+      claimed = result.count === 1;
+    }
+
+    if (!claimed) {
+      this.logger.debug(`Acknowledging duplicate/in-flight Stripe event ${event.id}`);
+      return;
+    }
+
+    try {
+      if (await this.isStaleSubscriptionEvent(event)) {
+        this.logger.debug(`Ignoring stale Stripe subscription event ${event.id}`);
+      } else {
+        await this.processWebhookEvent(event);
+      }
+      await this.prisma.stripeWebhookEvent.updateMany({
+        where: { eventId: event.id, status: "processing" },
+        data: { status: "processed", processedAt: new Date(), leaseUntil: null, lastError: null },
+      });
+    } catch (error) {
+      await this.prisma.stripeWebhookEvent.updateMany({
+        where: { eventId: event.id, status: "processing" },
+        data: {
+          status: "failed",
+          leaseUntil: null,
+          lastError: error instanceof Error ? error.constructor.name.slice(0, 80) : "UnknownError",
+        },
+      }).catch((ledgerError: unknown) => {
+        this.logger.error(`Could not persist Stripe webhook failure state for ${event.id}: ${ledgerError instanceof Error ? ledgerError.constructor.name : "UnknownError"}`);
+      });
+      throw error;
+    }
+  }
+
+  private async processWebhookEvent(event: Stripe.Event): Promise<void> {
     if (!this.stripe) {
       this.logger.warn("Stripe not configured — ignoring webhook event");
       return;

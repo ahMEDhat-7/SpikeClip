@@ -1,9 +1,11 @@
 import { Logger } from "@nestjs/common";
-import { Job as BullMQJob, Worker } from "bullmq";
+import { Job as BullMQJob, UnrecoverableError, Worker } from "bullmq";
 import { PrismaService } from "../database/prisma.service";
 import { RedisService } from "../redis/redis.service";
 import { publishProgress } from "../redis/progress-publisher";
 import { createSceneGenerationServiceForWorker } from "../../application/services/scene-generation.module";
+import { isSceneGenerationJobContract } from "./queue-payload-contracts";
+import { parseWorkerConcurrency } from "./worker-classes";
 
 interface SceneGenerationJobData {
   sourceId: string;
@@ -42,8 +44,11 @@ export function createSceneGenerationWorker(
 
   const worker = new Worker(
     "scene-generation",
-    async (bullJob: BullMQJob<SceneGenerationJobData>) => {
-      const { sourceId, projectId, userId } = bullJob.data;
+    async (bullJob: BullMQJob<unknown>) => {
+      if (!isSceneGenerationJobContract(bullJob.data)) {
+        throw new UnrecoverableError("Invalid scene-generation queue payload.");
+      }
+      const { sourceId, projectId, userId } = bullJob.data as SceneGenerationJobData;
       const progressChannel = `progress:scene:${sourceId}`;
       logger.log(`Processing scene generation for source ${sourceId}`);
 
@@ -78,7 +83,7 @@ export function createSceneGenerationWorker(
     },
     {
       connection: connectionOptions,
-      concurrency: Math.max(1, Number.parseInt(process.env.SCENE_WORKER_CONCURRENCY || "3", 10) || 3),
+      concurrency: parseWorkerConcurrency(process.env.SCENE_WORKER_CONCURRENCY, 3),
     }
   );
 

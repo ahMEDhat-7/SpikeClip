@@ -8,7 +8,7 @@ topology and known risks).
 
 **First rule of triage:** start from the user-visible symptom and a time
 range, then work down this order — **metrics** (`/api/metrics`) → **health**
-(`/api/health`) → **logs** → **data** (stage executions, queue states). Every
+(`/api/health/ready`) → **logs** → **data** (stage executions, queue states). Every
 incident below lists its first command.
 
 ---
@@ -18,37 +18,46 @@ incident below lists its first command.
 | Component                                                | Where it runs                            | Start / stop                                                        | Logs                                          |
 | -------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------- | --------------------------------------------- |
 | PostgreSQL 18, Redis 8, MinIO                            | Docker Compose (`docker-compose.yml`)    | `docker compose up -d postgres redis minio` (see `scripts/prod.sh`) | `docker compose logs -f postgres redis minio` |
-| API (NestJS, port 3001, binds `127.0.0.1` in production) | systemd `spikeclips-api`                 | `sudo systemctl start\|stop\|restart spikeclips-api`                | `journalctl -u spikeclips-api -f`             |
-| Web (Next.js, port 3000)                                 | systemd `spikeclips-web`                 | `sudo systemctl start\|stop\|restart spikeclips-web`                | `journalctl -u spikeclips-web -f`             |
+| API (NestJS, port 3001, binds `127.0.0.1` in production; no workers) | systemd `spikeclips-api` | `sudo systemctl start\|stop\|restart spikeclips-api` | `journalctl -u spikeclips-api -f` |
+| Workers (BullMQ consumers; no HTTP listener) | systemd template `spikeclips-worker@.service` | `sudo systemctl start\|stop\|restart spikeclips-worker@{network,compute,render,package,maintenance}` | `journalctl -u spikeclips-worker@network -f` (replace class as needed) |
+| Web (Next.js, port 3000) | systemd `spikeclips-web` | `sudo systemctl start\|stop\|restart spikeclips-web` | `journalctl -u spikeclips-web -f` |
 | Nginx (public port 80 → web + `/api/` → API)             | system nginx, config `docker/nginx.conf` | `sudo systemctl reload nginx`                                       | `/var/log/nginx/error.log`                    |
 
 Dev machine equivalents: `pnpm dev:api` / `pnpm dev:web` (they read
-`apps/api/.env`).
+`apps/api/.env`). The example env keeps `WORKER_CLASSES=all` for combined local
+development. For production, the API unit sets `WORKER_CLASSES=none`; each systemd worker
+instance sets its own class (`network`, `compute`, `render`, `package`, or `maintenance`) so
+resource-heavy work can be placed and scaled independently. For local testing,
+run `WORKER_CLASSES=network pnpm --filter @spikeclip/api start:worker`.
 
-**Startup verification (API):** the log must contain, in order:
-
-```
-Nest application successfully started
-API running on http://127.0.0.1:3001
-Workers started (classes: network, compute, render, package)
-```
-
-If the last line is missing, the log contains `Workers not started: <reason>`
-— see §6 (Redis down or invalid `WORKER_CLASSES`).
+**Startup verification:** the API log should show Nest startup and the API listener; it must not start BullMQ consumers. The worker log should show `Worker process ready (classes: ...)` only after configured workers and pipeline recovery have initialized. A worker startup recovery failure is logged as degraded and retried. Check both units independently with `systemctl status spikeclips-api spikeclips-worker@network spikeclips-worker@compute spikeclips-worker@render spikeclips-worker@package spikeclips-worker@maintenance spikeclips-worker@maintenance`.
 
 ---
 
 ## 2. Health checks
 
-`GET http://127.0.0.1:3001/api/health` (public through nginx at `/api/health`).
+Use separate probes:
 
-| Field                    | Meaning when `"error"`                                   | First action                                                                       |
-| ------------------------ | -------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `database`               | Postgres unreachable or auth failed                      | `docker compose ps postgres`; check `DATABASE_URL`; `docker compose logs postgres` |
-| `redis`                  | Redis unreachable / wrong password                       | `docker compose ps redis`; verify `REDIS_PASSWORD`; see §6 (eviction policy)       |
-| `storage`                | MinIO/local storage failing                              | `STORAGE_DRIVER` + credentials; `docker compose ps minio`                          |
-| `queues` / `queueCounts` | Queue backlog: `active > 10` or `waiting > 50` per queue | §6 “Pipeline stuck”                                                                |
-| `status: "degraded"`     | Any check failed                                         | Fix the failing check; health turns `ok` automatically                             |
+- `GET http://127.0.0.1:3001/api/health/live` — process liveness only. It does not
+  contact dependencies and should be used by process supervisors for restart
+  decisions, not as a traffic readiness gate.
+- `GET http://127.0.0.1:3001/api/health/ready` — API readiness. Returns 200 only
+  when PostgreSQL, Redis and the configured storage adapter pass bounded probes;
+  otherwise it returns 503. The public response intentionally contains no
+  dependency topology, queue counts, credentials or internal error details.
+
+The deployment script gates on `/api/health/ready`. When readiness fails,
+inspect service logs and dependency health directly:
+
+| Dependency | First action |
+| --- | --- |
+| PostgreSQL | `docker compose ps postgres`; inspect `DATABASE_URL` and `docker compose logs postgres`. |
+| Redis | `docker compose ps redis`; verify `REDIS_PASSWORD` and inspect Redis logs. |
+| Storage | Verify `STORAGE_DRIVER`, bucket/credentials and `docker compose ps minio` when MinIO is selected. |
+
+A 200 liveness response does not mean the API can serve traffic. Do not route
+requests or declare a release healthy until readiness returns 200.
+
 
 ---
 
@@ -103,7 +112,7 @@ Notes:
   worker modules; watch them via `spikeclip_queue_jobs` when workers share the
   process, or via worker logs otherwise.
 - If Redis hovers unreachable, gauges keep their last values (the scrape
-  stays green by design) — cross-check with `/api/health`.
+  stays green by design) — cross-check with `/api/health/ready`.
 
 ---
 
@@ -142,7 +151,7 @@ ls -lt /var/backups/spikeclip/
 
 # 3. Verify the API comes back against the restored data
 sudo systemctl restart spikeclips-api
-curl -s http://127.0.0.1:3001/api/health
+curl -s http://127.0.0.1:3001/api/health/ready
 ```
 
 The load runs with `ON_ERROR_STOP=1`: any SQL error aborts non-zero instead
@@ -172,7 +181,7 @@ and runs `scripts/deploy-vps.sh`, which executes the procedure below against
 one commit SHA — `git fetch` → checkout SHA → `pnpm install --frozen-lockfile`
 → shared build → `prisma migrate deploy` → `pnpm build` →
 `systemctl restart spikeclips-api spikeclips-web` → health gate (polls
-`/api/health` until `"status":"ok"`, default 60 s).
+`/api/health/ready` until `"status":"ok"`, default 60 s).
 
 - **Secrets to activate it** (job is a green no-op until both required ones
   exist): `VPS_HOST` and `VPS_SSH_KEY` (OpenSSH/PEM private key, real
@@ -180,7 +189,7 @@ one commit SHA — `git fetch` → checkout SHA → `pnpm install --frozen-lockf
   `VPS_DEPLOY_DIR` (default `/opt/SpikeClip`), `VPS_ENV_FILE` (env file
   sourced on the server before `migrate deploy` — must provide
   `DATABASE_URL`), `VPS_HEALTH_URL` (default
-  `http://127.0.0.1:3001/api/health`). The SSH user must be root or have
+  `http://127.0.0.1:3001/api/health/ready`). The SSH user must be root or have
   passwordless `sudo` for `systemctl`.
 - **Automatic rollback:** any failure after the checkout — install, migrate,
   build, restart, or a health gate that never turns `ok` — resets the repo to
@@ -203,7 +212,7 @@ pnpm --filter @spikeclip/shared build
 pnpm --filter @spikeclip/api exec prisma migrate deploy   # additive migrations only
 pnpm build
 sudo systemctl restart spikeclips-api spikeclips-web
-curl -s http://127.0.0.1:3001/api/health
+curl -s http://127.0.0.1:3001/api/health/ready
 ```
 
 Rules: migrations are **additive** (expand/contract); the API must run the
@@ -217,7 +226,7 @@ are backward compatible with the previous release).
 
 ### Pipeline stuck at a stage
 
-1. `curl -s http://127.0.0.1:3001/api/health` → are `queues` ok? Is the API
+1. `curl -s http://127.0.0.1:3001/api/health/ready` → are `queues` ok? Is the API
    log showing `Workers started (classes: ...)`?
 2. Backlog on `spikeclip_queue_jobs{state="waiting"}`? Workers are down or
    the wrong class is selected. `WORKER_CLASSES` (unset = all classes) must
@@ -357,7 +366,7 @@ or audit events.
 
 ```bash
 ./scripts/backup-drill.sh          # backup → restore → verify (also runs in CI)
-curl -s http://127.0.0.1:3001/api/health
+curl -s http://127.0.0.1:3001/api/health/ready
 curl -s -H "Authorization: Bearer $METRICS_TOKEN" http://127.0.0.1:3001/api/metrics | grep spikeclip_build_info
 docker compose ps                   # all healthy
 df -h                               # disk headroom

@@ -1,4 +1,4 @@
-import { IsString, IsIn, IsOptional, Matches, IsNotEmpty } from "class-validator";
+import { IsString, IsIn, IsOptional, Matches, IsNotEmpty, IsUUID } from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { PlanTier, BillingInterval } from "@spikeclip/shared";
 
@@ -14,6 +14,11 @@ export class CreateCheckoutSessionDto {
   @IsOptional()
   @IsIn([BillingInterval.MONTHLY, BillingInterval.YEARLY])
   interval?: "monthly" | "yearly";
+
+  @ApiPropertyOptional({ description: "Stable UUID for retry-safe checkout creation" })
+  @IsUUID()
+  @IsOptional()
+  idempotencyKey?: string;
 
   @ApiPropertyOptional({ description: "Success redirect URL (relative)", example: "/dashboard" })
   @IsString()

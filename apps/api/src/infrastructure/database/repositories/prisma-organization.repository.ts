@@ -20,6 +20,17 @@ export class PrismaOrganizationRepository implements OrganizationRepository {
     return createOrganization(record);
   }
 
+  async createWithOwner(data: { name: string; userId: string }): Promise<Organization> {
+    const record = await this.prisma.$transaction(async (tx) => {
+      const organization = await tx.organization.create({ data: { name: data.name } });
+      await tx.organizationMember.create({
+        data: { organizationId: organization.id, userId: data.userId, role: "owner" },
+      });
+      return organization;
+    });
+    return createOrganization(record);
+  }
+
   async findById(id: string): Promise<Organization | null> {
     const record = await this.prisma.organization.findUnique({ where: { id } });
     return record ? createOrganization(record) : null;
@@ -35,6 +46,17 @@ export class PrismaOrganizationRepository implements OrganizationRepository {
     // projects are SET NULL by their own FK, so `transferFromOrganization`
     // must run BEFORE this call to keep them (see OrganizationService.delete).
     await this.prisma.organization.delete({ where: { id } });
+  }
+
+  async deleteAndTransferProjects(id: string, newOwnerUserId: string): Promise<number> {
+    return this.prisma.$transaction(async (tx) => {
+      const transferred = await tx.project.updateMany({
+        where: { organizationId: id },
+        data: { organizationId: null, userId: newOwnerUserId },
+      });
+      await tx.organization.delete({ where: { id } });
+      return transferred.count;
+    });
   }
 
   async findMembers(organizationId: string): Promise<OrganizationMember[]> {
@@ -69,8 +91,42 @@ export class PrismaOrganizationRepository implements OrganizationRepository {
     return createOrganizationMember(record);
   }
 
+  async updateMemberRolePreservingOwner(
+    organizationId: string,
+    memberId: string,
+    role: string,
+  ): Promise<OrganizationMember | null> {
+    return this.prisma.$transaction(async (tx) => {
+      // Serialize owner-affecting changes for this organization. A count-then-write
+      // outside a transaction allows two concurrent requests to remove both owners.
+      await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "Organization" WHERE "id" = ${organizationId} FOR UPDATE`;
+      const member = await tx.organizationMember.findFirst({ where: { id: memberId, organizationId } });
+      if (!member) return null;
+      if (member.role === "owner" && role !== "owner") {
+        const owners = await tx.organizationMember.count({ where: { organizationId, role: "owner" } });
+        if (owners <= 1) return null;
+      }
+      const updated = await tx.organizationMember.update({ where: { id: memberId }, data: { role } });
+      return createOrganizationMember(updated);
+    });
+  }
+
   async removeMember(memberId: string): Promise<void> {
     await this.prisma.organizationMember.delete({ where: { id: memberId } });
+  }
+
+  async removeMemberPreservingOwner(organizationId: string, memberId: string): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "Organization" WHERE "id" = ${organizationId} FOR UPDATE`;
+      const member = await tx.organizationMember.findFirst({ where: { id: memberId, organizationId } });
+      if (!member) return false;
+      if (member.role === "owner") {
+        const owners = await tx.organizationMember.count({ where: { organizationId, role: "owner" } });
+        if (owners <= 1) return false;
+      }
+      await tx.organizationMember.delete({ where: { id: memberId } });
+      return true;
+    });
   }
 
   async countOwners(organizationId: string): Promise<number> {

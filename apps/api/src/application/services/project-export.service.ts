@@ -6,6 +6,7 @@ import { USER_REPOSITORY, type UserRepository } from "../../domain/repositories/
 import { ProjectAccessService } from "./project-access.service";
 import { QUEUE_SERVICE, type QueueService } from "../../domain/services/queue";
 import { UNLIMITED } from "@spikeclip/shared";
+import { PrismaService } from "../../infrastructure/database/prisma.service";
 
 @Injectable()
 export class ProjectExportService {
@@ -18,6 +19,7 @@ export class ProjectExportService {
     @Inject(USER_REPOSITORY) private readonly userRepo: UserRepository,
     private readonly access: ProjectAccessService,
     @Inject(QUEUE_SERVICE) private readonly queueService: QueueService,
+    private readonly prisma: PrismaService,
   ) {}
 
   async exportClips(
@@ -131,7 +133,7 @@ export class ProjectExportService {
         });
         pendingClipId = clip.id;
 
-        await this.queueService.addProjectExportJob({
+        const payload = {
           clipId: clip.id,
           projectId,
           sourceId: source.id,
@@ -142,7 +144,53 @@ export class ProjectExportService {
           platform: config?.platform,
           quality: config?.quality,
           format: config?.format,
+        };
+        // Mark the durable row as queued before recording dispatch intent;
+        // maintenance can reconstruct an outbox event if this process dies
+        // between these writes.
+        const dedupeKey = `project.export.requested:${clip.id}`;
+        // The queued domain transition and its dispatch intent are one commit.
+        // A crash can therefore leave either a draft clip with no intent, or a
+        // queued clip with a durable intent, never queued work without intent.
+        await this.prisma.$transaction(async (tx) => {
+          const queued = await tx.generatedClip.updateMany({
+            where: { id: clip.id, status: "draft" },
+            data: { status: "queued" },
+          });
+          if (queued.count !== 1) {
+            throw new Error(`Clip ${clip.id} could not transition from draft to queued`);
+          }
+          await tx.outboxEvent.upsert({
+            where: { dedupeKey },
+            create: {
+              eventType: "project.export.requested",
+              aggregateId: clip.id,
+              schemaVersion: 1,
+              dedupeKey,
+              payload,
+            },
+            update: {},
+          });
         });
+        try {
+          await this.queueService.addProjectExportJob(payload);
+          await this.prisma.outboxEvent.updateMany({
+            where: { dedupeKey, status: "pending" },
+            data: {
+              status: "delivered",
+              deliveredAt: new Date(),
+              leaseToken: null,
+              leaseUntil: null,
+              lastError: null,
+            },
+          });
+        } catch (dispatchError) {
+          // Keep the clip and its durable intent; the maintenance relay will
+          // dispatch it when Redis is healthy. It is not an unqueued failure.
+          this.logger.warn(
+            `Project export dispatch deferred to outbox clipId=${clip.id}: ${dispatchError instanceof Error ? dispatchError.message.slice(0, 160) : "queue unavailable"}`,
+          );
+        }
 
         clipIds.push(clip.id);
         pendingClipId = undefined;

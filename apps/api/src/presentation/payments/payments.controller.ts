@@ -44,7 +44,8 @@ export class PaymentsController {
       dto.plan,
       dto.interval,
       dto.successUrl,
-      dto.cancelUrl
+      dto.cancelUrl,
+      dto.idempotencyKey
     );
   }
 

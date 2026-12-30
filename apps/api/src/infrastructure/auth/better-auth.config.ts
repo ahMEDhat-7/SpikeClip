@@ -234,3 +234,8 @@ export const auth = betterAuth({
 });
 
 export type Session = typeof auth.$Infer.Session;
+
+/** Release the module-scoped Prisma pool owned by Better Auth. */
+export async function closeBetterAuthPrisma(): Promise<void> {
+  await prisma.$disconnect();
+}

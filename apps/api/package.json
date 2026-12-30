@@ -8,6 +8,8 @@
     "postinstall": "prisma generate",
     "start": "node dist/main",
     "start:prod": "node dist/main",
+    "start:worker": "node dist/worker-main",
+    "start:worker:prod": "node dist/worker-main",
     "lint": "tsc --noEmit",
     "test": "jest",
     "test:e2e": "jest --config ./test/jest-e2e.js",

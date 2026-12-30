@@ -484,6 +484,10 @@ model StageExecution {
   attempt      Int       @default(0)
   startedAt    DateTime?
   completedAt  DateTime?
+  /// Fencing token and renewable lease: a worker that lost ownership cannot commit.
+  claimToken   String?
+  leaseExpiresAt DateTime?
+  heartbeatAt  DateTime?
   /// Sanitized, capped failure reason.
   errorMessage String?
   /// Wall-clock duration of the last attempt (ms).
@@ -496,6 +500,7 @@ model StageExecution {
 
   @@unique([runId, stage])
   @@index([runId, status])
+  @@index([status, leaseExpiresAt])
 }
 
 model MediaAsset {
@@ -647,4 +652,52 @@ model PatternPreset {
   updatedAt            DateTime @updatedAt
 
   @@index([genre])
+}
+
+
+/// Durable dispatch intent. PostgreSQL is the source of truth; BullMQ is a
+/// delivery/coordination layer. Rows are claimed with SKIP LOCKED and retained
+/// for operator inspection after delivery or dead-lettering.
+model OutboxEvent {
+  id            String    @id @default(uuid())
+  eventType     String
+  aggregateId   String
+  schemaVersion Int       @default(1)
+  dedupeKey     String    @unique
+  payload       Json
+  status        String    @default("pending") // pending | processing | delivered | dead
+  attempts      Int       @default(0)
+  availableAt   DateTime  @default(now())
+  leaseToken    String?
+  leaseUntil    DateTime?
+  lastError     String?
+  deliveredAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([status, availableAt, createdAt])
+  @@index([status, leaseUntil])
+  @@index([aggregateId, createdAt])
+}
+
+
+/// Durable idempotency ledger for verified Stripe webhook deliveries.
+/// Processing leases allow recovery after a process dies mid-handler.
+model StripeWebhookEvent {
+  eventId       String    @id
+  eventType     String
+  stripeCreatedAt DateTime?
+  stripeObjectId String?
+  stripeCustomerId String?
+  status        String    @default("processing") // processing | processed | failed
+  attempts      Int       @default(1)
+  leaseUntil    DateTime?
+  lastError     String?
+  processedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([status, leaseUntil])
+  @@index([eventType, createdAt])
+  @@index([stripeObjectId, status, stripeCreatedAt])
 }
