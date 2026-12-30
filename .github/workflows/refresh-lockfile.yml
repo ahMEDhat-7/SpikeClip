@@ -12,7 +12,6 @@ on:
 
 permissions:
   contents: write
-  actions: write
 
 concurrency:
   group: spikeclip-lockfile-refresh
@@ -48,8 +47,3 @@ jobs:
           fi
       - name: Verify dependency audit
         run: pnpm audit --audit-level=high
-      - name: Dispatch full CI against refreshed branch
-        if: always() && steps.resolve.outcome == 'success'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh workflow run ci-after-lockfile.yml --ref fix/staging-deployment-and-security
