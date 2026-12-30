@@ -1,23 +1,30 @@
-name: Repair PR 77 dependency lockfile
+name: Repair dependency lockfiles
 
 on:
   push:
-    branches: [fix/staging-deployment-and-security]
+    branches: [main]
     paths:
-      - .github/workflows/refresh-lockfile.yml
+      - package.json
+      - pnpm-lock.yaml
+      - .github/workflows/repair-pr77-lockfile.yml
   workflow_dispatch:
 
 permissions:
   contents: write
+  pull-requests: write
+
+concurrency:
+  group: spikeclip-dependency-lockfile-repair
+  cancel-in-progress: false
 
 jobs:
   refresh:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout PR branch
+      - name: Checkout main
         uses: actions/checkout@v4
         with:
-          ref: fix/staging-deployment-and-security
+          ref: main
           token: ${{ secrets.GITHUB_TOKEN }}
       - uses: pnpm/action-setup@v4
         with:
@@ -25,20 +32,23 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Regenerate lockfile from package manifests
+      - name: Regenerate lockfile from patched dependency overrides
         run: pnpm install --lockfile-only --no-frozen-lockfile
-      - name: Confirm frozen install
-        run: pnpm install --frozen-lockfile
-      - name: Commit lockfile to PR branch
+      - name: Verify frozen install and security audit
         run: |
-          if git diff --quiet -- pnpm-lock.yaml; then
-            echo "Lockfile already matches package manifests."
-          else
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add pnpm-lock.yaml
-            git commit -m "fix(deps): regenerate pnpm lockfile"
-            git push origin HEAD:automation/pr77-lockfile
+          pnpm install --frozen-lockfile
+          pnpm audit --audit-level=high
+      - name: Publish lockfile repair branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C automation/dependency-lockfile-repair
+          git add pnpm-lock.yaml
+          if git diff --cached --quiet; then
+            echo "Lockfile already current."
+            exit 0
           fi
-      - name: Audit dependencies
-        run: pnpm audit --audit-level=high
+          git commit -m "fix(security): update vulnerable transitive dependencies"
+          git push --force-with-lease origin automation/dependency-lockfile-repair
