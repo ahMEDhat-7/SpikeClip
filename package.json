@@ -57,12 +57,12 @@
       "body-parser": "2.4.0",
       "decode-uri-component": "0.5.1",
       "effect": "3.22.1",
-      "ws": "8.23.0",
+      "ws": "8.23.2",
       "parse5": "8.1.1",
       "brace-expansion@^1": "1.1.20",
       "brace-expansion@^2": "2.1.6",
-      "js-yaml@^3": "3.15.2",
-      "js-yaml@^4": "4.3.2"
+      "js-yaml@^3": "3.15.3",
+      "js-yaml@^4": "4.3.3"
     },
     "patchedDependencies": {
       "decode-uri-component@0.5.1": "patches/decode-uri-component@0.5.1.patch"
