@@ -34,6 +34,13 @@ jobs:
           node-version: 22
       - name: Regenerate lockfile from patched dependency overrides
         run: pnpm install --lockfile-only --no-frozen-lockfile
+      - name: Upload regenerated lockfile for direct repository repair
+        uses: actions/upload-artifact@v4
+        with:
+          name: regenerated-pnpm-lockfile
+          path: pnpm-lock.yaml
+          if-no-files-found: error
+          retention-days: 3
       - name: Verify frozen install and security audit
         run: |
           pnpm install --frozen-lockfile
