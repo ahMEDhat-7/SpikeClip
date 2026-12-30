@@ -14,7 +14,7 @@ const optionalInteger = (min: number, max: number) =>
   );
 
 const runtimeEnvironmentSchema = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).optional(),
+  NODE_ENV: z.enum(["development", "test", "staging", "production"]).optional(),
   PORT: optionalInteger(1, 65_535),
   DATABASE_URL: z.string().min(1).optional().refine((value) => {
     if (!value) return true;
