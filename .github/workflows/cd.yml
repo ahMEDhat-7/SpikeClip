@@ -75,7 +75,7 @@ jobs:
             exit 1
           fi
           for key in POSTGRES_PASSWORD REDIS_PASSWORD JWT_SECRET CLIP_SIGNING_SECRET; do
-            if ! grep -qE "^\${key}=.+" .env; then
+            if ! grep -qE "^${key}=.+" .env; then
               echo "ERROR: required .env key is missing: $key"
               exit 1
             fi
@@ -133,10 +133,4 @@ jobs:
             --scripts "$(cat /tmp/spikeclip-remote-deploy.sh)" \
             --output json)"
           printf '%s\n' "$RESULT"
-          python3 -c 'import json,sys
-          data=json.load(sys.stdin)
-          messages="\n".join(item.get("message","") for item in data.get("value",[]))
-          if "DEPLOYMENT_FAILED" in messages or "DEPLOYMENT_HEALTHY" not in messages:
-              print("Remote deployment did not report DEPLOYMENT_HEALTHY", file=sys.stderr)
-              print(messages, file=sys.stderr)
-              sys.exit(1)' <<< "$RESULT"
+          python3 -c 'import json,sys; d=json.load(sys.stdin); m="\\n".join(x.get("message","") for x in d.get("value",[])); ok="DEPLOYMENT_HEALTHY" in m and "DEPLOYMENT_FAILED" not in m; print(m); sys.exit(0 if ok else 1)' <<< "$RESULT"
