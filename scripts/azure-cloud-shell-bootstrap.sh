@@ -8,9 +8,6 @@ LOCATION="${LOCATION:-}"
 ADMIN_USER="${ADMIN_USER:-spikeclip}"
 command -v az >/dev/null || { echo "Use Azure Cloud Shell (Bash)."; exit 1; }
 az account show >/dev/null 2>&1 || { echo "Run az login first."; exit 1; }
-MY_IP="$(curl -fsS https://api.ipify.org)"
-[[ "$MY_IP" =~ ^[0-9.]+$ ]] || { echo "Could not detect Cloud Shell public IP."; exit 1; }
-
 if [[ -z "$LOCATION" ]]; then
   for candidate in northeurope francecentral swedencentral germanywestcentral; do
     sku_ok="$(az vm list-skus --location "$candidate" --resource-type virtualMachines --size "$VM_SIZE" --all --query "[?name=='$VM_SIZE' && length(restrictions)==0] | length(@)" -o tsv 2>/dev/null || echo 0)"
@@ -21,7 +18,20 @@ fi
 [[ -n "$LOCATION" ]] || { echo "No candidate region has the requested VM size and vCPU quota. Set LOCATION or request Azure quota."; exit 1; }
 
 echo "Selected $LOCATION / $VM_SIZE"
-az group create --name "$RESOURCE_GROUP" --location "$LOCATION" --output none
+echo "Creating or confirming resource group: $RESOURCE_GROUP"
+az group create --name "$RESOURCE_GROUP" --location "$LOCATION" --output table
+
+echo "Detecting Cloud Shell public IP for SSH restriction..."
+MY_IP="$(curl --connect-timeout 10 --max-time 20 -fsS https://api.ipify.org)" || {
+  echo "ERROR: Could not detect Cloud Shell public IP. Resource group is created; no VM has been requested."
+  exit 1
+}
+[[ "$MY_IP" =~ ^[0-9.]+$ ]] || {
+  echo "ERROR: Public IP response was invalid: $MY_IP"
+  exit 1
+}
+echo "Cloud Shell public IP detected."
+
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
