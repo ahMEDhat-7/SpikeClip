@@ -121,6 +121,48 @@ services:
           memory: 1G
           cpus: "2.0"
 
+  # Dedicated worker processes. API stays HTTP-only; each workload class has
+  # an isolated process so FFmpeg-heavy queues cannot starve network/maintenance jobs.
+  worker-network:
+    extends:
+      service: api
+    container_name: spikeclips-worker-network
+    command: ["node", "dist/worker-main"]
+    environment:
+      WORKER_CLASSES: network
+
+  worker-compute:
+    extends:
+      service: api
+    container_name: spikeclips-worker-compute
+    command: ["node", "dist/worker-main"]
+    environment:
+      WORKER_CLASSES: compute
+
+  worker-render:
+    extends:
+      service: api
+    container_name: spikeclips-worker-render
+    command: ["node", "dist/worker-main"]
+    environment:
+      WORKER_CLASSES: render
+
+  worker-package:
+    extends:
+      service: api
+    container_name: spikeclips-worker-package
+    command: ["node", "dist/worker-main"]
+    environment:
+      WORKER_CLASSES: package
+
+  worker-maintenance:
+    extends:
+      service: api
+    container_name: spikeclips-worker-maintenance
+    command: ["node", "dist/worker-main"]
+    environment:
+      WORKER_CLASSES: maintenance
+
   # ─── Web (Next.js) ───
   web:
     build:
