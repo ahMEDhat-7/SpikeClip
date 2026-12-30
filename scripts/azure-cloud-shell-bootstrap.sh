@@ -3,10 +3,10 @@
 set -Eeuo pipefail
 RESOURCE_GROUP="${RESOURCE_GROUP:-spikeclip-staging-rg}"
 VM_NAME="${VM_NAME:-spikeclip-staging-vm}"
-# Azure for Students: Standard_D2s_v3 is available in Canada Central and
-# the subscription has 4 vCPUs of DSv3-family quota there.
+# Azure for Students policy allows Switzerland North; Standard_D2s_v3 is
+# unrestricted there with 4 DSv3-family vCPUs and 6 regional vCPUs available.
 VM_SIZE="${VM_SIZE:-Standard_D2s_v3}"
-LOCATION="${LOCATION:-canadacentral}"
+LOCATION="${LOCATION:-switzerlandnorth}"
 ADMIN_USER="${ADMIN_USER:-spikeclip}"
 command -v az >/dev/null || { echo "Use Azure Cloud Shell (Bash)."; exit 1; }
 command -v python3 >/dev/null || { echo "python3 is required in Azure Cloud Shell."; exit 1; }
