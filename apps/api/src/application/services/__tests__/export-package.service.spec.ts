@@ -64,7 +64,10 @@ interface Harness {
     findRenderCandidates: jest.Mock;
   };
   queue: { addExportPackageJob: jest.Mock };
-  prisma: { outboxEvent: { upsert: jest.Mock; updateMany: jest.Mock } };
+  prisma: {
+    $transaction: jest.Mock;
+    outboxEvent: { create: jest.Mock; updateMany: jest.Mock };
+  };
 }
 
 type ProjectFixture = { id: string; userId: string; organizationId: string | null };
@@ -92,9 +95,16 @@ function createHarness(options?: { projects?: Record<string, ProjectFixture> }):
     findRenderCandidates: jest.fn(async () => [candidate()]),
   };
   const queue = { addExportPackageJob: jest.fn(async () => "job-1") };
+  const createdPackage = record();
+  const transaction = {
+    exportPackage: { create: jest.fn(async () => createdPackage) },
+    outboxEvent: { create: jest.fn(async () => ({})) },
+  };
   const prisma = {
+    $transaction: jest.fn(async (callback: (tx: typeof transaction) => Promise<unknown>) =>
+      callback(transaction)),
     outboxEvent: {
-      upsert: jest.fn(async () => ({})),
+      create: transaction.outboxEvent.create,
       updateMany: jest.fn(async () => ({ count: 1 })),
     },
   };
@@ -148,17 +158,18 @@ describe("ExportPackageService.create (FR-017)", () => {
 
     const created = await service.create(USER_ID, PROJECT_ID);
 
-    expect(exportRepo.create).toHaveBeenCalledWith({ projectId: PROJECT_ID, clipCount: 1 });
-    expect(queue.addExportPackageJob).toHaveBeenCalledWith({ exportId: EXPORT_ID });
-    expect(prisma.outboxEvent.upsert).toHaveBeenCalledWith(expect.objectContaining({
-      where: { dedupeKey: `export.package.requested:${EXPORT_ID}` },
-      create: expect.objectContaining({
+    expect(exportRepo.create).not.toHaveBeenCalled();
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(prisma.outboxEvent.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
         eventType: "export.package.requested",
         aggregateId: EXPORT_ID,
         schemaVersion: 1,
+        dedupeKey: `export.package.requested:${EXPORT_ID}`,
         payload: { exportId: EXPORT_ID },
       }),
     }));
+    expect(queue.addExportPackageJob).toHaveBeenCalledWith({ exportId: EXPORT_ID });
     expect(created.id).toBe(EXPORT_ID);
     expect(created.clipCount).toBe(1);
   });
@@ -168,7 +179,8 @@ describe("ExportPackageService.create (FR-017)", () => {
     queue.addExportPackageJob.mockRejectedValue(new Error("Redis unavailable"));
 
     await expect(service.create(USER_ID, PROJECT_ID)).resolves.toMatchObject({ id: EXPORT_ID });
-    expect(prisma.outboxEvent.upsert).toHaveBeenCalled();
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(prisma.outboxEvent.create).toHaveBeenCalled();
     expect(prisma.outboxEvent.updateMany).not.toHaveBeenCalled();
     expect(exportRepo.update).not.toHaveBeenCalled();
   });
