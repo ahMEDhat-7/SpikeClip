@@ -95,12 +95,8 @@ services:
       migrate:
         condition: service_completed_successfully
     healthcheck:
-      # Real path confirmed from docker-compose.yml: /api/health, not /health.
-      # I have NOT confirmed the exact JSON shape this returns (couldn't
-      # locate health.controller.ts), so ci.yml only asserts HTTP 200 here —
-      # same bar this healthcheck itself uses. Tell me the real response
-      # shape and I'll tighten the field-level assertions in ci.yml.
-      test: ["CMD", "curl", "-f", "http://localhost:${API_PORT:-3001}/api/health"]
+      # Readiness checks Postgres, Redis, and the configured storage adapter.
+      test: ["CMD", "curl", "-f", "http://localhost:${API_PORT:-3001}/api/health/ready"]
       interval: 5s
       timeout: 10s
       retries: 20
