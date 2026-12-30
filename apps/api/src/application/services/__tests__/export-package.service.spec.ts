@@ -105,7 +105,7 @@ function createHarness(options?: { projects?: Record<string, ProjectFixture> }):
     exportPackage: {
       findFirst: jest.fn(async () => null),
       create: jest.fn(async (args: { data: { projectId: string; clipCount: number } }) =>
-        record(args.data),
+        record(args.data)),
     },
     outboxEvent: { create: jest.fn(async () => ({})) },
   };
