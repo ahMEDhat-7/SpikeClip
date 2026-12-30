@@ -68,6 +68,10 @@ interface Harness {
     $transaction: jest.Mock;
     outboxEvent: { create: jest.Mock; updateMany: jest.Mock };
   };
+  transaction: {
+    exportPackage: { findFirst: jest.Mock; create: jest.Mock };
+    outboxEvent: { create: jest.Mock };
+  };
 }
 
 type ProjectFixture = { id: string; userId: string; organizationId: string | null };
@@ -126,7 +130,7 @@ function createHarness(options?: { projects?: Record<string, ProjectFixture> }):
     prisma as never,
     signer,
   );
-  return { service, projectRepo, exportRepo, queue, prisma };
+  return { service, projectRepo, exportRepo, queue, prisma, transaction };
 }
 
 describe("ExportPackageService.create (FR-017)", () => {
@@ -187,6 +191,20 @@ describe("ExportPackageService.create (FR-017)", () => {
     expect(prisma.outboxEvent.create).toHaveBeenCalled();
     expect(prisma.outboxEvent.updateMany).not.toHaveBeenCalled();
     expect(exportRepo.update).not.toHaveBeenCalled();
+  });
+
+  it("rechecks active packages under the project lock to prevent concurrent duplicates", async () => {
+    const { service, queue, transaction, prisma } = createHarness();
+    transaction.exportPackage.findFirst.mockResolvedValue(record({ id: "already-active", status: "running" }));
+
+    const result = await service.create(USER_ID, PROJECT_ID);
+
+    expect(result).toMatchObject({ id: "already-active", status: "running" });
+    expect(transaction.exportPackage.create).not.toHaveBeenCalled();
+    expect(prisma.outboxEvent.create).not.toHaveBeenCalled();
+    // The deterministic queue ID makes this harmless if the existing package
+    // already has a pending delivery; the relay remains the durable fallback.
+    expect(queue.addExportPackageJob).toHaveBeenCalledWith({ exportId: "already-active" });
   });
 
   it("returns the in-flight package instead of piling up duplicates", async () => {
