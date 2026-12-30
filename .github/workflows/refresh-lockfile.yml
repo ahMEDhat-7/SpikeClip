@@ -33,6 +33,7 @@ jobs:
         with:
           node-version: 22
       - name: Resolve patched dependency versions
+        id: resolve
         run: pnpm install --lockfile-only --no-frozen-lockfile
       - name: Commit refreshed lockfile
         run: |
