@@ -18,6 +18,16 @@ describe("validateRuntimeEnvironment", () => {
     ).toMatchObject({ PORT: "3001", WORKER_CLASSES: "network,compute" });
   });
 
+  it("accepts staging without applying production-only storage requirements", () => {
+    expect(
+      validateRuntimeEnvironment({
+        NODE_ENV: "staging",
+        STORAGE_DRIVER: "local",
+        FRONTEND_URL: "http://51.107.74.80",
+      }),
+    ).toMatchObject({ NODE_ENV: "staging", STORAGE_DRIVER: "local" });
+  });
+
   it.each([
     ["PORT", "0"],
     ["PORT", "65536"],
