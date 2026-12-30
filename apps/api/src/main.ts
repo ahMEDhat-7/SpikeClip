@@ -97,7 +97,8 @@ async function bootstrap() {
   }
 
   const port = process.env.PORT || 3001;
-  const host = process.env.NODE_ENV === "production" ? "127.0.0.1" : "0.0.0.0";
+  // Container platforms and reverse proxies must reach the API on the container interface.
+  const host = "0.0.0.0";
   await app.listen(port, host);
   logger.log(`API running on http://${host}:${port}`);
   if (process.env.NODE_ENV?.toLowerCase() !== "production") {
