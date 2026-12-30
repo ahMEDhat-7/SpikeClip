@@ -94,10 +94,11 @@ az vm create \
   --admin-username "$ADMIN_USER" \
   --generate-ssh-keys \
   --public-ip-sku Standard \
-  --nsg-rule SSH HTTP \
+  --nsg-rule SSH \
   --custom-data "$WORK/cloud-init.yaml" \
   --output json > "$WORK/vm.json"
 
+az vm open-port --resource-group "$RESOURCE_GROUP" --name "$VM_NAME" --port 80 --priority 1001 --output none
 PUBLIC_IP="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["publicIpAddress"])' "$WORK/vm.json")"
 NIC_ID="$(az vm show -g "$RESOURCE_GROUP" -n "$VM_NAME" --query 'networkProfile.networkInterfaces[0].id' -o tsv)"
 NSG_ID="$(az network nic show --ids "$NIC_ID" --query 'networkSecurityGroup.id' -o tsv)"
