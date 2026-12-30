@@ -10,6 +10,7 @@ Group=spikeclip
 WorkingDirectory=/home/spikeclip/SpikeClip/apps/api
 EnvironmentFile=/home/spikeclip/SpikeClip/.env
 Environment=NODE_ENV=production
+Environment=WORKER_CLASSES=none
 Environment=UV_THREADPOOL_SIZE=4
 ExecStart=/usr/bin/env node dist/main.js
 Restart=always

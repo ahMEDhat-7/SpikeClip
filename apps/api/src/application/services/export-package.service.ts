@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { partitionRenderCandidates } from "@spikeclip/shared";
 import {
   EXPORT_PACKAGE_REPOSITORY,
@@ -9,6 +9,7 @@ import { QUEUE_SERVICE, type QueueService } from "../../domain/services/queue";
 import { ExportDownloadSigner, type ExportSignedDownload } from "../../infrastructure/auth/export-download-signer";
 import { ProjectAccessService } from "./project-access.service";
 import { AuditService } from "./audit.service";
+import { PrismaService } from "../../infrastructure/database/prisma.service";
 
 /**
  * FR-017 export packages — creation, listing and download authorization.
@@ -31,6 +32,7 @@ export class ExportPackageService {
     @Inject(QUEUE_SERVICE) private readonly queueService: QueueService,
     private readonly access: ProjectAccessService,
     private readonly audit: AuditService,
+    private readonly prisma: PrismaService,
     signer: ExportDownloadSigner,
   ) {
     this.downloadSigner = signer;
@@ -51,26 +53,87 @@ export class ExportPackageService {
       );
     }
 
-    const record = await this.exportRepo.create({
-      projectId: project.id,
-      clipCount: packagable.length,
+    // Package creation and its dispatch intent are one PostgreSQL commit.
+    // A process crash can no longer leave a queued package without an outbox
+    // event for the maintenance relay to deliver.
+    const record = await this.prisma.$transaction(async (tx) => {
+      // Serialize package creation per project. The fast-path check above is
+      // only an optimization; this row lock closes the concurrent-create race.
+      await tx.$queryRawUnsafe(
+        'SELECT "id" FROM "Project" WHERE "id" = $1 FOR UPDATE',
+        project.id,
+      );
+      const activeInTransaction = await tx.exportPackage.findFirst({
+        where: { projectId: project.id, status: { in: ["queued", "running"] } },
+        orderBy: { createdAt: "desc" },
+      });
+      if (activeInTransaction !== null) {
+        return {
+          id: activeInTransaction.id,
+          projectId: activeInTransaction.projectId,
+          status: activeInTransaction.status as ExportPackageRecord["status"],
+          clipCount: activeInTransaction.clipCount,
+          includedCount: activeInTransaction.includedCount,
+          excludedCount: activeInTransaction.excludedCount,
+          storageKey: activeInTransaction.storageKey,
+          bytes: activeInTransaction.bytes,
+          manifestJson: activeInTransaction.manifestJson,
+          errorMessage: activeInTransaction.errorMessage,
+          attempt: activeInTransaction.attempt,
+          createdAt: activeInTransaction.createdAt,
+          updatedAt: activeInTransaction.updatedAt,
+          completedAt: activeInTransaction.completedAt,
+        } satisfies ExportPackageRecord;
+      }
+      const created = await tx.exportPackage.create({
+        data: { projectId: project.id, clipCount: packagable.length },
+      });
+      const dedupeKey = `export.package.requested:${created.id}`;
+      await tx.outboxEvent.create({
+        data: {
+          eventType: "export.package.requested",
+          aggregateId: created.id,
+          schemaVersion: 1,
+          dedupeKey,
+          payload: { exportId: created.id },
+        },
+      });
+      return {
+        id: created.id,
+        projectId: created.projectId,
+        status: created.status as ExportPackageRecord["status"],
+        clipCount: created.clipCount,
+        includedCount: created.includedCount,
+        excludedCount: created.excludedCount,
+        storageKey: created.storageKey,
+        bytes: created.bytes,
+        manifestJson: created.manifestJson,
+        errorMessage: created.errorMessage,
+        attempt: created.attempt,
+        createdAt: created.createdAt,
+        updatedAt: created.updatedAt,
+        completedAt: created.completedAt,
+      } satisfies ExportPackageRecord;
     });
+    const dedupeKey = `export.package.requested:${record.id}`;
     try {
       await this.queueService.addExportPackageJob({ exportId: record.id });
-    } catch (error) {
-      // The record exists, but no worker can claim it if enqueueing failed.
-      // Mark it terminal so the next user request can create a fresh package
-      // rather than receiving this permanently queued record forever.
-      await this.exportRepo.update(record.id, {
-        status: "failed",
-        errorMessage: "The export queue is temporarily unavailable. Please retry.",
-        completedAt: new Date(),
-      }).catch((persistError) => {
-        this.logger.error(`Could not persist enqueue failure for export ${record.id}: ${persistError}`);
+      await this.prisma.outboxEvent.updateMany({
+        where: { dedupeKey, status: "pending" },
+        data: {
+          status: "delivered",
+          deliveredAt: new Date(),
+          leaseToken: null,
+          leaseUntil: null,
+          lastError: null,
+        },
       });
-      this.logger.error(`Could not enqueue export package ${record.id}: ${error}`);
-      throw new ServiceUnavailableException(
-        "Export packaging is temporarily unavailable. Please retry in a moment.",
+    } catch (error) {
+      // The durable intent remains pending; maintenance retries it after
+      // Redis recovers. Never mark a valid export failed merely because the
+      // dispatch layer is temporarily unavailable.
+      this.logger.warn(
+        `Export dispatch deferred to outbox exportId=${record.id}: ${error instanceof Error ? error.message.slice(0, 160) : "queue unavailable"}`,
       );
     }
     this.logger.log(

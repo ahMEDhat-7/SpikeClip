@@ -106,15 +106,38 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
       throw new ServiceUnavailableException("YouTube is temporarily unavailable. Please retry shortly.");
     }
   }
+  private async fetchWithRetry(url: string, method: string, token?: string, userId?: string, requiredScope = YOUTUBE_SCOPE): Promise<Response> {
+    let refreshed = false;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      await this.quota.reserveCall(method);
+      let response: Response;
+      try {
+        response = await this.fetchProviderResponse(url, token);
+      } catch (error) {
+        if (attempt >= 2) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 150 * (attempt + 1)));
+        continue;
+      }
+      if (response.status === 401 && userId && !refreshed) {
+        token = await this.getValidToken(userId, true, requiredScope);
+        refreshed = true;
+        continue;
+      }
+      if ([429, 500, 502, 503, 504].includes(response.status) && attempt < 2) {
+        const retryAfter = response.headers?.get("retry-after");
+        const seconds = retryAfter === null || retryAfter === undefined ? NaN : Number(retryAfter);
+        const delayMs = Number.isFinite(seconds) && seconds >= 0 ? Math.min(2_000, seconds * 1_000) : 150 * (attempt + 1) + Math.floor(Math.random() * 100);
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        continue;
+      }
+      return response;
+    }
+    throw new ServiceUnavailableException("YouTube is temporarily unavailable. Please retry shortly.");
+  }
   private async apiGet<T>(userId: string, url: string, method: string): Promise<T> {
     const requiredScope = method.startsWith("youtubeAnalytics.") ? YOUTUBE_ANALYTICS_SCOPE : YOUTUBE_SCOPE;
-    let token = await this.getValidToken(userId, false, requiredScope);
-    await this.quota.reserveCall(method);
-    let response = await this.fetchProviderResponse(url, token);
-    if (response.status === 401) {
-      token = await this.getValidToken(userId, true, requiredScope);
-      response = await this.fetchProviderResponse(url, token);
-    }
+    const token = await this.getValidToken(userId, false, requiredScope);
+    const response = await this.fetchWithRetry(url, method, token, userId, requiredScope);
     if (!response.ok) {
       const body = await response.text();
       let reason = "";
@@ -177,9 +200,8 @@ export class YoutubeDirectApiService implements YoutubeStudioProvider {
     if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) throw new BadRequestException("Invalid YouTube video ID.");
     const apiKey = process.env.YOUTUBE_API_KEY;
     if (!apiKey) throw new ServiceUnavailableException("YouTube metadata lookup is not configured. Set YOUTUBE_API_KEY on the API service.");
-    await this.quota.reserveCall("youtube.videos.list");
     const params = new URLSearchParams({ part: "snippet,statistics,contentDetails,status", id: videoId, key: apiKey });
-    const response = await this.fetchProviderResponse(`${DATA_API}/videos?${params}`);
+    const response = await this.fetchWithRetry(`${DATA_API}/videos?${params}`, "youtube.videos.list");
     if (!response.ok) {
       const body = await response.text(); let reason = "";
       try { reason = JSON.parse(body)?.error?.errors?.[0]?.reason ?? ""; } catch { /* ignore provider body */ }

@@ -40,7 +40,12 @@ export function parseMonthlyBudget(
   // Fail closed: anything that is not a finite, non-negative dollar amount
   // (NaN, negatives, "1e999") is a configuration error, not "no cap".
   if (!Number.isFinite(value) || value < 0) return { kind: "invalid" };
-  return { kind: "limit", micros: Math.round(value * 1_000_000) };
+  const micros = Math.round(value * 1_000_000);
+  // The accounting path uses integer micros. Reject amounts that cannot be
+  // represented exactly rather than silently rounding an effectively
+  // unbounded cap into an unsafe JavaScript number.
+  if (!Number.isSafeInteger(micros)) return { kind: "invalid" };
+  return { kind: "limit", micros };
 }
 
 function monthStartUtc(now: Date): Date {
@@ -111,9 +116,13 @@ export class BudgetService {
     // aggregated form UsageService reports.
     const transcriptions: TranscriptionUsageInput[] = contentMaps.map((cm) => {
       const parsed = parseStoredTranscript(cm.segments);
-      const minutes = parsed.ok
-        ? parsed.segments.reduce((sum, s) => sum + Math.max(0, s.end - s.start), 0) / 60
-        : 0;
+      // An unreadable usage row is not zero spend. Treat it as an accounting
+      // failure so assertWithinBudget() denies new spend (fail closed).
+      if (!parsed.ok) throw new Error("Stored transcript is invalid; usage cannot be accounted safely.");
+      const minutes = parsed.segments.reduce(
+        (sum, s) => sum + Math.max(0, s.end - s.start),
+        0,
+      ) / 60;
       return { provider: cm.provider, model: cm.model, count: 1, minutes };
     });
     const renders: RenderUsageInput[] = renderJobs.map((job) => ({

@@ -30,7 +30,7 @@ export class BullMqRenderJobPublisher implements RenderJobPublisher, OnModuleDes
 
   publish(jobId: string): Promise<string> {
     const queue = this.queue ?? (this.queue = this.buildQueue());
-    return queue.add("render", { jobId }).then((job) => job.id ?? "");
+    return queue.add("render", { jobId }, { jobId: `render-${jobId}` }).then((job) => job.id ?? `render-${jobId}`);
   }
 
   async onModuleDestroy(): Promise<void> {

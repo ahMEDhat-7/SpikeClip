@@ -16,7 +16,6 @@ import {
 import { createProject } from "../../../domain/entities/project.entity";
 import type { OrganizationRepository } from "../../../domain/repositories/organization.repository";
 import type { OrganizationInvitationRepository } from "../../../domain/repositories/organization-invitation.repository";
-import type { ProjectRepository } from "../../../domain/repositories/project.repository";
 import type { UserRepository } from "../../../domain/repositories/user.repository";
 
 const OWNER = "user-owner";
@@ -61,6 +60,13 @@ function makeService(state: FakeOrgState) {
       state.orgs.set(org.id, org);
       return org;
     },
+    createWithOwner: async (data) => {
+      seq += 1;
+      const org = createOrganization({ id: `org-new-${seq}`, name: data.name, createdAt: iso(), updatedAt: iso() });
+      state.orgs.set(org.id, org);
+      state.members.push(createOrganizationMember({ id: `m-owner-${seq}`, organizationId: org.id, userId: data.userId, role: "owner", createdAt: iso(), updatedAt: iso() }));
+      return org;
+    },
     findById: async (id) => state.orgs.get(id) ?? null,
     updateName: async (id, name) => {
       const org = state.orgs.get(id);
@@ -73,6 +79,19 @@ function makeService(state: FakeOrgState) {
       state.orgs.delete(id);
       state.members = state.members.filter((m) => m.organizationId !== id);
       state.invitations = state.invitations.filter((i) => i.organizationId !== id);
+    },
+    deleteAndTransferProjects: async (id, newOwnerUserId) => {
+      let transferred = 0;
+      for (const [projectId, project] of state.projects) {
+        if (project.organizationId === id) {
+          state.projects.set(projectId, createProject({ ...project.toRaw(), organizationId: null, userId: newOwnerUserId, updatedAt: iso(1000) }));
+          transferred += 1;
+        }
+      }
+      state.orgs.delete(id);
+      state.members = state.members.filter((m) => m.organizationId !== id);
+      state.invitations = state.invitations.filter((i) => i.organizationId !== id);
+      return transferred;
     },
     findMembers: async (orgId) => state.members.filter((m) => m.organizationId === orgId),
     findMember: async (orgId, userId) =>
@@ -90,8 +109,24 @@ function makeService(state: FakeOrgState) {
       state.members[idx] = updated;
       return updated;
     },
+    updateMemberRolePreservingOwner: async (orgId, memberId, role) => {
+      const member = state.members.find((m) => m.id === memberId && m.organizationId === orgId);
+      if (!member) return null;
+      if (member.role === "owner" && role !== "owner" && state.members.filter((m) => m.organizationId === orgId && m.role === "owner").length <= 1) return null;
+      const idx = state.members.findIndex((m) => m.id === memberId);
+      const updated = createOrganizationMember({ ...member.toRaw(), role, updatedAt: iso(1000) });
+      state.members[idx] = updated;
+      return updated;
+    },
     removeMember: async (memberId) => {
       state.members = state.members.filter((m) => m.id !== memberId);
+    },
+    removeMemberPreservingOwner: async (orgId, memberId) => {
+      const member = state.members.find((m) => m.id === memberId && m.organizationId === orgId);
+      if (!member) return false;
+      if (member.role === "owner" && state.members.filter((m) => m.organizationId === orgId && m.role === "owner").length <= 1) return false;
+      state.members = state.members.filter((m) => m.id !== memberId);
+      return true;
     },
     countOwners: async (orgId) =>
       state.members.filter((m) => m.organizationId === orgId && m.role === "owner").length,
@@ -122,6 +157,17 @@ function makeService(state: FakeOrgState) {
       return invitation;
     },
     findByToken: async (token) => state.invitations.find((i) => i.token === token) ?? null,
+    accept: async (id, userId, fallbackRole) => {
+      const idx = state.invitations.findIndex((i) => i.id === id);
+      const invitation = state.invitations[idx];
+      if (!invitation || !invitation.isPending() || invitation.isExpired()) return null;
+      const existing = state.members.find((m) => m.organizationId === invitation.organizationId && m.userId === userId) ?? null;
+      const member = existing ?? createOrganizationMember({ id: `m-accepted-${id}`, organizationId: invitation.organizationId, userId, role: fallbackRole, createdAt: iso(), updatedAt: iso() });
+      if (!existing) state.members.push(member);
+      const updated = createOrganizationInvitation({ ...invitation.toRaw(), status: "accepted", resolvedAt: iso(), updatedAt: iso() });
+      state.invitations[idx] = updated;
+      return { invitation: updated, member, wasMember: existing !== null };
+    },
     findById: async (id) => state.invitations.find((i) => i.id === id) ?? null,
     findPendingByOrganization: async (orgId) =>
       state.invitations.filter((i) => i.organizationId === orgId && i.status === "pending"),
@@ -131,7 +177,7 @@ function makeService(state: FakeOrgState) {
       ) ?? null,
     resolve: async (id, status) => {
       const idx = state.invitations.findIndex((i) => i.id === id);
-      if (idx < 0) throw new Error("resolve on missing invitation");
+      if (idx < 0 || !state.invitations[idx]?.isPending()) return null;
       const updated = createOrganizationInvitation({
         ...state.invitations[idx].toRaw(),
         status,
@@ -140,51 +186,6 @@ function makeService(state: FakeOrgState) {
       });
       state.invitations[idx] = updated;
       return updated;
-    },
-  };
-
-  const projectRepo: ProjectRepository = {
-    findById: async (id) => state.projects.get(id) ?? null,
-    findByUserId: async () => [],
-    findByOrganizationIds: async (ids) =>
-      [...state.projects.values()].filter((p) => p.organizationId !== null && ids.includes(p.organizationId)),
-    create: async (data) => {
-      seq += 1;
-      const project = createProject({
-        id: `proj-${seq}`,
-        organizationId: null,
-        youtubeConnectionId: null,
-        description: null,
-        status: "active",
-        createdAt: iso(),
-        updatedAt: iso(),
-        ...data,
-      });
-      state.projects.set(project.id, project);
-      return project;
-    },
-    update: async (id, data) => {
-      const project = state.projects.get(id);
-      if (project === undefined) throw new Error("update on missing project");
-      const updated = createProject({ ...project.toRaw(), ...data, updatedAt: iso(1000) });
-      state.projects.set(id, updated);
-      return updated;
-    },
-    delete: async (id) => {
-      state.projects.delete(id);
-    },
-    transferFromOrganization: async (organizationId, userId) => {
-      let count = 0;
-      for (const [id, project] of state.projects) {
-        if (project.organizationId === organizationId) {
-          state.projects.set(
-            id,
-            createProject({ ...project.toRaw(), organizationId: null, userId, updatedAt: iso(1000) }),
-          );
-          count += 1;
-        }
-      }
-      return count;
     },
   };
 
@@ -201,8 +202,8 @@ function makeService(state: FakeOrgState) {
 
   const audit = { record: jest.fn(async () => undefined) } as unknown as AuditService;
   const email = { send: jest.fn(async () => undefined) } as unknown as EmailProvider;
-  const service = new OrganizationService(orgRepo, invitationRepo, projectRepo, userRepo, audit, email);
-  return { service, state, email };
+  const service = new OrganizationService(orgRepo, invitationRepo, userRepo, audit, email);
+  return { service, state, email, orgRepo };
 }
 
 describe("OrganizationService (FR-002)", () => {
@@ -307,6 +308,32 @@ describe("OrganizationService (FR-002)", () => {
       const transferred = state.projects.get("proj-org-1")!;
       expect(transferred.organizationId).toBeNull();
       expect(transferred.userId).toBe(OWNER);
+    });
+  });
+
+  describe("concurrent owner invariants", () => {
+    it("rejects a demotion when the atomic repository check detects a concurrent owner change", async () => {
+      const { service, state, orgRepo } = makeService(makeState());
+      state.members.push(
+        createOrganizationMember({ id: "m4", organizationId: ORG, userId: "second-owner", role: "owner", createdAt: iso(), updatedAt: iso() }),
+      );
+      // Simulate another transaction changing the owner count after the
+      // service's fast preflight count but before the row-locked write.
+      orgRepo.updateMemberRolePreservingOwner = async () => null;
+
+      await expect(service.changeMemberRole(OWNER, ORG, OWNER, { role: "admin" }))
+        .rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it("rejects a removal when the atomic repository check detects a concurrent owner change", async () => {
+      const { service, state, orgRepo } = makeService(makeState());
+      state.members.push(
+        createOrganizationMember({ id: "m4", organizationId: ORG, userId: "second-owner", role: "owner", createdAt: iso(), updatedAt: iso() }),
+      );
+      orgRepo.removeMemberPreservingOwner = async () => false;
+
+      await expect(service.removeMember(OWNER, ORG, OWNER))
+        .rejects.toBeInstanceOf(ConflictException);
     });
   });
 

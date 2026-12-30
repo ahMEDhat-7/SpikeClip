@@ -189,9 +189,11 @@ Enforcement rules (all server-side, `OrganizationService` /
 - **Admin boundaries**: an admin may remove editors and viewers only, never
   another admin or the owner; role changes are owner-only.
 - **Invitations are token-based** (no email delivery provider yet, PRD §16):
-  the 24-byte random token exists exactly once — in the create response
-  (`inviteUrl`, 7-day expiry) — and is never returned by any read; acceptance
-  and rejection happen by token, and each token is single-use. Because there
+  the 24-byte random token exists in plaintext only in the create response
+  (`inviteUrl`, 7-day expiry); PostgreSQL stores only its SHA-256 digest, and
+  lookup hashes the presented token before querying. The token is never
+  returned by any read; acceptance and rejection happen by token, and each
+  token is single-use. Because there
   is no email provider, whoever presents the link while signed in joins the
   organization; this accepted risk is tracked with the email-provider
   decision (PRD §16).

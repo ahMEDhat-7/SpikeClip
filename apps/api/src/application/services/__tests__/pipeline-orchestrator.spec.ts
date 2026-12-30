@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import {
   AUTO_STAGES,
   PipelineRunStatus,
@@ -31,8 +31,9 @@ const SOURCE_ID = "source-1";
 const RUN_ID = "run-1";
 
 interface MockTx {
-  pipelineRun: { create: jest.Mock };
+  pipelineRun: { create: jest.Mock; updateMany: jest.Mock };
   stageExecution: { createMany: jest.Mock };
+  outboxEvent: { create: jest.Mock; updateMany: jest.Mock };
 }
 
 interface PrismaMockShape {
@@ -40,14 +41,16 @@ interface PrismaMockShape {
   projectSource: { findFirst: jest.Mock };
   pipelineRun: { findUnique: jest.Mock; findMany: jest.Mock; updateMany: jest.Mock };
   stageExecution: { updateMany: jest.Mock };
+  outboxEvent: { create: jest.Mock; updateMany: jest.Mock };
   $transaction: jest.Mock;
   tx: MockTx;
 }
 
 function createPrismaMock(): PrismaMockShape {
   const tx: MockTx = {
-    pipelineRun: { create: jest.fn().mockResolvedValue({ id: RUN_ID }) },
+    pipelineRun: { create: jest.fn().mockResolvedValue({ id: RUN_ID }), updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     stageExecution: { createMany: jest.fn().mockResolvedValue({ count: AUTO_STAGES.length }) },
+    outboxEvent: { create: jest.fn().mockResolvedValue({ id: "outbox-1" }), updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
   };
   return {
     project: { findUnique: jest.fn() },
@@ -58,6 +61,7 @@ function createPrismaMock(): PrismaMockShape {
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     stageExecution: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    outboxEvent: { create: jest.fn().mockResolvedValue({ id: "outbox-recovery" }), updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     $transaction: jest.fn(async (arg: unknown) => {
       if (Array.isArray(arg)) return Promise.all(arg);
       return (arg as (t: MockTx) => Promise<unknown>)(tx);
@@ -86,7 +90,7 @@ beforeEach(() => {
 });
 
 describe("startRun", () => {
-  it("creates the run, seeds every auto stage and enqueues stage 02", async () => {
+  it("creates the run, seeds every auto stage and persists its first dispatch intent atomically", async () => {
     prisma.project.findUnique.mockResolvedValue({ id: PROJECT_ID, settingsJson: null });
     prisma.projectSource.findFirst.mockResolvedValue({ id: SOURCE_ID, rightsConfirmed: true, mediaStatus: "available", storageKey: "sources/project-1/source-1/original.mp4" });
 
@@ -120,36 +124,23 @@ describe("startRun", () => {
     expect(seed[0].order).toBe(0);
     expect(seed[seed.length - 1].order).toBe(AUTO_STAGES.length - 1);
 
-    expect(queue.add).toHaveBeenCalledTimes(1);
-    const [name, data, opts] = queue.add.mock.calls[0];
-    expect(name).toBe("stage");
-    expect(data).toEqual({ runId: RUN_ID, stage: AUTO_STAGES[0] });
-    expect(opts).toMatchObject({
-      jobId: `${RUN_ID}-${AUTO_STAGES[0]}`,
-      attempts: 3,
-      backoff: { type: "custom" },
-    });
+    expect(prisma.tx.outboxEvent.create).toHaveBeenCalledWith({ data: { eventType: "pipeline.stage.requested", aggregateId: RUN_ID, schemaVersion: 1, dedupeKey: "pipeline:" + RUN_ID + ":" + AUTO_STAGES[0] + ":initial", payload: { schemaVersion: 1, runId: RUN_ID, stage: AUTO_STAGES[0] } } });
+    expect(queue.add).not.toHaveBeenCalled();
   });
 
-  it("marks the newly-created run failed when the first stage cannot be enqueued", async () => {
+  it("commits the dispatch intent without requiring Redis to be available", async () => {
     prisma.project.findUnique.mockResolvedValue({ id: PROJECT_ID, settingsJson: null });
     prisma.projectSource.findFirst.mockResolvedValue({ id: SOURCE_ID, rightsConfirmed: true, mediaStatus: "available", storageKey: "sources/project-1/source-1/original.mp4" });
-    queue.add.mockRejectedValue(new Error("Redis connection refused"));
 
-    await expect(startRun(depsWith(prisma, queue), {
+    const result = await startRun(depsWith(prisma, queue), {
       projectId: PROJECT_ID,
       sourceId: SOURCE_ID,
       userId: "user-1",
-    })).rejects.toBeInstanceOf(ServiceUnavailableException);
+    });
 
-    expect(prisma.stageExecution.updateMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { runId: RUN_ID, stage: AUTO_STAGES[0], status: { in: ["pending", "running"] } },
-      data: expect.objectContaining({ status: StageExecutionStatus.FAILED }),
-    }));
-    expect(prisma.pipelineRun.updateMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { id: RUN_ID, status: { in: ["pending", "running"] } },
-      data: expect.objectContaining({ status: PipelineRunStatus.FAILED }),
-    }));
+    expect(result.created).toBe(true);
+    expect(prisma.tx.outboxEvent.create).toHaveBeenCalledTimes(1);
+    expect(queue.add).not.toHaveBeenCalled();
   });
 
   it("returns the existing run for a repeated idempotencyKey (no duplicate)", async () => {
@@ -277,52 +268,43 @@ describe("startRun", () => {
 });
 
 describe("advanceRun", () => {
-  it("moves to the next auto stage and enqueues it with a deterministic jobId", async () => {
+  it("advances with a compare-and-set and persists the next dispatch intent", async () => {
     await advanceRun(depsWith(prisma, queue), RUN_ID, "acquisition");
 
-    expect(prisma.pipelineRun.updateMany).toHaveBeenCalledWith({
-      where: { id: RUN_ID, status: { in: ["pending", "running"] } },
+    expect(prisma.tx.pipelineRun.updateMany).toHaveBeenCalledWith({
+      where: { id: RUN_ID, currentStage: "acquisition", status: { in: ["pending", "running"] } },
       data: { status: PipelineRunStatus.RUNNING, currentStage: "preparation" },
     });
-    expect(queue.add).toHaveBeenCalledWith(
-      "stage",
-      { runId: RUN_ID, stage: "preparation" },
-      expect.objectContaining({ jobId: `${RUN_ID}-preparation` }),
-    );
+    expect(prisma.tx.outboxEvent.create).toHaveBeenCalledWith({
+      data: {
+        eventType: "pipeline.stage.requested",
+        aggregateId: RUN_ID,
+        schemaVersion: 1,
+        dedupeKey: "pipeline:" + RUN_ID + ":preparation:v1",
+        payload: { schemaVersion: 1, runId: RUN_ID, stage: "preparation" },
+      },
+    });
+    expect(queue.add).not.toHaveBeenCalled();
   });
 
-  it("marks the next stage and run failed when stage chaining cannot enqueue", async () => {
-    queue.add.mockRejectedValue(new Error("Redis connection refused"));
-
-    await expect(advanceRun(depsWith(prisma, queue), RUN_ID, "acquisition"))
-      .rejects.toBeInstanceOf(ServiceUnavailableException);
-
-    expect(prisma.stageExecution.updateMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { runId: RUN_ID, stage: "preparation", status: { in: ["pending", "running"] } },
-      data: expect.objectContaining({ status: StageExecutionStatus.FAILED }),
-    }));
-    expect(prisma.pipelineRun.updateMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { id: RUN_ID, status: { in: ["pending", "running"] } },
-      data: expect.objectContaining({ status: PipelineRunStatus.FAILED }),
-    }));
-  });
 
   it("completes the run after the last auto stage without enqueuing anything", async () => {
     const lastStage = AUTO_STAGES[AUTO_STAGES.length - 1];
     await advanceRun(depsWith(prisma, queue), RUN_ID, lastStage);
 
     expect(prisma.pipelineRun.updateMany).toHaveBeenCalledWith({
-      where: { id: RUN_ID, status: { in: ["pending", "running"] } },
+      where: { id: RUN_ID, currentStage: lastStage, status: { in: ["pending", "running"] } },
       data: { status: PipelineRunStatus.COMPLETED, completedAt: expect.any(Date) },
     });
     expect(queue.add).not.toHaveBeenCalled();
   });
 
   it("does not resurrect a run that was cancelled/failed concurrently", async () => {
-    prisma.pipelineRun.updateMany.mockResolvedValue({ count: 0 });
+    prisma.tx.pipelineRun.updateMany.mockResolvedValue({ count: 0 });
 
     await advanceRun(depsWith(prisma, queue), RUN_ID, "acquisition");
 
+    expect(prisma.tx.outboxEvent.create).not.toHaveBeenCalled();
     expect(queue.add).not.toHaveBeenCalled();
   });
 
@@ -380,6 +362,10 @@ describe("cancelRun", () => {
         data: expect.objectContaining({ status: StageExecutionStatus.CANCELLED }),
       }),
     );
+    expect(prisma.outboxEvent.updateMany).toHaveBeenCalledWith({
+      where: { aggregateId: RUN_ID, eventType: "pipeline.stage.requested", status: "pending" },
+      data: { status: "cancelled", lastError: "Pipeline run cancelled" },
+    });
   });
 
   it("is a no-op for an already-terminal run", async () => {
@@ -420,7 +406,7 @@ describe("recoverInflightRuns", () => {
     expect(queue.add).not.toHaveBeenCalled();
   });
 
-  it("re-enqueues the first non-terminal stage", async () => {
+  it("persists an outbox event for the first non-terminal stage", async () => {
     prisma.pipelineRun.findMany.mockResolvedValue([
       {
         id: RUN_ID,
@@ -435,12 +421,14 @@ describe("recoverInflightRuns", () => {
     const recovered = await recoverInflightRuns(depsWith(prisma, queue));
 
     expect(recovered).toBe(1);
-    expect(queue.add).toHaveBeenCalledTimes(1);
-    expect(queue.add).toHaveBeenCalledWith(
-      "stage",
-      { runId: RUN_ID, stage: "preparation" },
-      expect.objectContaining({ jobId: `${RUN_ID}-preparation` }),
-    );
+    expect(prisma.outboxEvent.create).toHaveBeenCalledTimes(1);
+    expect(prisma.outboxEvent.create.mock.calls[0][0].data).toMatchObject({
+      eventType: "pipeline.stage.requested",
+      aggregateId: RUN_ID,
+      schemaVersion: 1,
+      payload: { schemaVersion: 1, runId: RUN_ID, stage: "preparation" },
+    });
+    expect(queue.add).not.toHaveBeenCalled();
   });
 
   it("hands a crashed RUNNING stage back to pending before re-enqueueing", async () => {
@@ -455,10 +443,65 @@ describe("recoverInflightRuns", () => {
 
     expect(recovered).toBe(1);
     expect(prisma.stageExecution.updateMany).toHaveBeenCalledWith({
-      where: { runId: RUN_ID, stage: "acquisition", status: StageExecutionStatus.RUNNING },
-      data: { status: StageExecutionStatus.PENDING },
+      where: {
+        runId: RUN_ID,
+        stage: "acquisition",
+        status: StageExecutionStatus.RUNNING,
+        OR: [{ leaseExpiresAt: null }, { leaseExpiresAt: { lte: expect.any(Date) } }],
+      },
+      data: {
+        status: StageExecutionStatus.PENDING,
+        claimToken: null,
+        leaseExpiresAt: null,
+        heartbeatAt: null,
+      },
     });
-    expect(queue.add).toHaveBeenCalledTimes(1);
+    expect(prisma.outboxEvent.create).toHaveBeenCalledTimes(1);
+    expect(queue.add).not.toHaveBeenCalled();
+  });
+
+  it("does not reset or redispatch a stage with a live worker lease", async () => {
+    prisma.pipelineRun.findMany.mockResolvedValue([
+      {
+        id: RUN_ID,
+        stageExecutions: [{
+          stage: "acquisition",
+          status: "running",
+          leaseExpiresAt: new Date(Date.now() + 60_000),
+        }],
+      },
+    ]);
+
+    const recovered = await recoverInflightRuns(depsWith(prisma, queue));
+
+    expect(recovered).toBe(0);
+    expect(prisma.stageExecution.updateMany).not.toHaveBeenCalled();
+    expect(prisma.outboxEvent.create).not.toHaveBeenCalled();
+  });
+
+  it("continues recovery beyond the first 100 active runs", async () => {
+    const firstPage = Array.from({ length: 100 }, (_, index) => ({
+      id: `run-${String(index).padStart(3, "0")}`,
+      stageExecutions: [{ stage: "acquisition", status: "pending" }],
+    }));
+    const secondPage = [{
+      id: "run-100",
+      stageExecutions: [{ stage: "acquisition", status: "pending" }],
+    }];
+    prisma.pipelineRun.findMany
+      .mockResolvedValueOnce(firstPage)
+      .mockResolvedValueOnce(secondPage);
+
+    const recovered = await recoverInflightRuns(depsWith(prisma, queue));
+
+    expect(recovered).toBe(101);
+    expect(prisma.pipelineRun.findMany).toHaveBeenCalledTimes(2);
+    expect(prisma.pipelineRun.findMany.mock.calls[1][0]).toMatchObject({
+      cursor: { id: "run-099" },
+      skip: 1,
+      take: 100,
+    });
+    expect(prisma.outboxEvent.create).toHaveBeenCalledTimes(101);
   });
 
   it("returns 0 when there is nothing in flight", async () => {

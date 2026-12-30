@@ -131,7 +131,7 @@ describe("UsageService (FR-019)", () => {
     );
   });
 
-  it("treats an unparseable transcript as zero minutes but still counts the run", async () => {
+  it("fails closed when a persisted transcript cannot be accounted safely", async () => {
     const prisma = makePrisma({
       contentMap: {
         findMany: jest.fn(async () => [
@@ -140,11 +140,9 @@ describe("UsageService (FR-019)", () => {
       },
     });
     const service = makeService(prisma);
-    const report = await service.getProjectUsage("u1", "p1");
-
-    expect(report.transcription.count).toBe(1);
-    expect(report.transcription.minutes).toBe(0);
-    expect(report.estimatedCost.transcriptionMicros).toBe(0);
+    await expect(service.getProjectUsage("u1", "p1")).rejects.toThrow(
+      "Stored transcript is invalid; project usage cannot be accounted safely.",
+    );
   });
 
   it("counts render outcomes, processing time and output minutes", async () => {

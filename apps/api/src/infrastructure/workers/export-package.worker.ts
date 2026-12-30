@@ -30,6 +30,7 @@ import {
 } from "@spikeclip/shared";
 import { PrismaService } from "../database/prisma.service";
 import type { StorageService } from "../storage/storage.interface";
+import { isExportPackageJobContract } from "./queue-payload-contracts";
 
 export interface ExportPackageJobData {
   exportId: string;
@@ -60,12 +61,8 @@ const STALE_CLAIM_MS = 15 * 60 * 1000;
 class PackagingError extends Error {}
 
 function assertPayload(raw: unknown): asserts raw is ExportPackageJobData {
-  if (typeof raw !== "object" || raw === null) {
-    throw new UnrecoverableError("Export package job payload must be an object");
-  }
-  const { exportId } = raw as Record<string, unknown>;
-  if (typeof exportId !== "string" || exportId.length === 0) {
-    throw new UnrecoverableError("Export package job payload requires an exportId string");
+  if (!isExportPackageJobContract(raw)) {
+    throw new UnrecoverableError("Invalid export-package queue payload.");
   }
 }
 

@@ -97,7 +97,7 @@ export class BullMQQueueService implements QueueService, OnModuleDestroy {
   }
 
   async addProjectExportJob(data: ProjectExportJobData): Promise<string> {
-    const bullJobId = `proj-export-${data.clipId}-${randomUUID().slice(0, 8)}`;
+    const bullJobId = `proj-export-${data.clipId}`;
     await this.projectExportQueue.add("export-clip", data, {
       jobId: bullJobId,
       attempts: 2,
@@ -127,7 +127,7 @@ export class BullMQQueueService implements QueueService, OnModuleDestroy {
     // Unique id per request (same rationale as transcription): a deterministic
     // id would silently drop a re-request while a failed job lingers. The
     // worker is idempotent instead — a package already `ready` is skipped.
-    const bullJobId = `exportpkg-${data.exportId}-${randomUUID().slice(0, 8)}`;
+    const bullJobId = `exportpkg-${data.exportId}`;
     await this.exportPackageQueue.add("build-package", data, {
       jobId: bullJobId,
       attempts: 3,
@@ -143,7 +143,7 @@ export class BullMQQueueService implements QueueService, OnModuleDestroy {
    * second job while one is pending.
    */
   async addPipelineStage(
-    data: { runId: string; stage: string },
+    data: { schemaVersion: 1; runId: string; stage: string },
     opts?: StageJobOptions
   ): Promise<void> {
     await this.pipelineQueue.add("stage", data, {

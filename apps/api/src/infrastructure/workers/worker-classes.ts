@@ -15,7 +15,7 @@ import { QueueName, type QueueNameValue } from "@spikeclip/shared";
  * runs, the env var decides *how many* run there.
  */
 
-export const WORKER_CLASSES = ["network", "compute", "render", "package"] as const;
+export const WORKER_CLASSES = ["network", "compute", "render", "package", "maintenance"] as const;
 export type WorkerClass = (typeof WORKER_CLASSES)[number];
 
 /** Stable worker keys — the switchboard between classes and constructors. */
@@ -29,7 +29,8 @@ export type WorkerKey =
   | "render"
   | "exportPackage"
   | "projectExport"
-  | "retention";
+  | "retention"
+  | "outboxRelay";
 
 export interface WorkerClassProfile {
   readonly name: WorkerClass;
@@ -80,6 +81,13 @@ export const WORKER_CLASS_PROFILES: Record<WorkerClass, WorkerClassProfile> = {
     workers: ["render"],
     // None: render in-process concurrency is fixed at 1 (OD-4/TECH-09); the
     // cross-replica bound is the database slot, not an env knob.
+    concurrencyEnvVars: [],
+  },
+  maintenance: {
+    name: "maintenance",
+    profile: "durable dispatch and reconciliation (no media execution)",
+    queues: [],
+    workers: ["outboxRelay"],
     concurrencyEnvVars: [],
   },
   package: {
@@ -155,4 +163,26 @@ export function queuesForClasses(classes: readonly WorkerClass[]): Set<QueueName
     for (const queue of WORKER_CLASS_PROFILES[cls].queues) queues.add(queue);
   }
   return queues;
+}
+
+
+/**
+ * Parse a worker concurrency setting with a conservative hard ceiling.
+ * Invalid operator input fails startup instead of silently creating an
+ * unbounded worker pool that can exhaust a small staging/production host.
+ */
+export function parseWorkerConcurrency(
+  raw: string | undefined,
+  fallback: number,
+  maximum = 8,
+): number {
+  if (!Number.isSafeInteger(fallback) || fallback < 1 || fallback > maximum) {
+    throw new Error("Worker concurrency fallback must be within the configured maximum.");
+  }
+  if (raw === undefined || raw.trim() === "") return fallback;
+  const parsed = Number(raw.trim());
+  if (!Number.isSafeInteger(parsed) || parsed < 1 || parsed > maximum) {
+    throw new Error(`Worker concurrency must be an integer between 1 and ${maximum}.`);
+  }
+  return parsed;
 }

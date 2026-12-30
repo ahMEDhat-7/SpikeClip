@@ -1,4 +1,4 @@
-import { Injectable, OnModuleInit, OnModuleDestroy } from "@nestjs/common";
+import { Injectable, OnModuleDestroy, OnModuleInit, Logger } from "@nestjs/common";
 import { PrismaClient } from "@prisma/client";
 
 @Injectable()
@@ -6,21 +6,17 @@ export class PrismaService
   extends PrismaClient
   implements OnModuleInit, OnModuleDestroy
 {
-  async onModuleInit() {
-    try {
-      await this.$connect();
-    } catch (err) {
-      console.warn(
-        `[AI Studio] Database not connected — continuing without live PostgreSQL: ${err instanceof Error ? err.message : err}`,
-      );
-    }
+  private readonly logger = new Logger(PrismaService.name);
+
+  async onModuleInit(): Promise<void> {
+    // PostgreSQL is the source of truth. Starting an HTTP server without it
+    // creates false readiness and accepts requests that cannot be completed.
+    // Fail bootstrap instead; the process supervisor can retry the process.
+    await this.$connect();
+    this.logger.log("PostgreSQL connection established");
   }
 
-  async onModuleDestroy() {
-    try {
-      await this.$disconnect();
-    } catch {
-      // ignore disconnect errors when not connected
-    }
+  async onModuleDestroy(): Promise<void> {
+    await this.$disconnect();
   }
 }

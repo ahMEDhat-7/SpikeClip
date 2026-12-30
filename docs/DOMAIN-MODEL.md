@@ -24,7 +24,7 @@ Represents an agency/team workspace. Created by a user who becomes its sole `own
 Links a user to an organization with a role. Unique per (organization, user).
 
 ### OrganizationInvitation
-Token-based membership invitation (no email delivery provider yet, PRD §16): unique random token, invited email and role (`admin | editor | viewer` — ownership is never invited), status `pending | accepted | rejected | revoked`, 7-day expiry. The token is returned exactly once at creation and never on reads; acceptance is single-use and never re-roles an existing member.
+Token-based membership invitation (no email delivery provider yet, PRD §16): unique random token digest (SHA-256 at rest), invited email and role (`admin | editor | viewer` — ownership is never invited), status `pending | accepted | rejected | revoked`, 7-day expiry. The plaintext token is returned exactly once at creation and never on reads; acceptance is single-use and never re-roles an existing member.
 
 ### Project
 Belongs to a personal owner (`organizationId` null) or an organization. Stores project name, mode, settings and lifecycle status. Organization projects are governed by the member's role in the owning organization; deleting the organization transfers them to the deleting owner's personal workspace (never deletes them).

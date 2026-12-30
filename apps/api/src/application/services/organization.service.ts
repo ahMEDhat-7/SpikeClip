@@ -26,7 +26,6 @@ import {
   ORGANIZATION_INVITATION_REPOSITORY,
   type OrganizationInvitationRepository,
 } from "../../domain/repositories/organization-invitation.repository";
-import { PROJECT_REPOSITORY, type ProjectRepository } from "../../domain/repositories/project.repository";
 import { USER_REPOSITORY, type UserRepository } from "../../domain/repositories/user.repository";
 import { EMAIL_PROVIDER, type EmailProvider } from "../../infrastructure/email/email-provider.interface";
 import type {
@@ -67,7 +66,6 @@ export class OrganizationService {
     @Inject(ORGANIZATION_REPOSITORY) private readonly orgRepo: OrganizationRepository,
     @Inject(ORGANIZATION_INVITATION_REPOSITORY)
     private readonly invitationRepo: OrganizationInvitationRepository,
-    @Inject(PROJECT_REPOSITORY) private readonly projectRepo: ProjectRepository,
     @Inject(USER_REPOSITORY) private readonly userRepo: UserRepository,
     private readonly audit: AuditService,
     @Inject(EMAIL_PROVIDER) private readonly email: EmailProvider,
@@ -77,8 +75,7 @@ export class OrganizationService {
 
   async create(userId: string, body: unknown) {
     const { name } = parseInput(CreateOrganizationSchema, body);
-    const organization = await this.orgRepo.create({ name });
-    await this.orgRepo.addMember({ organizationId: organization.id, userId, role: "owner" });
+    const organization = await this.orgRepo.createWithOwner({ name, userId });
     this.logger.log(`organization created id=${organization.id} owner=${userId}`);
     await this.audit.record({
       actorUserId: userId,
@@ -161,8 +158,7 @@ export class OrganizationService {
     if (!hasCapability(role, "deleteOrganization")) {
       throw new ForbiddenException("Only the organization owner can delete it");
     }
-    const transferred = await this.projectRepo.transferFromOrganization(organization.id, userId);
-    await this.orgRepo.delete(organization.id);
+    const transferred = await this.orgRepo.deleteAndTransferProjects(organization.id, userId);
     this.logger.log(
       `organization deleted id=${organization.id} actor=${userId} transferredProjects=${transferred}`,
     );
@@ -198,7 +194,10 @@ export class OrganizationService {
 
     await this.guardLastOwner(organizationId, target, nextRole);
 
-    const updated = await this.orgRepo.updateMemberRole(target.id, nextRole);
+    const updated = await this.orgRepo.updateMemberRolePreservingOwner(organizationId, target.id, nextRole);
+    if (updated === null) {
+      throw new ConflictException("An organization must keep at least one owner — promote someone else first");
+    }
     this.logger.log(
       `member role changed org=${organizationId} actor=${userId} target=${targetUserId} role=${nextRole}`,
     );
@@ -236,7 +235,10 @@ export class OrganizationService {
     }
 
     await this.guardLastOwner(organizationId, target, null);
-    await this.orgRepo.removeMember(target.id);
+    const removed = await this.orgRepo.removeMemberPreservingOwner(organizationId, target.id);
+    if (!removed) {
+      throw new ConflictException("An organization must keep at least one owner — promote someone else first");
+    }
     this.logger.log(
       `member ${isSelf ? "left" : "removed"} org=${organizationId} actor=${userId} target=${targetUserId}`,
     );
@@ -345,6 +347,7 @@ export class OrganizationService {
       throw new ConflictException(`Invitation is already ${invitation.status}`);
     }
     const revoked = await this.invitationRepo.resolve(invitation.id, "revoked");
+    if (revoked === null) throw new ConflictException("This invitation is no longer available");
     await this.audit.record({
       actorUserId: userId,
       organizationId,
@@ -396,17 +399,19 @@ export class OrganizationService {
     const organization = await this.orgRepo.findById(invitation.organizationId);
     if (organization === null) throw new NotFoundException("Invitation not found");
 
-    const existing = await this.orgRepo.findMember(organization.id, userId);
-    const role: OrganizationRole = existing?.validRole() ?? invitation.validRole() ?? "viewer";
-    const member =
-      existing ?? (await this.orgRepo.addMember({ organizationId: organization.id, userId, role }));
-
-    // Close the invitation either way. If they were already a member the
-    // invitation must not silently change the role they hold — membership is
-    // only ever added, never re-roled, by accepting an invite.
-    await this.invitationRepo.resolve(invitation.id, "accepted");
-    if (existing === null) {
-      this.logger.log(`invitation accepted org=${organization.id} user=${userId} role=${role}`);
+    // Claim and membership creation share one row-locked transaction. This
+    // prevents two different accounts from accepting the same bearer link.
+    const accepted = await this.invitationRepo.accept(
+      invitation.id,
+      userId,
+      invitation.validRole() ?? "viewer",
+    );
+    if (accepted === null) {
+      throw new ConflictException("This invitation is no longer available");
+    }
+    const { member, wasMember } = accepted;
+    if (!wasMember) {
+      this.logger.log(`invitation accepted org=${organization.id} user=${userId} role=${member.role}`);
     }
     await this.audit.record({
       actorUserId: userId,
@@ -414,7 +419,7 @@ export class OrganizationService {
       action: "organization.invitation_accepted",
       targetType: "invitation",
       targetId: invitation.id,
-      metadata: { email: invitation.email, role: member.role, wasMember: existing !== null },
+      metadata: { email: invitation.email, role: member.role, wasMember },
     });
 
     return { organization: organization.toRaw(), role: member.role, memberCount: await this.countMembers(organization.id) };
@@ -426,6 +431,7 @@ export class OrganizationService {
       throw new ConflictException(`Invitation is already ${invitation.status}`);
     }
     const rejected = await this.invitationRepo.resolve(invitation.id, "rejected");
+    if (rejected === null) throw new ConflictException("This invitation is no longer available");
     this.logger.log(`invitation rejected org=${invitation.organizationId} user=${userId}`);
     await this.audit.record({
       actorUserId: userId,

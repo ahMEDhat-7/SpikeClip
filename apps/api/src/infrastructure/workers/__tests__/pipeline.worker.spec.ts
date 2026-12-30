@@ -1,10 +1,32 @@
 import { UnrecoverableError } from "bullmq";
-import { processStageJob, type PipelineJobDeps, type StageJobData } from "../pipeline.worker";
+import { processStageJob, isStageJobData, type PipelineJobDeps, type StageJobData } from "../pipeline.worker";
 import type { PrismaService } from "../../database/prisma.service";
 import type { FfmpegService } from "../../external/ffmpeg.service";
 import type { StorageService } from "../../storage/storage.interface";
 import type { SceneGenerationService } from "../../../application/services/scene-generation.service";
 import { StageExecutionStatus } from "@spikeclip/shared";
+
+describe("pipeline stage queue contract", () => {
+  it("accepts only the supported v1 payload with a known stage and UUID", () => {
+    expect(isStageJobData({
+      schemaVersion: 1,
+      runId: "00000000-0000-4000-8000-000000000001",
+      stage: "acquisition",
+    })).toBe(true);
+  });
+
+  it.each([
+    { runId: "not-a-uuid", stage: "acquisition", schemaVersion: 1 },
+    { runId: "00000000-0000-4000-8000-000000000001", stage: "unknown", schemaVersion: 1 },
+    { runId: "00000000-0000-4000-8000-000000000001", stage: "acquisition", schemaVersion: 2 },
+    { runId: "00000000-0000-4000-8000-000000000001", stage: "acquisition", schemaVersion: 1, extra: true },
+    null,
+    [],
+  ])("rejects malformed or unsupported payloads", (payload) => {
+    expect(isStageJobData(payload)).toBe(false);
+  });
+});
+
 
 /**
  * S-B — stage job execution (docs/specs/SB-PIPELINE-ORCHESTRATOR.md).
@@ -40,6 +62,8 @@ interface PrismaMockShape {
   contentMap: { findFirst: jest.Mock };
   projectScene: { findMany: jest.Mock; update: jest.Mock };
   mediaAsset: { findFirst: jest.Mock; create: jest.Mock };
+  outboxEvent: { create: jest.Mock };
+  $transaction: jest.Mock;
 }
 
 function createPrismaMock(over: Partial<PrismaMockShape> = {}): PrismaMockShape {
@@ -59,6 +83,13 @@ function createPrismaMock(over: Partial<PrismaMockShape> = {}): PrismaMockShape 
       update: jest.fn().mockResolvedValue(undefined),
     },
     mediaAsset: { findFirst: jest.fn().mockResolvedValue(null), create: jest.fn() },
+    outboxEvent: { create: jest.fn().mockResolvedValue({ id: "outbox-1" }) },
+    $transaction: jest.fn(async (callback: (tx: unknown) => Promise<unknown>) =>
+      callback({
+        pipelineRun: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+        outboxEvent: { create: jest.fn().mockResolvedValue({ id: "outbox-advance" }) },
+      }),
+    ),
     ...over,
   };
 }
@@ -99,7 +130,7 @@ function depsWith(
   };
 }
 
-const JOB: StageJobData = { runId: RUN_ID, stage: "scene-generation" };
+const JOB: StageJobData = { schemaVersion: 1, runId: RUN_ID, stage: "scene-generation" };
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -144,7 +175,7 @@ describe("processStageJob", () => {
     const deps = depsWith(prisma);
 
     await expect(
-      processStageJob(deps, { runId: RUN_ID, stage: "export" }),
+      processStageJob(deps, { schemaVersion: 1, runId: RUN_ID, stage: "export" }),
     ).resolves.toBe(false);
     expect(prisma.stageExecution.updateMany).not.toHaveBeenCalled();
   });
@@ -164,9 +195,42 @@ describe("processStageJob", () => {
     expect(runFail).toBeDefined();
   });
 
+  it("does not execute a stage when another worker owns its live lease", async () => {
+    const prisma = createPrismaMock();
+    prisma.pipelineRun.findUnique.mockResolvedValue(activeRun());
+    prisma.stageExecution.updateMany.mockResolvedValueOnce({ count: 0 });
+    const deps = depsWith(prisma);
+
+    await expect(processStageJob(deps, JOB)).resolves.toBe(false);
+
+    expect(deps.sceneGeneration.generateScenes).not.toHaveBeenCalled();
+    expect(prisma.pipelineRun.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("does not advance the run when the stage lease was lost before commit", async () => {
+    const prisma = createPrismaMock();
+    prisma.pipelineRun.findUnique.mockResolvedValue(activeRun());
+    prisma.stageExecution.updateMany
+      .mockResolvedValueOnce({ count: 1 }) // claim
+      .mockResolvedValueOnce({ count: 0 }); // fenced completion
+    const deps = depsWith(prisma);
+
+    await expect(processStageJob(deps, JOB)).resolves.toBe(false);
+
+    expect(deps.sceneGeneration.generateScenes).toHaveBeenCalledTimes(1);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
   it("runs the stage, records the artifact and advances to the next stage", async () => {
     const prisma = createPrismaMock();
     prisma.pipelineRun.findUnique.mockResolvedValue(activeRun());
+    const txOutboxCreate = jest.fn().mockResolvedValue({ id: "outbox-advance" });
+    prisma.$transaction.mockImplementation(async (callback: (tx: unknown) => Promise<unknown>) =>
+      callback({
+        pipelineRun: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+        outboxEvent: { create: txOutboxCreate },
+      }),
+    );
     const deps = depsWith(prisma);
 
     await expect(processStageJob(deps, JOB)).resolves.toBe(true);
@@ -195,12 +259,17 @@ describe("processStageJob", () => {
     });
     expect(completedCall?.[0].data.errorMessage).toBeNull();
 
-    // Chain: the NEXT auto stage is enqueued with its deterministic jobId.
-    expect(deps.queue.add).toHaveBeenCalledWith(
-      "stage",
-      { runId: RUN_ID, stage: "boundary-optimization" },
-      expect.objectContaining({ jobId: `${RUN_ID}-boundary-optimization` }),
-    );
+    // Chain: the NEXT auto stage is committed to the outbox atomically.
+    expect(txOutboxCreate).toHaveBeenCalledWith({
+      data: {
+        eventType: "pipeline.stage.requested",
+        aggregateId: RUN_ID,
+        schemaVersion: 1,
+        dedupeKey: `pipeline:${RUN_ID}:boundary-optimization:v1`,
+        payload: { schemaVersion: 1, runId: RUN_ID, stage: "boundary-optimization" },
+      },
+    });
+    expect(deps.queue.add).not.toHaveBeenCalled();
   });
 
   it("records a transient failure without failing the run (retry budget intact)", async () => {
@@ -259,7 +328,7 @@ describe("processStageJob", () => {
     const deps = depsWith(prisma);
 
     await expect(
-      processStageJob(deps, { runId: RUN_ID, stage: "render" }),
+      processStageJob(deps, { schemaVersion: 1, runId: RUN_ID, stage: "render" }),
     ).rejects.toBeInstanceOf(UnrecoverableError);
     expect(deps.queue.add).not.toHaveBeenCalled();
   });
