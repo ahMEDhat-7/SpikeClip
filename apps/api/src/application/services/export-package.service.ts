@@ -53,22 +53,41 @@ export class ExportPackageService {
       );
     }
 
-    const record = await this.exportRepo.create({
-      projectId: project.id,
-      clipCount: packagable.length,
+    // Package creation and its dispatch intent are one PostgreSQL commit.
+    // A process crash can no longer leave a queued package without an outbox
+    // event for the maintenance relay to deliver.
+    const record = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.exportPackage.create({
+        data: { projectId: project.id, clipCount: packagable.length },
+      });
+      const dedupeKey = `export.package.requested:${created.id}`;
+      await tx.outboxEvent.create({
+        data: {
+          eventType: "export.package.requested",
+          aggregateId: created.id,
+          schemaVersion: 1,
+          dedupeKey,
+          payload: { exportId: created.id },
+        },
+      });
+      return {
+        id: created.id,
+        projectId: created.projectId,
+        status: created.status as ExportPackageRecord["status"],
+        clipCount: created.clipCount,
+        includedCount: created.includedCount,
+        excludedCount: created.excludedCount,
+        storageKey: created.storageKey,
+        bytes: created.bytes,
+        manifestJson: created.manifestJson,
+        errorMessage: created.errorMessage,
+        attempt: created.attempt,
+        createdAt: created.createdAt,
+        updatedAt: created.updatedAt,
+        completedAt: created.completedAt,
+      } satisfies ExportPackageRecord;
     });
     const dedupeKey = `export.package.requested:${record.id}`;
-    await this.prisma.outboxEvent.upsert({
-      where: { dedupeKey },
-      create: {
-        eventType: "export.package.requested",
-        aggregateId: record.id,
-        schemaVersion: 1,
-        dedupeKey,
-        payload: { exportId: record.id },
-      },
-      update: {},
-    });
     try {
       await this.queueService.addExportPackageJob({ exportId: record.id });
       await this.prisma.outboxEvent.updateMany({
