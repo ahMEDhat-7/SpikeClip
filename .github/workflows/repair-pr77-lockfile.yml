@@ -38,7 +38,7 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add pnpm-lock.yaml
             git commit -m "fix(deps): regenerate pnpm lockfile"
-            git push origin HEAD:fix/staging-deployment-and-security
+            git push origin HEAD:automation/pr77-lockfile
           fi
       - name: Audit dependencies
         run: pnpm audit --audit-level=high
