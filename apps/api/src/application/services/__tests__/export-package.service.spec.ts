@@ -168,6 +168,10 @@ describe("ExportPackageService.create (FR-017)", () => {
 
     expect(exportRepo.create).not.toHaveBeenCalled();
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(transaction.$queryRawUnsafe).toHaveBeenCalledWith(
+      'SELECT "id" FROM "Project" WHERE "id" = $1 FOR UPDATE',
+      PROJECT_ID,
+    );
     expect(prisma.outboxEvent.create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({
         eventType: "export.package.requested",
