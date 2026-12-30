@@ -159,7 +159,7 @@ describe("ExportPackageService.create (FR-017)", () => {
   });
 
   it("persists a row and enqueues packaging (never builds inline)", async () => {
-    const { service, exportRepo, queue, prisma } = createHarness();
+    const { service, exportRepo, queue, prisma, transaction } = createHarness();
     exportRepo.findRenderCandidates.mockResolvedValue([
       candidate({ renderId: "a" }),
       candidate({ renderId: "b", status: "queued", qaOutcome: null, hasArtifact: false, storageKey: null }),
