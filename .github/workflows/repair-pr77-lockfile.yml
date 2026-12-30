@@ -34,7 +34,7 @@ jobs:
           node-version: 22
       - name: Regenerate lockfile from patched dependency overrides
         run: pnpm install --lockfile-only --no-frozen-lockfile
-      - name: Upload regenerated lockfile for direct repository repair
+      - name: Upload regenerated lockfile for recovery
         uses: actions/upload-artifact@v4
         with:
           name: regenerated-pnpm-lockfile
@@ -45,17 +45,21 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm audit --audit-level=high
-      - name: Publish lockfile repair branch
+      - name: Apply lockfile to existing PR #77 branch
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -euo pipefail
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git switch -C automation/dependency-lockfile-repair
+          git config user.email "41898282+users.noreply.github.com"
+          cp pnpm-lock.yaml /tmp/spikeclip-pnpm-lock.yaml
+          git fetch origin fix/staging-deployment-and-security
+          git switch --force-create fix/staging-deployment-and-security FETCH_HEAD
+          cp /tmp/spikeclip-pnpm-lock.yaml pnpm-lock.yaml
           git add pnpm-lock.yaml
           if git diff --cached --quiet; then
-            echo "Lockfile already current."
+            echo "PR branch lockfile already current."
             exit 0
           fi
-          git commit -m "fix(security): update vulnerable transitive dependencies"
-          git push --force-with-lease origin automation/dependency-lockfile-repair
+          git commit -m "fix(security): refresh pnpm lockfile"
+          git push origin HEAD:refs/heads/fix/staging-deployment-and-security
