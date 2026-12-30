@@ -29,7 +29,7 @@ try:
 except Exception:
     items=[]
 row=next((x for x in items if x.get("name",{}).get("value","").lower()=="standardbsfamily"),None)
-print(int(row.get("limit",0)) if row else 0)' <<< "$usage_json")"
+print(max(0,int(row.get("limit",0))-int(row.get("currentValue",0))) if row else 0)' <<< "$usage_json")"
 
     echo "  SKU available: $sku_ok; family vCPU quota limit: $quota"
     if [[ "$sku_ok" -eq 1 && "$quota" -ge 2 ]]; then
