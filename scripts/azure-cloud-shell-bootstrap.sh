@@ -78,7 +78,7 @@ write_files:
     content: $DEPLOY_B64
 runcmd:
   - systemctl enable --now docker
-  - git clone --depth 1 --branch deploy/azure-cloud-shell-bootstrap https://github.com/ahMEDhat-7/SpikeClip.git /opt/spikeclip
+  - git clone --depth 1 --recurse-submodules --branch deploy/azure-cloud-shell-bootstrap https://github.com/ahMEDhat-7/SpikeClip.git /opt/spikeclip
   - /usr/local/bin/spikeclip-deploy
 CLOUD
 
