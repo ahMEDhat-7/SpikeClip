@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # One-command SpikeClip staging deployment on Azure. Run in Azure Cloud Shell (Bash).
 set -Eeuo pipefail
-RESOURCE_GROUP="\${RESOURCE_GROUP:-spikeclip-staging-rg}"
-VM_NAME="\${VM_NAME:-spikeclip-staging-vm}"
-VM_SIZE="\${VM_SIZE:-Standard_B2ms}"
-LOCATION="\${LOCATION:-}"
-ADMIN_USER="\${ADMIN_USER:-spikeclip}"
+RESOURCE_GROUP="${RESOURCE_GROUP:-spikeclip-staging-rg}"
+VM_NAME="${VM_NAME:-spikeclip-staging-vm}"
+VM_SIZE="${VM_SIZE:-Standard_B2ms}"
+LOCATION="${LOCATION:-}"
+ADMIN_USER="${ADMIN_USER:-spikeclip}"
 command -v az >/dev/null || { echo "Use Azure Cloud Shell (Bash)."; exit 1; }
 az account show >/dev/null 2>&1 || { echo "Run az login first."; exit 1; }
 MY_IP="$(curl -fsS https://api.ipify.org)"
@@ -15,7 +15,7 @@ if [[ -z "$LOCATION" ]]; then
   for candidate in northeurope francecentral swedencentral germanywestcentral; do
     sku_ok="$(az vm list-skus --location "$candidate" --resource-type virtualMachines --size "$VM_SIZE" --all --query "[?name=='$VM_SIZE' && length(restrictions)==0] | length(@)" -o tsv 2>/dev/null || echo 0)"
     quota="$(az vm list-usage --location "$candidate" --query "[?name.value=='standardBSFamily'].limit | [0]" -o tsv 2>/dev/null || echo 0)"
-    if [[ "\${sku_ok:-0}" -gt 0 && "\${quota:-0}" -ge 2 ]]; then LOCATION="$candidate"; break; fi
+    if [[ "${sku_ok:-0}" -gt 0 && "${quota:-0}" -ge 2 ]]; then LOCATION="$candidate"; break; fi
   done
 fi
 [[ -n "$LOCATION" ]] || { echo "No candidate region has the requested VM size and vCPU quota. Set LOCATION or request Azure quota."; exit 1; }
@@ -103,7 +103,7 @@ PUBLIC_IP="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["pu
 NIC_ID="$(az vm show -g "$RESOURCE_GROUP" -n "$VM_NAME" --query 'networkProfile.networkInterfaces[0].id' -o tsv)"
 NSG_ID="$(az network nic show --ids "$NIC_ID" --query 'networkSecurityGroup.id' -o tsv)"
 if [[ -n "$NSG_ID" && "$NSG_ID" != "None" ]]; then
-  NSG_NAME="\${NSG_ID##*/}"
+  NSG_NAME="${NSG_ID##*/}"
   az network nsg rule update -g "$RESOURCE_GROUP" --nsg-name "$NSG_NAME" -n default-allow-ssh --source-address-prefixes "$MY_IP/32" --output none
 fi
 
