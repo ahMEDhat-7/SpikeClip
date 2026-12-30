@@ -65,7 +65,7 @@ services:
       REDIS_PORT: 6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:-spikeclips_dev_redis}
       PORT: 3001
-      NODE_ENV: production
+      NODE_ENV: staging
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost}
       BACKEND_URL: ${BACKEND_URL:-http://localhost}
       # Google OAuth callback is derived from FRONTEND_URL (<FRONTEND_URL>/api/auth/callback/google)
@@ -73,7 +73,7 @@ services:
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost}
       JWT_SECRET: ${JWT_SECRET:-spikeclips-dev-jwt-secret-change-in-production}
       CLIPS_DIR: /tmp/spikeclips-clips
-      CLIPS_BASE_URL: http://localhost/api
+      CLIPS_BASE_URL: ${FRONTEND_URL:-http://localhost}/api
       STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
       MINIO_ENDPOINT: minio
       MINIO_PORT: "9000"
@@ -128,8 +128,8 @@ services:
         # Same-origin browser API base (see docker-compose.dev.yml): /api is
         # served by the edge, INTERNAL_API_URL is used for server-side proxying.
         NEXT_PUBLIC_API_URL: /api
-        NEXT_PUBLIC_SITE_URL: http://localhost
-        NEXT_PUBLIC_DOMAIN: localhost
+        NEXT_PUBLIC_SITE_URL: ${FRONTEND_URL:-http://localhost}
+        NEXT_PUBLIC_DOMAIN: ${NEXT_PUBLIC_DOMAIN:-localhost}
     container_name: spikeclips-web
     restart: unless-stopped
     environment:
