@@ -1,0 +1,63 @@
+name: Staging VM power schedule
+
+# Student-account cost control: deallocate the staging VM overnight and over
+# weekends (compute billing stops; managed disks still bill). Deployments
+# auto-start the VM in cd.yml, and workflow_dispatch allows manual control.
+#
+# Schedule is UTC:
+#   22:00 Mon-Fri + Sun -> deallocate
+#   06:00 Mon-Fri       -> start
+# That leaves the box off Friday 22:00 through Monday 06:00 and every
+# weeknight, ~52% of monthly compute hours saved.
+
+on:
+  schedule:
+    - cron: "0 22 * * 1-5"
+    - cron: "0 22 * * 0"
+    - cron: "0 6 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Power action for spikeclip-staging-vm"
+        required: true
+        type: choice
+        options: [deallocate, start]
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: spikeclip-staging-power
+  cancel-in-progress: false
+
+jobs:
+  power:
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - name: Sign in to Azure using GitHub OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Start or deallocate the staging VM
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+          DISPATCH_ACTION: ${{ inputs.action }}
+        run: |
+          set -euo pipefail
+          if [ -n "$DISPATCH_ACTION" ]; then
+            ACTION="$DISPATCH_ACTION"
+          elif [[ "$SCHEDULE" == "0 22 "* ]]; then
+            ACTION=deallocate
+          elif [[ "$SCHEDULE" == "0 6 "* ]]; then
+            ACTION=start
+          else
+            echo "No matching schedule ($SCHEDULE); nothing to do."
+            exit 0
+          fi
+          echo "VM power action: $ACTION"
+          az vm "$ACTION" --resource-group spikeclip-staging-ch --name spikeclip-staging-vm
