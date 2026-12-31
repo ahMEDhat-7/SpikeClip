@@ -70,6 +70,17 @@ jobs:
           fi
 
           cd /opt/spikeclip
+          if [ ! -s .env ]; then
+            echo "ERROR: /opt/spikeclip/.env is missing or empty; refusing to deploy."
+            exit 1
+          fi
+          for key in POSTGRES_PASSWORD REDIS_PASSWORD JWT_SECRET CLIP_SIGNING_SECRET; do
+            if ! grep -qE "^${key}=.+" .env; then
+              echo "ERROR: required .env key is missing: $key"
+              exit 1
+            fi
+          done
+          chmod 600 .env
           if [ ! -d .git ]; then
             echo "ERROR: /opt/spikeclip is not a Git checkout."
             exit 1
@@ -90,11 +101,12 @@ jobs:
           docker build --pull -f docker/base.Dockerfile -t spikeclip-base:ci .
 
           docker compose config -q
-          echo "Building API, workers and web on Azure..."
-          docker compose build
+          SERVICES="postgres redis api worker-network worker-compute worker-render worker-package worker-maintenance web nginx"
+          echo "Building application services on Azure (MinIO profile remains disabled for local storage)..."
+          docker compose build $SERVICES
 
           echo "Restarting the stack..."
-          docker compose up -d --remove-orphans
+          docker compose up -d --remove-orphans $SERVICES
 
           echo "Waiting for API readiness and web..."
           for attempt in $(seq 1 120); do
@@ -114,9 +126,11 @@ jobs:
           REMOTE
 
           sed -i "s/__TARGET_SHA__/$TARGET_SHA/" /tmp/spikeclip-remote-deploy.sh
-          az vm run-command invoke \
+          RESULT="$(az vm run-command invoke \
             --resource-group spikeclip-staging-ch \
             --name spikeclip-staging-vm \
             --command-id RunShellScript \
             --scripts "$(cat /tmp/spikeclip-remote-deploy.sh)" \
-            --output json
+            --output json)"
+          printf '%s\n' "$RESULT"
+          python3 -c 'import json,sys; d=json.load(sys.stdin); m="\\n".join(x.get("message","") for x in d.get("value",[])); ok="DEPLOYMENT_HEALTHY" in m and "DEPLOYMENT_FAILED" not in m; print(m); sys.exit(0 if ok else 1)' <<< "$RESULT"

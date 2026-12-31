@@ -94,8 +94,8 @@ CONTAINER_IMAGE_DIGEST=azure-vm-staging
 EOF
 chmod 600 .env
 docker build -f docker/base.Dockerfile -t spikeclip-base:ci .
-docker compose build
-docker compose up -d
+docker compose build postgres redis api worker-network worker-compute worker-render worker-package worker-maintenance web nginx
+docker compose up -d postgres redis api worker-network worker-compute worker-render worker-package worker-maintenance web nginx
 DEPLOY
 base64 -w0 "$WORK/deploy.sh" > "$WORK/deploy.b64"
 DEPLOY_B64="$(cat "$WORK/deploy.b64")"
