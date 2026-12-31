@@ -130,6 +130,9 @@ services:
     command: ["node", "dist/worker-main"]
     environment:
       WORKER_CLASSES: network
+    # Workers do not expose the API HTTP listener; disable the inherited API healthcheck.
+    healthcheck:
+      disable: true
 
   worker-compute:
     extends:
@@ -138,6 +141,9 @@ services:
     command: ["node", "dist/worker-main"]
     environment:
       WORKER_CLASSES: compute
+    # Workers do not expose the API HTTP listener; disable the inherited API healthcheck.
+    healthcheck:
+      disable: true
 
   worker-render:
     extends:
@@ -146,6 +152,9 @@ services:
     command: ["node", "dist/worker-main"]
     environment:
       WORKER_CLASSES: render
+    # Workers do not expose the API HTTP listener; disable the inherited API healthcheck.
+    healthcheck:
+      disable: true
 
   worker-package:
     extends:
@@ -154,6 +163,9 @@ services:
     command: ["node", "dist/worker-main"]
     environment:
       WORKER_CLASSES: package
+    # Workers do not expose the API HTTP listener; disable the inherited API healthcheck.
+    healthcheck:
+      disable: true
 
   worker-maintenance:
     extends:
@@ -162,6 +174,9 @@ services:
     command: ["node", "dist/worker-main"]
     environment:
       WORKER_CLASSES: maintenance
+    # Workers do not expose the API HTTP listener; disable the inherited API healthcheck.
+    healthcheck:
+      disable: true
 
   # ─── Web (Next.js) ───
   web:
