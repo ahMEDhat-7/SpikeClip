@@ -65,3 +65,6 @@ opencode.*
 /test-results/
 /playwright-report/
 /.playwright-mcp/
+
+# Runtime TLS private keys and generated Nginx configuration
+secrets/
