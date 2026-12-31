@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 
 # ─── Base (shared deps) ───
-FROM spikeclip-base:ci AS base
+ARG IMAGE_TAG=latest
+FROM ghcr.io/ahmedhat-7/spikeclip-base:${IMAGE_TAG} AS base
 
 WORKDIR /app
 
