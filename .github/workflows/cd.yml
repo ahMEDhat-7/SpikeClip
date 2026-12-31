@@ -189,10 +189,23 @@ jobs:
 
           echo "Waiting for API readiness and web..."
           for attempt in $(seq 1 36); do
-            if curl --fail --silent http://127.0.0.1/api/health/ready >/dev/null \
+            if grep -q 'listen 443 ssl' secrets/nginx-tls.conf \
+              && docker exec spikeclips-nginx test -s /etc/letsencrypt/live/51.107.74.80/fullchain.pem \
+              && docker exec spikeclips-nginx test -s /etc/letsencrypt/live/51.107.74.80/privkey.pem; then
+              # Once TLS is bootstrapped, validate the trusted IP certificate and
+              # actual API/web 200 responses; a redirect alone is not readiness.
+              if curl --fail --silent --show-error --resolve 51.107.74.80:443:127.0.0.1 \
+                   https://51.107.74.80/api/health/ready >/dev/null \
+                && curl --fail --silent --show-error --resolve 51.107.74.80:443:127.0.0.1 \
+                   https://51.107.74.80/ >/dev/null; then
+                docker compose ps
+                echo "DEPLOYMENT_HEALTHY_HTTPS"
+                exit 0
+              fi
+            elif curl --fail --silent http://127.0.0.1/api/health/ready >/dev/null \
               && curl --fail --silent http://127.0.0.1/ >/dev/null; then
               docker compose ps
-              echo "DEPLOYMENT_HEALTHY"
+              echo "DEPLOYMENT_HEALTHY_HTTP_TLS_NOT_BOOTSTRAPPED"
               exit 0
             fi
             sleep 5
