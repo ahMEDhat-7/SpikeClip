@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 
 # ─── Base (shared deps) ───
-FROM spikeclip-base:ci AS base
+ARG IMAGE_TAG=latest
+FROM ghcr.io/ahmedhat-7/spikeclip-base:${IMAGE_TAG} AS base
 
 WORKDIR /app
 
@@ -12,6 +13,14 @@ COPY apps/web/package.json ./apps/web/
 
 # ─── Builder (dev deps + build) ───
 FROM base AS builder
+
+# Values are compiled into the Next.js client bundle at build time.
+ARG NEXT_PUBLIC_API_URL=/api
+ARG NEXT_PUBLIC_SITE_URL=http://localhost
+ARG NEXT_PUBLIC_DOMAIN=localhost
+ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL} \
+    NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL} \
+    NEXT_PUBLIC_DOMAIN=${NEXT_PUBLIC_DOMAIN}
 
 RUN pnpm install --frozen-lockfile
 COPY packages/shared ./packages/shared
