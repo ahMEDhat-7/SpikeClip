@@ -5,8 +5,14 @@
 Every unchecked box in §§1–5 is a **NO-GO**. Procedures live in
 `docs/RUNBOOK.md`; the deploy path is `docs/RUNBOOK.md` §5 (C6, automated).
 
-Target topology: self-hosted VPS + Docker Compose (Postgres / Redis / MinIO)
-+ systemd (`spikeclips-api`, `spikeclips-web`) + nginx (`docker/nginx.conf`).
+Target topology: self-hosted host + Docker Compose (Postgres / Redis /
+MinIO or local storage driver) + systemd (`spikeclips-api`, `spikeclips-web`)
++ nginx (`docker/nginx.conf`).
+
+Staging status (2026-12-31): the Azure VM deployment at `https://51.107.74.80`
+is documented with live evidence and accepted staging deviations in
+`docs/AZURE-STAGING-ASSURANCE.md`. Staging checks are **not** substituted for
+the production GO gates below.
 
 ## 1. Secrets and environment (fail-closed items first)
 
