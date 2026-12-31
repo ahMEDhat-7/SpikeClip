@@ -148,8 +148,14 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
             />
           </NextIntlClientProvider>
         </ThemeProvider>
-        <Analytics />
-        <SpeedInsights />
+        {/* Vercel-only telemetry: on self-hosted builds these fetch
+            Vercel script endpoints from our own origin and 404. */}
+        {process.env.VERCEL === "1" && (
+          <>
+            <Analytics />
+            <SpeedInsights />
+          </>
+        )}
       </body>
     </html>
   );

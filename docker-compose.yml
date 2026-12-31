@@ -92,6 +92,11 @@ services:
       STRIPE_TEAM_YEARLY_PRICE_ID: ${STRIPE_TEAM_YEARLY_PRICE_ID:-price_team_yearly}
       SENTRY_DSN: ${SENTRY_DSN:-}
       SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}
+      # C5: token-gates /api/metrics (fail-closed in production when unset).
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+      # C3: 64-hex key encrypting provider (YouTube) access tokens at rest;
+      # required by the production env contract.
+      TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY:-}
       HEATMAP_WORKER_CONCURRENCY: ${HEATMAP_WORKER_CONCURRENCY:-5}
       CLIP_WORKER_CONCURRENCY: ${CLIP_WORKER_CONCURRENCY:-3}
       UV_THREADPOOL_SIZE: ${UV_THREADPOOL_SIZE:-4}

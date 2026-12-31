@@ -157,7 +157,8 @@ export const auth = betterAuth({
   trustedOrigins,
   // Keep the session cookie name pinned so the web app's `SESSION_COOKIE_NAME`
   // constant (apps/web/src/lib/session-cookie.ts) can never drift from what the
-  // API actually issues. Result: `better-auth.session_token`.
+  // API actually issues. On HTTPS baseURL Better Auth prepends `__Secure-`
+  // (`__Secure-better-auth.session_token`); the web app accepts both forms.
   advanced: {
     cookiePrefix: "better-auth",
   },

@@ -128,6 +128,20 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
+      - name: Ensure the VM is running
+        # The VM may be deallocated off-hours (student-credit cost control).
+        # Start it if needed so a push can always deploy.
+        run: |
+          set -eu
+          STATE="$(az vm show --resource-group spikeclip-staging-ch \
+            --name spikeclip-staging-vm --query instanceView.powerState.code -o tsv)"
+          if [ "$STATE" != "VM running" ]; then
+            echo "VM power state: ${STATE} — starting VM"
+            az vm start --resource-group spikeclip-staging-ch --name spikeclip-staging-vm
+          else
+            echo "VM is already running"
+          fi
+
       - name: Pull and deploy on Azure VM
         env:
           TARGET_SHA: ${{ github.sha }}
@@ -176,8 +190,25 @@ jobs:
           chmod 600 secrets/nginx-tls.conf secrets/http-redirect-map.conf
           docker compose config -q
 
+          # Remember the previously deployed tag so a broken release can be
+          # rolled back (C6 parity with scripts/deploy-vps.sh).
+          PREV_TAG="$(docker images ghcr.io/ahmedhat-7/spikeclip-api --format '{{.Tag}}' 2>/dev/null | grep -E '^[0-9a-f]{40}$' | head -1 || true)"
+          [ "$PREV_TAG" = "$TARGET_SHA" ] && PREV_TAG=""
+          echo "Previous deploy tag: ${PREV_TAG:-<none>}"
+
           echo "Pulling prebuilt application images for $TARGET_SHA..."
           IMAGE_TAG="$TARGET_SHA" docker compose pull api web
+
+          # Persist the real renderer fingerprint of the deployed API image.
+          # Render creation is fail-closed without a sha256:<64 hex>
+          # CONTAINER_IMAGE_DIGEST, so a missing digest means no renders.
+          API_DIGEST="$(docker image inspect ghcr.io/ahmedhat-7/spikeclip-api:"$TARGET_SHA" --format '{{.ImageDigest}}' 2>/dev/null | head -1 || true)"
+          if [[ ! "$API_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "ERROR: could not resolve a sha256: digest for ghcr.io/ahmedhat-7/spikeclip-api:$TARGET_SHA; refusing to deploy without a valid renderer fingerprint."
+            exit 1
+          fi
+          sed -i "s/^CONTAINER_IMAGE_DIGEST=.*/CONTAINER_IMAGE_DIGEST=$API_DIGEST/" .env
+          echo "CONTAINER_IMAGE_DIGEST updated to $API_DIGEST"
 
           SERVICES="postgres redis api worker-network worker-compute worker-render worker-package worker-maintenance web nginx"
           echo "Updating services without building on the VM..."
@@ -210,6 +241,31 @@ jobs:
             fi
             sleep 5
           done
+
+          # Health gate failed: roll back to the previous release before
+          # declaring failure (C6 parity with scripts/deploy-vps.sh).
+          if [ -n "$PREV_TAG" ]; then
+            echo "Deploy of $TARGET_SHA is unhealthy — rolling back to previous tag $PREV_TAG..."
+            if IMAGE_TAG="$PREV_TAG" docker compose up -d --no-build --pull never --remove-orphans $SERVICES; then
+              for attempt in $(seq 1 12); do
+                if curl --fail --silent --show-error --resolve 51.107.74.80:443:127.0.0.1 \
+                     https://51.107.74.80/api/health/ready >/dev/null 2>&1; then
+                  ROLLBACK_OK=1
+                  break
+                fi
+                sleep 5
+              done
+              if [ "$ROLLBACK_OK" = "1" ]; then
+                echo "ROLLBACK_HEALTHY: previous release $PREV_TAG is serving again."
+              else
+                echo "ROLLBACK_FAILED: neither $TARGET_SHA nor $PREV_TAG is healthy — manual intervention required."
+              fi
+            else
+              echo "ROLLBACK_FAILED: compose up for $PREV_TAG errored — manual intervention required."
+            fi
+          else
+            echo "No previous deploy tag found — cannot roll back; manual intervention required."
+          fi
 
           docker compose ps
           docker compose logs --tail=120 api web nginx

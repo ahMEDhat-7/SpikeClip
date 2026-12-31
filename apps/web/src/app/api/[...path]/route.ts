@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { SESSION_COOKIE_NAME } from "@/lib/session-cookie";
+import { readSessionCookie } from "@/lib/session-cookie";
 
 const API_BASE = process.env.INTERNAL_API_URL || "http://localhost:3001";
 const PROXY_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes for long-running studio operations
@@ -35,7 +35,7 @@ async function proxyRequest(req: NextRequest) {
   });
 
   if (!isPublicRoute(pathname)) {
-    const sessionToken = req.cookies.get(SESSION_COOKIE_NAME)?.value;
+    const sessionToken = readSessionCookie(req.cookies);
     if (!sessionToken) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
