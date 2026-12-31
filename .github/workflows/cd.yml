@@ -166,6 +166,14 @@ jobs:
             fi
           done
           chmod 600 .env
+          # Persistent TLS material is intentionally outside Git so a hard reset
+          # cannot remove the private key or the active Nginx TLS vhost.
+          mkdir -p secrets
+          touch secrets/nginx-tls.conf
+          if [ ! -s secrets/http-redirect-map.conf ]; then
+            printf '%s\n' 'map $uri $force_https_redirect { default 0; ~^/\.well-known/acme-challenge/ 0; }' > secrets/http-redirect-map.conf
+          fi
+          chmod 600 secrets/nginx-tls.conf secrets/http-redirect-map.conf
           docker compose config -q
 
           echo "Pulling prebuilt application images for $TARGET_SHA..."
