@@ -35,7 +35,6 @@ docker compose --profile certbot run --rm --entrypoint certbot certbot certonly 
   --ip-address "$PUBLIC_IP"
 
 # Install TLS vhost only after the full chain and private key exist.
-test -s "secrets/nginx-tls.conf"
 docker compose --profile certbot run --rm --entrypoint sh certbot -c \
   "test -s /etc/letsencrypt/live/$PUBLIC_IP/fullchain.pem && test -s /etc/letsencrypt/live/$PUBLIC_IP/privkey.pem"
 cat > secrets/nginx-tls.conf <<'NGINX'
