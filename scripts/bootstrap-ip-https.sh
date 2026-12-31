@@ -24,15 +24,18 @@ docker compose --profile certbot run --rm --entrypoint sh certbot -c \
   "mkdir -p /var/www/certbot/.well-known/acme-challenge && printf '%s' '$TOKEN' > /var/www/certbot/.well-known/acme-challenge/$TOKEN"
 curl --fail --silent --show-error \
   "http://127.0.0.1/.well-known/acme-challenge/$TOKEN" | grep -Fx "$TOKEN"
-docker compose --profile certbot run --rm --entrypoint certbot certbot certonly \
-  --staging --config-dir /tmp/le-staging --work-dir /tmp/le-work --logs-dir /tmp/le-logs \
-  --non-interactive --agree-tos --register-unsafely-without-email \
-  --preferred-profile shortlived --webroot -w /var/www/certbot \
-  --ip-address "$PUBLIC_IP"
-docker compose --profile certbot run --rm --entrypoint certbot certbot certonly \
-  --non-interactive --agree-tos --register-unsafely-without-email \
-  --preferred-profile shortlived --webroot -w /var/www/certbot \
-  --ip-address "$PUBLIC_IP"
+if ! docker compose --profile certbot run --rm --entrypoint sh certbot -c \
+  "test -s /etc/letsencrypt/live/$PUBLIC_IP/fullchain.pem && test -s /etc/letsencrypt/live/$PUBLIC_IP/privkey.pem"; then
+  docker compose --profile certbot run --rm --entrypoint certbot certbot certonly \
+    --staging --config-dir /tmp/le-staging --work-dir /tmp/le-work --logs-dir /tmp/le-logs \
+    --non-interactive --agree-tos --register-unsafely-without-email \
+    --preferred-profile shortlived --webroot -w /var/www/certbot \
+    --ip-address "$PUBLIC_IP"
+  docker compose --profile certbot run --rm --entrypoint certbot certbot certonly \
+    --non-interactive --agree-tos --register-unsafely-without-email \
+    --preferred-profile shortlived --webroot -w /var/www/certbot \
+    --ip-address "$PUBLIC_IP"
+fi
 
 # Install TLS vhost only after the full chain and private key exist.
 docker compose --profile certbot run --rm --entrypoint sh certbot -c \
