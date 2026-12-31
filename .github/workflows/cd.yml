@@ -108,6 +108,11 @@ jobs:
           echo "Restarting the stack..."
           docker compose up -d --remove-orphans $SERVICES
 
+          # API and web containers are recreated during deployment and may receive
+          # new bridge-network IPs. Nginx caches upstream DNS at startup, so
+          # recreate it after the application containers to refresh those IPs.
+          docker compose up -d --force-recreate nginx
+
           echo "Waiting for API readiness and web..."
           for attempt in $(seq 1 120); do
             if curl --fail --silent http://127.0.0.1/api/health/ready >/dev/null \

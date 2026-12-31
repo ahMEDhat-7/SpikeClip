@@ -26,15 +26,16 @@ RUN pnpm --filter @spikeclip/web build
 FROM base AS production
 
 RUN pnpm install --frozen-lockfile --prod
-COPY --from=builder /app/apps/web/.next ./apps/web/.next
-COPY --from=builder /app/apps/web/public ./apps/web/public
-COPY --from=builder /app/apps/web/next.config.ts ./apps/web/next.config.ts
-COPY --from=builder /app/packages/shared ./packages/shared
+# Next.js standalone output contains the minimal production server and traced deps.
+WORKDIR /app/apps/web
+COPY --from=builder /app/apps/web/.next/standalone ./
+COPY --from=builder /app/apps/web/.next/static ./.next/static
+COPY --from=builder /app/apps/web/public ./public
+COPY --from=builder /app/packages/shared /app/packages/shared
 
 RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nextjs && chown -R nextjs:nodejs /app
 
 USER nextjs
-WORKDIR /app/apps/web
 ENV PORT=3000
 EXPOSE 3000
-CMD ["node", "node_modules/next/dist/bin/next", "start"]
+CMD ["node", "server.js"]
