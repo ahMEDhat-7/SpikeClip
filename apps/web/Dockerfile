@@ -35,19 +35,19 @@ RUN pnpm --filter @spikeclip/web build
 FROM base AS production
 
 RUN pnpm install --frozen-lockfile --prod
-# In this pnpm monorepo, Next's standalone trace preserves the app-relative
-# path (apps/web). The generated server.js therefore lives one level deeper
-# than the standalone output root.
-WORKDIR /app/apps/web/apps/web
+
+# Next.js standalone preserves the monorepo-relative path in its output:
+# .next/standalone/apps/web/server.js. Copy it at /app, not into a nested
+# apps/web directory, so the runtime path remains /app/apps/web/server.js.
+WORKDIR /app
 COPY --from=builder /app/apps/web/.next/standalone ./
-# Static assets and public files must sit beside the generated server.js app.
-COPY --from=builder /app/apps/web/.next/static ./.next/static
-COPY --from=builder /app/apps/web/public ./public
-COPY --from=builder /app/packages/shared /app/packages/shared
+COPY --from=builder /app/apps/web/.next/static ./apps/web/.next/static
+COPY --from=builder /app/apps/web/public ./apps/web/public
+COPY --from=builder /app/packages/shared ./packages/shared
 
 RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nextjs && chown -R nextjs:nodejs /app
 
 USER nextjs
 ENV PORT=3000
 EXPOSE 3000
-CMD ["node", "server.js"]
+CMD ["node", "apps/web/server.js"]
