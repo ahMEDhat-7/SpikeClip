@@ -202,7 +202,10 @@ jobs:
           # Persist the real renderer fingerprint of the deployed API image.
           # Render creation is fail-closed without a sha256:<64 hex>
           # CONTAINER_IMAGE_DIGEST, so a missing digest means no renders.
-          API_DIGEST="$(docker image inspect ghcr.io/ahmedhat-7/spikeclip-api:"$TARGET_SHA" --format '{{.ImageDigest}}' 2>/dev/null | head -1 || true)"
+          # `docker image inspect` has no `.ImageDigest` field on locally
+          # pulled images; the registry digest lives in `.RepoDigests` as
+          # `<repo>@sha256:<64 hex>`.
+          API_DIGEST="$(docker image inspect ghcr.io/ahmedhat-7/spikeclip-api:"$TARGET_SHA" --format '{{range .RepoDigests}}{{println .}}{{end}}' 2>/dev/null | sed -n 's#.*@\(sha256:[0-9a-f]\{64\}\)$#\1#p' | head -1 || true)"
           if [[ ! "$API_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
             echo "ERROR: could not resolve a sha256: digest for ghcr.io/ahmedhat-7/spikeclip-api:$TARGET_SHA; refusing to deploy without a valid renderer fingerprint."
             exit 1
