@@ -48,10 +48,6 @@ jobs:
             ghcr.io/ahmedhat-7/spikeclip-base:latest
           cache-from: type=gha,scope=spikeclip-base
           cache-to: type=gha,mode=max,scope=spikeclip-base
-      - name: Make base package public
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh api --method PATCH /user/packages/container/spikeclip-base/visibility -f visibility=public
 
   build-apps:
     name: Build and publish ${{ matrix.app }} image
@@ -99,10 +95,6 @@ jobs:
             ghcr.io/ahmedhat-7/${{ matrix.image }}:latest
           cache-from: type=gha,scope=spikeclip-${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=spikeclip-${{ matrix.app }}
-      - name: Make package public
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh api --method PATCH /user/packages/container/${{ matrix.image }}/visibility -f visibility=public
 
   deploy:
     name: Deploy prebuilt images to Azure VM
