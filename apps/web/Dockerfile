@@ -26,9 +26,12 @@ RUN pnpm --filter @spikeclip/web build
 FROM base AS production
 
 RUN pnpm install --frozen-lockfile --prod
-# Next.js standalone output contains the minimal production server and traced deps.
-WORKDIR /app/apps/web
+# In this pnpm monorepo, Next's standalone trace preserves the app-relative
+# path (apps/web). The generated server.js therefore lives one level deeper
+# than the standalone output root.
+WORKDIR /app/apps/web/apps/web
 COPY --from=builder /app/apps/web/.next/standalone ./
+# Static assets and public files must sit beside the generated server.js app.
 COPY --from=builder /app/apps/web/.next/static ./.next/static
 COPY --from=builder /app/apps/web/public ./public
 COPY --from=builder /app/packages/shared /app/packages/shared
