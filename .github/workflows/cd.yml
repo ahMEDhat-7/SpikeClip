@@ -88,7 +88,7 @@ jobs:
           build-args: |
             IMAGE_TAG=${{ github.sha }}
             NEXT_PUBLIC_API_URL=/api
-            NEXT_PUBLIC_SITE_URL=${{ vars.STAGING_FRONTEND_URL || 'http://51.107.74.80' }}
+            NEXT_PUBLIC_SITE_URL=${{ vars.STAGING_FRONTEND_URL || 'https://51.107.74.80' }}
             NEXT_PUBLIC_DOMAIN=${{ vars.STAGING_DOMAIN || '51.107.74.80' }}
           tags: |
             ghcr.io/ahmedhat-7/${{ matrix.image }}:${{ github.sha }}
@@ -166,6 +166,14 @@ jobs:
             fi
           done
           chmod 600 .env
+          # Persistent TLS material is intentionally outside Git so a hard reset
+          # cannot remove the private key or the active Nginx TLS vhost.
+          mkdir -p secrets
+          touch secrets/nginx-tls.conf
+          if [ ! -s secrets/http-redirect-map.conf ]; then
+            printf '%s\n' 'map $uri $force_https_redirect { default 0; ~^/\.well-known/acme-challenge/ 0; }' > secrets/http-redirect-map.conf
+          fi
+          chmod 600 secrets/nginx-tls.conf secrets/http-redirect-map.conf
           docker compose config -q
 
           echo "Pulling prebuilt application images for $TARGET_SHA..."
@@ -181,10 +189,23 @@ jobs:
 
           echo "Waiting for API readiness and web..."
           for attempt in $(seq 1 36); do
-            if curl --fail --silent http://127.0.0.1/api/health/ready >/dev/null \
+            if grep -q 'listen 443 ssl' secrets/nginx-tls.conf \
+              && docker exec spikeclips-nginx test -s /etc/letsencrypt/live/51.107.74.80/fullchain.pem \
+              && docker exec spikeclips-nginx test -s /etc/letsencrypt/live/51.107.74.80/privkey.pem; then
+              # Once TLS is bootstrapped, validate the trusted IP certificate and
+              # actual API/web 200 responses; a redirect alone is not readiness.
+              if curl --fail --silent --show-error --resolve 51.107.74.80:443:127.0.0.1 \
+                   https://51.107.74.80/api/health/ready >/dev/null \
+                && curl --fail --silent --show-error --resolve 51.107.74.80:443:127.0.0.1 \
+                   https://51.107.74.80/ >/dev/null; then
+                docker compose ps
+                echo "DEPLOYMENT_HEALTHY_HTTPS"
+                exit 0
+              fi
+            elif curl --fail --silent http://127.0.0.1/api/health/ready >/dev/null \
               && curl --fail --silent http://127.0.0.1/ >/dev/null; then
               docker compose ps
-              echo "DEPLOYMENT_HEALTHY"
+              echo "DEPLOYMENT_HEALTHY_HTTP_TLS_NOT_BOOTSTRAPPED"
               exit 0
             fi
             sleep 5
