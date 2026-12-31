@@ -153,6 +153,16 @@ jobs:
           fi
 
           cd /opt/spikeclip
+          echo "Updating deployment configuration to $TARGET_SHA..."
+          git fetch --no-tags origin main
+          CURRENT_MAIN="$(git rev-parse origin/main)"
+          if [ "$CURRENT_MAIN" != "$TARGET_SHA" ]; then
+            echo "A newer main commit ($CURRENT_MAIN) superseded $TARGET_SHA; skipping stale deployment."
+            exit 0
+          fi
+          git reset --hard "$TARGET_SHA"
+          export IMAGE_TAG="$TARGET_SHA"
+
           if [ ! -s .env ]; then
             echo "ERROR: /opt/spikeclip/.env is missing or empty; refusing to deploy."
             exit 1
