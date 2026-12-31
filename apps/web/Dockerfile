@@ -14,6 +14,14 @@ COPY apps/web/package.json ./apps/web/
 # ─── Builder (dev deps + build) ───
 FROM base AS builder
 
+# Values are compiled into the Next.js client bundle at build time.
+ARG NEXT_PUBLIC_API_URL=/api
+ARG NEXT_PUBLIC_SITE_URL=http://localhost
+ARG NEXT_PUBLIC_DOMAIN=localhost
+ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL} \
+    NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL} \
+    NEXT_PUBLIC_DOMAIN=${NEXT_PUBLIC_DOMAIN}
+
 RUN pnpm install --frozen-lockfile
 COPY packages/shared ./packages/shared
 RUN pnpm --filter @spikeclip/shared build
