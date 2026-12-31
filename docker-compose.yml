@@ -56,9 +56,7 @@ services:
 
   # ─── API ───
   api:
-    build:
-      context: .
-      dockerfile: apps/api/Dockerfile
+    image: ghcr.io/ahmedhat-7/spikeclip-api:${IMAGE_TAG:-latest}
     container_name: spikeclips-api
     restart: unless-stopped
     environment:
@@ -180,15 +178,7 @@ services:
 
   # ─── Web (Next.js) ───
   web:
-    build:
-      context: .
-      dockerfile: apps/web/Dockerfile
-      args:
-        # Same-origin browser API base (see docker-compose.dev.yml): /api is
-        # served by the edge, INTERNAL_API_URL is used for server-side proxying.
-        NEXT_PUBLIC_API_URL: /api
-        NEXT_PUBLIC_SITE_URL: ${FRONTEND_URL:-http://localhost}
-        NEXT_PUBLIC_DOMAIN: ${NEXT_PUBLIC_DOMAIN:-localhost}
+    image: ghcr.io/ahmedhat-7/spikeclip-web:${IMAGE_TAG:-latest}
     container_name: spikeclips-web
     restart: unless-stopped
     environment:
