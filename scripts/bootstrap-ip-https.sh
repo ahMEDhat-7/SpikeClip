@@ -99,7 +99,7 @@ server {
     }
 }
 NGINX
-printf '%s\n' 'map $uri $force_https_redirect { default 0; ~^/\\.well-known/acme-challenge/ 0; }' > secrets/http-redirect-map.conf
+printf '%s\n' 'map $uri $force_https_redirect { default 1; ~^/\\.well-known/acme-challenge/ 0; }' > secrets/http-redirect-map.conf
 docker compose exec -T nginx nginx -t
 docker compose exec -T nginx nginx -s reload
 
