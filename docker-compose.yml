@@ -232,7 +232,7 @@ services:
   # Run one-off certificate operations with:
   # docker compose --profile certbot run --rm certbot certonly ...
   certbot:
-    image: certbot/certbot:v5.4.0
+    image: certbot/certbot:v5.12.1
     container_name: spikeclips-certbot
     profiles: ["certbot"]
     volumes:
