@@ -3,7 +3,6 @@ set -Eeuo pipefail
 
 cd /opt/spikeclip
 PUBLIC_IP="${PUBLIC_IP:-51.107.74.80}"
-EMAIL="${LETSENCRYPT_EMAIL:-}"
 
 if [[ "$PUBLIC_IP" != "51.107.74.80" ]]; then
   echo "Refusing unexpected public IP: $PUBLIC_IP" >&2
@@ -12,14 +11,13 @@ fi
 
 mkdir -p secrets
 touch secrets/nginx-tls.conf
-chmod 600 secrets/nginx-tls.conf
+printf 'map $host $force_https_redirect { default 0; }\\n' > secrets/http-redirect-map.conf
+chmod 600 secrets/nginx-tls.conf secrets/http-redirect-map.conf
 docker compose config -q
 docker compose up -d nginx
 
 # Verify the HTTP-01 webroot is served by this VM before requesting a cert.
 TOKEN="spikeclip-acme-probe-$(date +%s)"
-mkdir -p acme-challenge
-printf '%s' "$TOKEN" > "acme-challenge/$TOKEN"
 # The challenge volume is managed by Docker; use a one-off Certbot container
 # to place and verify the challenge file in the shared volume.
 docker compose --profile certbot run --rm --entrypoint sh certbot -c \
@@ -27,10 +25,14 @@ docker compose --profile certbot run --rm --entrypoint sh certbot -c \
 curl --fail --silent --show-error \
   "http://127.0.0.1/.well-known/acme-challenge/$TOKEN" | grep -Fx "$TOKEN"
 docker compose --profile certbot run --rm --entrypoint certbot certbot certonly \
+  --staging --config-dir /tmp/le-staging --work-dir /tmp/le-work --logs-dir /tmp/le-logs \
   --non-interactive --agree-tos --register-unsafely-without-email \
   --preferred-profile shortlived --webroot -w /var/www/certbot \
-  --ip-address "$PUBLIC_IP" \
-  ${EMAIL:+--email "$EMAIL"}
+  --ip-address "$PUBLIC_IP"
+docker compose --profile certbot run --rm --entrypoint certbot certbot certonly \
+  --non-interactive --agree-tos --register-unsafely-without-email \
+  --preferred-profile shortlived --webroot -w /var/www/certbot \
+  --ip-address "$PUBLIC_IP"
 
 # Install TLS vhost only after the full chain and private key exist.
 test -s "secrets/nginx-tls.conf"
@@ -97,6 +99,7 @@ server {
     }
 }
 NGINX
+printf 'map $host $force_https_redirect { default 1; }\\n' > secrets/http-redirect-map.conf
 docker compose exec -T nginx nginx -t
 docker compose exec -T nginx nginx -s reload
 
