@@ -209,6 +209,7 @@ services:
     volumes:
       - ./docker/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./secrets/nginx-tls.conf:/etc/nginx/tls.conf:ro
+      - ./secrets/http-redirect-map.conf:/etc/nginx/http-redirect-map.conf:ro
       - letsencrypt_data:/etc/letsencrypt:ro
       - acme_webroot:/var/www/certbot:ro
     depends_on:
