@@ -2,6 +2,13 @@
 
 **Scope:** operating SpikeClip on a self-hosted VPS with Docker Compose
 (infrastructure containers) + systemd (application processes).
+
+The Azure staging deployment (`51.107.74.80`, `NODE_ENV=staging`) instead runs
+all application processes and nginx as Docker Compose services on one VM, with
+HTTPS on the static IP via `scripts/bootstrap-ip-https.sh`; see
+`docs/AZURE-STAGING-ASSURANCE.md` for its verified inventory, offsite Blob
+backups, power schedule and health probe.
+
 **Companions:** `docs/ARCHITECTURE.md` (structure), `docs/PRD.md` §16
 (retention/limits decisions), `docs/audit/REPOSITORY-AUDIT.md` §12–13 (CI/CD
 topology and known risks).

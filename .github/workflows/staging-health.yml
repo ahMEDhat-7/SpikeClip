@@ -1,0 +1,52 @@
+name: Staging health probe
+
+# Zero-cost monitoring for the student-credit Azure VM: no Log Analytics
+# ingestion or always-on agent. Every 6 hours (matching the shortlived IP
+# certificate's renewal window) this runs an on-VM probe via run-command for
+# disk, certificate expiry, container health, readiness, 5xx and queue backlog.
+# A failure notifies the repository watchers through GitHub Actions.
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: spikeclip-staging-health
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - name: Sign in to Azure using GitHub OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Check VM state and run health probe when running
+        env:
+          RG: spikeclip-staging-ch
+          VM: spikeclip-staging-vm
+        run: |
+          set -euo pipefail
+          STATE="$(az vm get-instance-view -g "$RG" -n "$VM" \
+            --query 'instanceView.statuses[?code==`PowerState/deallocated`] | length(@)' -o tsv)"
+          if [ "$STATE" != "0" ]; then
+            echo "STAGING_OFF: VM deallocated by the overnight/weekend power schedule."
+            exit 0
+          fi
+          RESULT="$(az vm run-command invoke -g "$RG" -n "$VM" \
+            --command-id RunShellScript \
+            --scripts 'bash /usr/local/sbin/spikeclip-health-check.sh' \
+            -o json)"
+          MESSAGE="$(echo "$RESULT" | python3 -c 'import json,sys; d=json.load(sys.stdin); print("\n".join(x.get("message","") for x in d.get("value",[])))')"
+          echo "$MESSAGE"
+          echo "$MESSAGE" | grep -q '^HEALTH_OK'
