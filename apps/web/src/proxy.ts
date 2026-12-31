@@ -1,7 +1,7 @@
 import createMiddleware from "next-intl/middleware";
 import { NextRequest, NextResponse } from "next/server";
 import { routing } from "@/i18n/routing";
-import { SESSION_COOKIE_NAME } from "@/lib/session-cookie";
+import { readSessionCookie } from "@/lib/session-cookie";
 import {
   buildLoginRedirectPath,
   isProtectedPath,
@@ -32,7 +32,7 @@ export async function proxy(request: NextRequest) {
   // 2. Auth gate on the localized path.
   const { locale, path } = splitLocalePath(pathname);
   if (isProtectedPath(path)) {
-    const sessionToken = request.cookies.get(SESSION_COOKIE_NAME)?.value;
+    const sessionToken = readSessionCookie(request.cookies);
     if (!sessionToken) {
       const loginUrl = new URL(
         buildLoginRedirectPath({ pathname, search, locale }),

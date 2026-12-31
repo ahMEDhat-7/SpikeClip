@@ -85,10 +85,13 @@ CLIP_SIGNING_SECRET=$CLIP_SIGNING_SECRET
 MINIO_ROOT_USER=$MINIO_ROOT_USER
 MINIO_ROOT_PASSWORD=$MINIO_ROOT_PASSWORD
 STORAGE_DRIVER=local
-FRONTEND_URL=http://$PUBLIC_IP
-BACKEND_URL=http://$PUBLIC_IP
-ALLOWED_ORIGINS=http://$PUBLIC_IP
-NEXT_PUBLIC_SITE_URL=http://$PUBLIC_IP
+# nginx serves HTTPS on the static IP; Better Auth checks the browser's
+# Origin header against ALLOWED_ORIGINS and builds OAuth callbacks from
+# FRONTEND_URL, so http:// here breaks sign-up/sign-in with "Invalid origin".
+FRONTEND_URL=https://$PUBLIC_IP
+BACKEND_URL=https://$PUBLIC_IP
+ALLOWED_ORIGINS=https://$PUBLIC_IP
+NEXT_PUBLIC_SITE_URL=https://$PUBLIC_IP
 NEXT_PUBLIC_DOMAIN=$PUBLIC_IP
 CONTAINER_IMAGE_DIGEST=azure-vm-staging
 EOF
