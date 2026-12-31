@@ -37,6 +37,21 @@ az network nic list-effective-nsg \
     --query 'networkProfile.networkInterfaces[0].id' -o tsv)" -o table
 ```
 
+## Update application public URLs
+
+Before rebuilding the web image and recreating the API, set the repository Actions
+variable `STAGING_FRONTEND_URL` to `https://51.107.74.80` (if it is defined).
+On the VM, update these `.env` values to the same HTTPS origin:
+
+- `FRONTEND_URL=https://51.107.74.80`
+- `BACKEND_URL=https://51.107.74.80`
+- `ALLOWED_ORIGINS=https://51.107.74.80`
+
+If Google OAuth is enabled, add
+`https://51.107.74.80/api/auth/callback/google` to the Google OAuth client's
+authorized redirect URIs before switching the application URL. Then redeploy the
+web image and recreate the API/workers so cookies, callbacks, and CORS use HTTPS.
+
 ## Issue and install the IP certificate
 
 After the branch is merged and deployed, run on the VM:
