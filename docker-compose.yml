@@ -205,8 +205,12 @@ services:
     restart: unless-stopped
     ports:
       - "80:80"
+      - "443:443"
     volumes:
       - ./docker/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./secrets/nginx-tls.conf:/etc/nginx/tls.conf:ro
+      - letsencrypt_data:/etc/letsencrypt:ro
+      - acme_webroot:/var/www/certbot:ro
     depends_on:
       - api
       - web
@@ -223,6 +227,16 @@ services:
       - CHOWN
       - SETUID
       - SETGID
+
+  # Run one-off certificate operations with:
+  # docker compose --profile certbot run --rm certbot certonly ...
+  certbot:
+    image: certbot/certbot:v5.4.0
+    container_name: spikeclips-certbot
+    profiles: ["certbot"]
+    volumes:
+      - letsencrypt_data:/etc/letsencrypt
+      - acme_webroot:/var/www/certbot
 
   # ─── MinIO (optional, only when STORAGE_DRIVER=minio) ───
   minio:
@@ -257,3 +271,5 @@ volumes:
   redis_data:
   clips_data:
   minio_data:
+  letsencrypt_data:
+  acme_webroot:
