@@ -66,14 +66,14 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-spikeclips_dev_redis}
       PORT: 3001
       NODE_ENV: staging
-      FRONTEND_URL: ${FRONTEND_URL:-http://localhost}
-      BACKEND_URL: ${BACKEND_URL:-http://localhost}
+      FRONTEND_URL: ${FRONTEND_URL:-https://51.107.74.80}
+      BACKEND_URL: ${BACKEND_URL:-https://51.107.74.80}
       # Google OAuth callback is derived from FRONTEND_URL (<FRONTEND_URL>/api/auth/callback/google)
       CONTAINER_IMAGE_DIGEST: ${CONTAINER_IMAGE_DIGEST:-}
-      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://51.107.74.80}
       JWT_SECRET: ${JWT_SECRET:-spikeclips-dev-jwt-secret-change-in-production}
       CLIPS_DIR: /tmp/spikeclips-clips
-      CLIPS_BASE_URL: ${FRONTEND_URL:-http://localhost}/api
+      CLIPS_BASE_URL: ${FRONTEND_URL:-https://51.107.74.80}/api
       STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
       MINIO_ENDPOINT: minio
       MINIO_PORT: "9000"
@@ -105,7 +105,7 @@ services:
     networks:
       - backend
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:3001/api/health || exit 1"]
+      test: ["CMD-SHELL", "curl -f https://51.107.74.80:3001/api/health || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
